@@ -1,6 +1,8 @@
+import html
 import logging
 import os
 import re
+import secrets
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -9,11 +11,13 @@ import anthropic
 import psycopg2
 from dotenv import load_dotenv
 from fastapi import FastAPI, Header, HTTPException, Query, Request
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 import admin_page
 import app_logs
@@ -33,7 +37,7 @@ from answering import (  # noqa: F401 (re-exported: tests and evals use main.<na
     memory_of,
     vague_response,
 )
-from database import execute_sql, get_latest_year
+from database import execute_sql, get_latest_year, restrict_public_api
 from guardrails import VAGUE_MESSAGE, is_vague  # noqa: F401
 from school_profile import compare_schools, school_basics, school_profile, search_schools
 
@@ -47,6 +51,11 @@ FRONTEND_DIR = ROOT_DIR / "frontend"
 load_dotenv(BASE_DIR / ".env")
 load_dotenv(ROOT_DIR / ".env")
 
+if os.getenv("SENTRY_DSN"):  # optional error alerts (Sentry's free plan is enough)
+    import sentry_sdk
+
+    sentry_sdk.init(dsn=os.environ["SENTRY_DSN"], send_default_pii=False, traces_sample_rate=0.0,
+                    environment=os.getenv("SENTRY_ENVIRONMENT", "production"))
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -56,6 +65,7 @@ async def lifespan(_app: FastAPI):
         photos.ensure_photo_table()
         plans.ensure_plan_tables()
         pro_features.ensure_pro_tables()
+        restrict_public_api()
     except psycopg2.Error as e:
         logger.error("Could not create user or log tables: %s", e)
     yield
@@ -64,12 +74,32 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="CollegeCopilot", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=FRONTEND_DIR / "static"), name="static")
 
+# The pages and the API share one origin, so cross-site calls are only needed when APP_URL is unset
+# (local development). Sign-in uses a bearer token, not cookies.
+_app_url = os.getenv("APP_URL", "").rstrip("/")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[_app_url] if _app_url else ["*"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+}
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    for name, value in SECURITY_HEADERS.items():
+        response.headers.setdefault(name, value)
+    if request.headers.get("x-forwarded-proto") == "https":
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
+    return response
 
 
 class Turn(BaseModel):
@@ -78,19 +108,21 @@ class Turn(BaseModel):
 
 
 class AskRequest(BaseModel):
-    question: str
+    question: str = Field(max_length=500)
     history: list[Turn] = Field(default=[], max_length=10)  # this chat's earlier turns, oldest first
 
 
-@app.get("/health")
+@app.api_route("/health", methods=["GET", "HEAD"])
 def health():
+    """For Render's health check and uptime monitors: 503 when the database can't be reached."""
     try:
         result = execute_sql(
             "SELECT COUNT(*) AS total FROM schools WHERE year = %s", (get_latest_year(),)
         )
         total = result[0]["total"] if result else 0
-    except Exception:
-        total = 0
+    except Exception as e:
+        logger.error("Health check: database unavailable: %s", e)
+        return Response('{"status": "database unavailable"}', status_code=503, media_type="application/json")
     return {"status": "healthy", "schools_in_database": total}
 
 
@@ -107,6 +139,10 @@ LIMIT_MESSAGE = (
     "You've used your {limit} free questions for today. They reset at midnight UTC. "
     "Upgrade to Pro for unlimited questions."
 )
+BUSY_MESSAGE = (
+    "CollegeCopilot has answered all the free questions it can for today. Free questions come back at "
+    "midnight UTC. Pro members can keep asking."
+)
 
 
 def _optional_user_id(authorization: str | None) -> str | None:
@@ -121,6 +157,15 @@ def _optional_user_id(authorization: str | None) -> str | None:
 
 
 def _client_ip(http: Request) -> str | None:
+    """The visitor's IP, for the signed-out daily limit.
+
+    Set CLIENT_IP_HEADER to a header your host's edge proxy overwrites (on Render, which sits behind
+    Cloudflare: cf-connecting-ip). X-Forwarded-For is a fallback only: a visitor can send their own,
+    and some proxies append to it instead of replacing it.
+    """
+    trusted = os.getenv("CLIENT_IP_HEADER")
+    if trusted and http.headers.get(trusted):
+        return http.headers[trusted].strip()
     forwarded = http.headers.get("x-forwarded-for")
     return forwarded.split(",")[0].strip() if forwarded else (http.client.host if http.client else None)
 
@@ -141,10 +186,15 @@ def ask(request: AskRequest, http: Request, authorization: str | None = Header(d
     user_id = _optional_user_id(authorization)
     pro = plans.is_pro(user_id)
     limit = None if pro else plans.FREE_DAILY_QUESTIONS
-    allowed, used = plans.consume_question(user_id or plans.visitor_id(_client_ip(http)), limit)
+    usage_key = user_id or plans.visitor_id(_client_ip(http))
+    allowed, used = plans.consume_question(usage_key, limit)
     usage = {"used": used, "limit": limit, "plan": "pro" if pro else "free", "signed_in": bool(user_id)}
-    if not allowed:
-        message = LIMIT_MESSAGE.format(limit=limit)
+    message = None if allowed else LIMIT_MESSAGE.format(limit=limit)
+    if allowed and not pro and not plans.consume_free_budget():
+        plans.refund_question(usage_key)
+        usage["used"] = max(used - 1, 0)
+        message = BUSY_MESSAGE
+    if message:
         response = AskResponse(question=question, kind="limit", response=message, usage=usage)
         response.log_id = _log(question, None, message, started, "limit")
         return response
@@ -183,12 +233,21 @@ def feedback(request: FeedbackRequest):
 
 
 @app.get("/admin", response_class=HTMLResponse)
-def admin(token: str | None = Query(default=None)):
-    """Usage dashboard. Open by default; set ADMIN_TOKEN to require /admin?token=..."""
+def admin(http: Request, token: str | None = Query(default=None)):
+    """Usage dashboard at /admin?token=ADMIN_TOKEN. Without ADMIN_TOKEN it only opens on this computer."""
     expected = os.getenv("ADMIN_TOKEN")
-    if expected and token != expected:
+    if expected:
+        if not token or not secrets.compare_digest(token, expected):
+            raise HTTPException(status_code=401, detail="Admin token required")
+    elif not _is_local_request(http):
         raise HTTPException(status_code=401, detail="Admin token required")
     return admin_page.render(app_logs.admin_stats())
+
+
+def _is_local_request(http: Request) -> bool:
+    host = http.client.host if http.client else ""
+    proxied = any(h in http.headers for h in ("x-forwarded-for", "cf-connecting-ip", "x-real-ip"))
+    return not proxied and host in {"127.0.0.1", "::1", "localhost", "testclient"}
 
 
 class NoteRequest(BaseModel):
@@ -535,16 +594,62 @@ def my_favorites_csv(http: Request, authorization: str | None = Header(default=N
                     headers={"Content-Disposition": 'attachment; filename="my-college-list.csv"'})
 
 
-def _page(name: str) -> FileResponse:
+DEFAULT_SUPPORT_EMAIL = "support@collegecopilot.com"
+
+
+def _page_html(name: str) -> str:
     path = FRONTEND_DIR / name
     if not path.exists():
         raise HTTPException(status_code=404, detail="Page not found")
-    return FileResponse(path)
+    text = path.read_text(encoding="utf-8")
+    support = os.getenv("SUPPORT_EMAIL")
+    if support and DEFAULT_SUPPORT_EMAIL in text:
+        text = text.replace(DEFAULT_SUPPORT_EMAIL, html.escape(support))
+    if _app_url:  # link previews (iMessage, social sites) need an absolute image URL
+        text = text.replace('content="/static/og-image.png"', f'content="{html.escape(_app_url)}/static/og-image.png"')
+    return text
+
+
+def _page(name: str) -> HTMLResponse:
+    return HTMLResponse(_page_html(name))
+
+
+def _pct(rate) -> str | None:
+    return f"{float(rate) * 100:.0f}%" if rate is not None else None
+
+
+def school_meta(school: dict) -> tuple[str, str]:
+    """Title and description for a school page, so search results and link previews show the school."""
+    place = ", ".join(p for p in (school.get("city"), school.get("state")) if p)
+    stats = school.get("stats") or {}
+    facts = [f for f in (
+        f"graduation rate {_pct(stats['graduation_rate'])}" if stats.get("graduation_rate") is not None else None,
+        f"acceptance rate {_pct(stats['acceptance_rate'])}" if stats.get("acceptance_rate") is not None else None,
+        f"average net price ${int(stats['net_price']):,}" if stats.get("net_price") else None,
+        f"median earnings ${int(stats['median_earnings']):,}" if stats.get("median_earnings") else None,
+    ) if f]
+    title = f"{school['name']}" + (f" ({place})" if place else "") + " · CollegeCopilot"
+    description = (f"{school['name']}" + (f" in {place}" if place else "") + ": "
+                   + (", ".join(facts) + ". " if facts else "")
+                   + "Costs, admissions, majors, deadlines and outcomes from official data.")
+    return title, description
 
 
 @app.get("/school/{unitid}")
 def school_page(unitid: int):
-    return _page("school.html")
+    found = school_basics([unitid])
+    if not found:
+        raise HTTPException(status_code=404, detail="School not found")
+    title, description = school_meta(found[0])
+    page = _page_html("school.html").replace(
+        "<title>School profile · CollegeCopilot</title>",
+        f"<title>{html.escape(title)}</title>\n"
+        f'  <meta name="description" content="{html.escape(description)}">\n'
+        f'  <meta property="og:title" content="{html.escape(title)}">\n'
+        f'  <meta property="og:description" content="{html.escape(description)}">',
+        1,
+    )
+    return HTMLResponse(page)
 
 
 @app.get("/compare")
@@ -567,7 +672,7 @@ def privacy_page():
     return _page("privacy.html")
 
 
-@app.get("/")
+@app.api_route("/", methods=["GET", "HEAD"])
 def home():
     """Landing page; it forwards signed-in visitors to /chat in the browser."""
     return _page("landing.html")
@@ -576,6 +681,45 @@ def home():
 @app.get("/chat")
 def chat_page():
     return _page("chat.html")
+
+
+def _base_url(http: Request) -> str:
+    return _app_url or _origin(http)
+
+
+@app.get("/robots.txt", response_class=PlainTextResponse)
+def robots(http: Request):
+    return (f"User-agent: *\nDisallow: /admin\nDisallow: /me/\nDisallow: /api/\n"
+            f"Sitemap: {_base_url(http)}/sitemap.xml\n")
+
+
+@app.get("/sitemap.xml")
+def sitemap(http: Request):
+    """The public pages plus one page per ranked (degree-granting) college, for search engines."""
+    base = _base_url(http)
+    paths = ["/", "/chat", "/compare", "/pricing", "/terms", "/privacy"]
+    try:
+        paths += [f"/school/{r['school_id']}" for r in
+                  execute_sql("SELECT school_id FROM copilot_scores ORDER BY copilot_rank LIMIT 45000")]
+    except psycopg2.Error as e:
+        logger.error("Sitemap school list unavailable: %s", e)
+    urls = "".join(f"<url><loc>{html.escape(base + p)}</loc></url>" for p in paths)
+    body = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>'
+    return Response(body, media_type="application/xml", headers={"Cache-Control": "public, max-age=86400"})
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    return FileResponse(FRONTEND_DIR / "static" / "favicon.svg", media_type="image/svg+xml")
+
+
+@app.exception_handler(StarletteHTTPException)
+async def not_found_page(request: Request, exc: StarletteHTTPException):
+    """A friendly page for people who follow a broken link; API callers still get JSON."""
+    wants_page = request.method == "GET" and "text/html" in request.headers.get("accept", "")
+    if exc.status_code == 404 and wants_page and (FRONTEND_DIR / "404.html").exists():
+        return HTMLResponse(_page_html("404.html"), status_code=404)
+    return await http_exception_handler(request, exc)
 
 
 @app.get("/api/stats")

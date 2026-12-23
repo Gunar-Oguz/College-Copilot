@@ -15,6 +15,7 @@ row cap on both backends.
 import os
 import re
 import threading
+import time
 
 try:
     import psycopg2
@@ -90,10 +91,123 @@ def backend() -> str:
 
 # ---------- PostgreSQL ----------
 
-def get_db_connection():
+# ---------- Connection pool ----------
+# A hosted database is a network hop away, and opening a TLS connection for every query adds
+# tens of milliseconds each time. Connections are kept open and reused instead. Callers keep
+# using get_db_connection() / conn.close() (or `with get_db_connection() as conn`) as before:
+# close() and leaving the `with` block hand the connection back to the pool.
+
+POOL_SIZE = int(os.getenv("DB_POOL_SIZE", "8"))
+STALE_AFTER_S = 60  # an idle connection is checked with SELECT 1 before reuse
+
+
+class _Pool:
+    def __init__(self, size: int):
+        self._size = size
+        self._idle: list[tuple[object, float]] = []  # (connection, returned at)
+        self._lock = threading.Lock()
+
+    def take(self):
+        while True:
+            with self._lock:
+                conn, returned_at = self._idle.pop() if self._idle else (None, 0.0)
+            if conn is None:
+                return _connect()
+            if conn.closed:
+                continue
+            if time.monotonic() - returned_at < STALE_AFTER_S:
+                return conn
+            try:  # the server or a proxy may have dropped a long-idle connection
+                with conn.cursor() as cursor:
+                    cursor.execute("SELECT 1")
+                conn.rollback()
+                return conn
+            except psycopg2.Error:
+                _close_quietly(conn)
+
+    def give_back(self, conn) -> None:
+        if conn.closed:
+            return
+        try:
+            # Clear everything a caller may have changed: open transaction, read-only mode,
+            # SET LOCAL / set_config values (transaction-scoped, so the rollback clears them).
+            conn.rollback()
+            conn.reset()
+        except psycopg2.Error:
+            _close_quietly(conn)
+            return
+        with self._lock:
+            if len(self._idle) < self._size:
+                self._idle.append((conn, time.monotonic()))
+                return
+        _close_quietly(conn)
+
+    def clear(self) -> None:
+        with self._lock:
+            idle, self._idle = self._idle, []
+        for conn, _ in idle:
+            _close_quietly(conn)
+
+
+def _close_quietly(conn) -> None:
+    try:
+        conn.close()
+    except psycopg2.Error:
+        pass
+
+
+_pool = _Pool(POOL_SIZE)
+
+
+class PooledConnection:
+    """A psycopg2 connection that goes back to the pool on close() or at the end of a `with` block."""
+
+    def __init__(self, conn):
+        self._conn = conn
+
+    def _raw(self):
+        if self._conn is None:
+            raise psycopg2.InterfaceError("connection already returned to the pool")
+        return self._conn
+
+    def __getattr__(self, name):
+        return getattr(self._raw(), name)
+
+    def __enter__(self):
+        self._raw()
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        conn = self._raw()
+        try:
+            if exc_type is None:
+                conn.commit()
+            else:
+                conn.rollback()
+        finally:
+            self.close()
+        return False
+
+    def close(self) -> None:
+        conn, self._conn = self._conn, None
+        if conn is not None:
+            _pool.give_back(conn)
+
+    def __del__(self):
+        try:
+            self.close()
+        except Exception:
+            pass
+
+
+def get_db_connection() -> PooledConnection:
+    return PooledConnection(_pool.take())
+
+
+def _connect():
     database_url = os.getenv("DATABASE_URL")
     if database_url:
-        return psycopg2.connect(database_url)
+        return psycopg2.connect(database_url, connect_timeout=10, keepalives=1, keepalives_idle=30)
     return psycopg2.connect(
         dbname=os.getenv("DB_NAME", "collegecopilot"),
         user=os.getenv("DB_USER", os.getenv("USER")),
@@ -285,6 +399,39 @@ def table_exists(name: str) -> bool:
     if backend() == "duckdb":
         return bool(execute_sql("SELECT 1 AS ok FROM information_schema.tables WHERE table_name = %s", (name,)))
     return execute_sql("SELECT to_regclass(%s) IS NOT NULL AS ok", (name,))[0]["ok"]
+
+
+def restrict_public_api() -> None:
+    """On Supabase, keep every app table out of the public Data API.
+
+    The browser gets the Supabase anon key (it is public by design) and could call Supabase's REST API
+    directly. The app only talks to the database from the server, so the anon and authenticated roles
+    get no table privileges, and row-level security is on for every table as a second lock. The app's
+    own role owns the tables, so it is not affected. Does nothing on a plain Postgres server.
+    """
+    if backend() != "postgres":
+        return
+    roles = execute_sql("SELECT rolname FROM pg_roles WHERE rolname IN ('anon', 'authenticated')")
+    names = [r["rolname"] for r in roles]
+    if not names:
+        return
+    who = ", ".join(names)
+    tables = execute_sql(
+        "SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tableowner = current_user"
+    )
+    conn = get_db_connection()
+    try:
+        with conn, conn.cursor() as cursor:
+            cursor.execute(f"REVOKE ALL ON ALL TABLES IN SCHEMA public FROM {who}")
+            cursor.execute(f"REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM {who}")
+            cursor.execute(f"REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM {who}")
+            cursor.execute(f"ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM {who}")
+            cursor.execute(f"ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM {who}")
+            cursor.execute(f"ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON FUNCTIONS FROM {who}")
+            for row in tables:
+                cursor.execute(f'ALTER TABLE public."{row["tablename"]}" ENABLE ROW LEVEL SECURITY')
+    finally:
+        conn.close()
 
 
 def get_latest_year() -> str:

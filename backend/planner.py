@@ -369,7 +369,9 @@ def _plan(question: str, history: list[dict] | None, usage: dict) -> Answer:
     system = [{
         "type": "text",
         "text": build_prompt(get_schema(), get_latest_year()),
-        "cache_control": {"type": "ephemeral"},
+        # 1h: at launch traffic, questions are often more than 5 minutes apart, and rewriting the cached
+        # instructions for each one would cost about 3x more than reading them.
+        "cache_control": {"type": "ephemeral", "ttl": os.getenv("PROMPT_CACHE_TTL", "1h")},
     }]
     content = (history_text(history) if history else "") + f'QUESTION: "{question}"'
     # A follow-up ("only the public ones") keeps the scope of the question before it.

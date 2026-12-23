@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# Copy the college data from your local database to the production database (Supabase).
+#
+#   scripts/copy_to_production.sh "postgresql://postgres.<ref>:<password>@aws-0-us-east-1.pooler.supabase.com:5432/postgres"
+#
+# - Copies every data table (schools, IPEDS, careers, scores, ...). Accounts, saved schools, notes,
+#   reviews, plans, usage counts and logs are NOT copied and never touched on the target: the app
+#   creates those tables itself on first start, so running this again later only refreshes the data.
+# - programs (the biggest table) is copied for the most recent PROGRAM_YEARS years only (default 2),
+#   which keeps the database well under Supabase's free 500 MB. schools keeps every year.
+#
+# Options (environment variables):
+#   SOURCE_DATABASE_URL  default: postgresql:///collegecopilot (your local database)
+#   PROGRAM_YEARS        default: 2
+#   PG_BIN               folder with pg_dump/pg_restore/psql matching your local server's major version
+set -euo pipefail
+
+TARGET="${1:-${PRODUCTION_DATABASE_URL:-}}"
+if [[ -z "$TARGET" ]]; then
+  echo "Usage: $0 <production DATABASE_URL>" >&2
+  exit 1
+fi
+SOURCE="${SOURCE_DATABASE_URL:-postgresql:///collegecopilot}"
+PROGRAM_YEARS="${PROGRAM_YEARS:-2}"
+
+if [[ -z "${PG_BIN:-}" ]]; then
+  major=$(psql "$SOURCE" -Atc "SHOW server_version_num" | cut -c1-2)
+  for dir in "/opt/homebrew/opt/postgresql@$major/bin" "/usr/local/opt/postgresql@$major/bin" "/usr/lib/postgresql/$major/bin"; do
+    [[ -x "$dir/pg_dump" ]] && PG_BIN="$dir" && break
+  done
+fi
+PSQL="${PG_BIN:+$PG_BIN/}psql"
+PG_DUMP="${PG_BIN:+$PG_BIN/}pg_dump"
+PG_RESTORE="${PG_BIN:+$PG_BIN/}pg_restore"
+echo "Using $("$PG_DUMP" --version)"
+
+# Tables that belong to the running app, never copied or replaced.
+APP_TABLES=(user_favorites user_notes user_reviews user_plans user_profiles user_checklist_items
+            usage_tracking stripe_events query_logs feedback)
+EXCLUDE=()
+for t in "${APP_TABLES[@]}"; do EXCLUDE+=(--exclude-table="public.$t"); done
+
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+
+echo "1/4 Dumping data tables (programs structure only)..."
+"$PG_DUMP" "$SOURCE" --format=custom --no-owner --no-privileges \
+  "${EXCLUDE[@]}" --exclude-table-data=public.programs --file="$WORK/data.dump"
+
+echo "2/4 Restoring into production..."
+"$PSQL" "$TARGET" -v ON_ERROR_STOP=1 -qc "CREATE EXTENSION IF NOT EXISTS pg_trgm"
+# --clean drops and recreates only the objects in the dump (the data tables), never the app tables.
+# One transaction: on any error nothing changes on the target.
+"$PG_RESTORE" --dbname="$TARGET" --no-owner --no-privileges --clean --if-exists --single-transaction \
+  --exit-on-error "$WORK/data.dump"
+
+YEARS=$("$PSQL" "$SOURCE" -Atc "SELECT string_agg(quote_literal(year), ',') FROM (SELECT DISTINCT year FROM programs ORDER BY year DESC LIMIT $PROGRAM_YEARS) y")
+echo "3/4 Copying programs for years $YEARS..."
+"$PSQL" "$SOURCE" -v ON_ERROR_STOP=1 -c "\\copy (SELECT * FROM programs WHERE year IN ($YEARS)) TO STDOUT" \
+  | "$PSQL" "$TARGET" -v ON_ERROR_STOP=1 -c "\\copy programs FROM STDIN"
+
+echo "4/4 Locking tables away from Supabase's public API and updating statistics..."
+# Same as the app does at startup (database.restrict_public_api), so the data is never exposed in between.
+"$PSQL" "$TARGET" -v ON_ERROR_STOP=1 -q <<'SQL'
+DO $lock$
+DECLARE t record;
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+    REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon, authenticated;
+    REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM anon, authenticated;
+    FOR t IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tableowner = current_user LOOP
+      EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t.tablename);
+    END LOOP;
+  END IF;
+END
+$lock$;
+ANALYZE;
+SQL
+"$PSQL" "$TARGET" -Atc "SELECT 'Done. Schools: ' || (SELECT count(*) FROM schools) || ', programs: ' || (SELECT count(*) FROM programs) || ', database size: ' || pg_size_pretty(pg_database_size(current_database()))"

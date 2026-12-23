@@ -18,7 +18,11 @@ from datetime import datetime, timezone
 
 from database import execute_sql, get_db_connection
 
-FREE_DAILY_QUESTIONS = 10
+FREE_DAILY_QUESTIONS = int(os.getenv("FREE_DAILY_QUESTIONS", "10"))
+# Budget guard: all free (non-Pro) AI questions together, per UTC day. Unset or 0 = no cap.
+# Keeps the Claude bill predictable on a small budget; Pro questions are never capped.
+FREE_QUESTIONS_DAILY_CAP = int(os.getenv("FREE_QUESTIONS_DAILY_CAP", "0") or 0)
+GLOBAL_FREE_KEY = "global:free"
 FREE_SAVED_SCHOOLS = 3
 FREE_COMPARE_SCHOOLS = 3
 PRO_COMPARE_SCHOOLS = 10
@@ -192,6 +196,22 @@ def consume_question(usage_key: str, limit: int | None) -> tuple[bool, int]:
     if rows:
         return True, rows[0]["question_count"]
     return False, questions_today(usage_key)
+
+
+def consume_free_budget() -> bool:
+    """Count one free question against the site-wide daily cap. False once the cap is reached."""
+    if FREE_QUESTIONS_DAILY_CAP <= 0:
+        return True
+    allowed, _ = consume_question(GLOBAL_FREE_KEY, FREE_QUESTIONS_DAILY_CAP)
+    return allowed
+
+
+def refund_question(usage_key: str) -> None:
+    """Undo one counted question (it was counted, then refused by the site-wide cap)."""
+    execute_write(
+        "UPDATE usage_tracking SET question_count = GREATEST(question_count - 1, 0) WHERE user_id = %s AND date = %s",
+        (usage_key, utc_today()),
+    )
 
 
 def questions_today(usage_key: str) -> int:

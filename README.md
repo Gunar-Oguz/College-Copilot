@@ -418,8 +418,8 @@ Setup:
 - Every question is logged in `query_logs` (question, SQL or tool call, answer, response time, outcome).
 - 👍 / 👎 under each answer saves to `feedback` with the question and answer (one vote per answer).
 - **`/admin`**: questions today / all time, average response time, recent 👎 answers with their SQL,
-  most common questions, latest questions. It is open by default; set `ADMIN_TOKEN` in the environment
-  to require `/admin?token=...`.
+  most common questions, latest questions. Open it at `/admin?token=ADMIN_TOKEN`; without `ADMIN_TOKEN` set,
+  it only opens from this computer (local development).
 - The planner's SQL validator blocks `query_logs` and `feedback`, so answers can't expose other people's
   questions.
 
@@ -454,7 +454,25 @@ Supabase dashboard setup:
 
 ### Deploy
 
-See `render.yaml` for the Render.com deployment of the full app.
+**[docs/LAUNCH.md](docs/LAUNCH.md)** is the step-by-step launch guide: Render Starter ($7/month) plus Supabase's
+free Postgres, the data copy script (`scripts/copy_to_production.sh`), sign-in, Stripe, alerts and a domain.
+
+Production settings (all optional locally):
+
+| Variable | Purpose |
+|---|---|
+| `APP_URL` | Public URL: CORS, Stripe redirects, sitemap and share-image links |
+| `ADMIN_TOKEN` | Required for `/admin` in production |
+| `CLIENT_IP_HEADER` | Header the host's edge proxy sets with the visitor IP (`cf-connecting-ip` on Render) |
+| `FREE_QUESTIONS_DAILY_CAP` | Free AI questions per day for all visitors together (budget guard; 0 = no cap) |
+| `FREE_DAILY_QUESTIONS` | Free questions per person per day (default 10) |
+| `SUPPORT_EMAIL` | Contact address shown on the Terms and Privacy pages |
+| `SENTRY_DSN` | Error alerts |
+| `DB_POOL_SIZE` | Database connections kept open for reuse (default 8) |
+| `PROMPT_CACHE_TTL` | How long Claude caches the planner instructions (default `1h`) |
+
+Also in production: security headers, `/robots.txt`, `/sitemap.xml` (every ranked school page),
+per-school page titles and descriptions, a 404 page, and `/health` answering 503 when the database is down.
 
 ---
 

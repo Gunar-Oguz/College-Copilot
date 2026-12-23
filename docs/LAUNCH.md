@@ -1,0 +1,153 @@
+# Launching CollegeCopilot
+
+A step-by-step guide to putting CollegeCopilot online for real users on a budget of about **$15 a month**.
+Plan on 1-2 hours. Do the steps in order.
+
+## What it costs
+
+| Piece | Service | Monthly cost |
+|---|---|---|
+| Website and API | Render **Starter** web service (always on, no cold starts) | $7 |
+| Database | Supabase **Free** Postgres (the project you already use for sign-in) | $0 |
+| Sign-in | Supabase Auth (Free) | $0 |
+| AI answers | Claude Haiku, ~$0.01 per question | ~$8 at most, set by the daily cap below |
+| Error alerts | Sentry Free | $0 |
+| Uptime alerts | UptimeRobot Free | $0 |
+| Payments | Stripe: no monthly fee, a share of each payment | $0 |
+| Domain (optional) | Any registrar, e.g. Cloudflare or Porkbun | ~$1 ($10-15/year) |
+
+**Keeping the AI bill under control.** Measured cost is about $0.009 per question (and ~$0.03 for the first
+question after an hour with none). `FREE_QUESTIONS_DAILY_CAP=25` (set in `render.yaml`) limits *free* AI
+questions for all visitors together to 25 a day, about $8 a month at most. Pro questions are never capped,
+since each $9 subscription pays for ~900 questions. When the cap is reached, visitors see a friendly
+"come back tomorrow, or go Pro" message. Raise the cap in Render → Environment as revenue comes in.
+
+The database copy is about 150 MB of Supabase's free 500 MB (schools for every year, programs for the
+latest two years). The app's health check queries the database every few seconds, so the free project is
+never paused for inactivity.
+
+---
+
+## 1. Database: Supabase
+
+1. Open your Supabase project → **Connect** (top bar) → **Session pooler**, and copy the connection string.
+   It looks like `postgresql://postgres.<project-ref>:[YOUR-PASSWORD]@aws-0-<region>.pooler.supabase.com:5432/postgres`.
+   Use the **session pooler** (port 5432), not "Direct connection": Render can only reach the pooler.
+   Replace `[YOUR-PASSWORD]` with the database password (Project Settings → Database → reset it if you don't know it).
+2. Note the project's region (e.g. `us-east-1`). In `render.yaml`, `region: virginia` is right for
+   `us-east-1`; pick the closest Render region otherwise (`oregon`, `ohio`, `frankfurt`, `singapore`).
+3. Copy the data from your computer (takes about a minute):
+
+   ```bash
+   scripts/copy_to_production.sh "postgresql://postgres.<ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres"
+   ```
+
+   It prints the row counts and database size at the end. It never copies or touches accounts, saved
+   schools, reviews, plans or logs, so you can run it again later to refresh the data.
+
+The app keeps every table out of Supabase's public Data API (the browser has the public anon key, and
+without this anyone could read tables through it). It does this at every start and the copy script does it
+too. If you like, also turn the Data API off: Project Settings → Data API. Sign-in doesn't use it.
+
+## 2. AI: Anthropic
+
+1. In the Anthropic Console, create a new API key just for production, named e.g. "collegecopilot-prod".
+2. Under **Limits**, set a monthly spend limit (e.g. **$10**). The daily cap already keeps you well under
+   it; the limit is a second safety net.
+
+## 3. Website: Render
+
+1. Push this branch to GitHub and merge it.
+2. Render → **New → Blueprint** → pick the `College-Copilot` repository. It reads `render.yaml` and
+   creates the `collegecopilot` web service on the **Starter** plan.
+3. Fill in the environment variables it asks for:
+
+   | Variable | Value |
+   |---|---|
+   | `DATABASE_URL` | the Supabase session pooler string from step 1 |
+   | `ANTHROPIC_API_KEY` | the key from step 2 |
+   | `SUPABASE_URL`, `SUPABASE_ANON_KEY` | same as your `.env` |
+   | `APP_URL` | leave empty for now; set it after the first deploy (step 4) |
+   | `SUPPORT_EMAIL` | the email address users should write to (shown on Terms and Privacy) |
+   | `STRIPE_*` | leave empty to launch free; see step 6 |
+   | `SENTRY_DSN` | see step 7, or leave empty |
+
+   `ADMIN_TOKEN` and `USAGE_SALT` are generated for you. `CLIENT_IP_HEADER` and
+   `FREE_QUESTIONS_DAILY_CAP` are already set.
+4. After the first deploy, copy the service URL (e.g. `https://collegecopilot.onrender.com`), set
+   `APP_URL` to it, and save (Render redeploys).
+5. Open `https://<your-app>/health`. It should say `"status": "healthy"` with about 6,000 schools.
+
+## 4. Sign-in: Supabase Auth and Google
+
+1. Supabase → Authentication → **URL Configuration**: set **Site URL** to your `APP_URL`, and add it to
+   **Redirect URLs** (keep `http://localhost:8000` for development).
+2. Google Cloud Console → **OAuth consent screen**: fill in the app name, support email, and links to
+   `<APP_URL>/privacy` and `<APP_URL>/terms`, then **Publish app** (move it from "Testing" to
+   "In production"). In Testing, only accounts you list by hand can sign in.
+3. Supabase's built-in email sender only allows a few emails an hour. That's fine at launch, because most people
+   use "Continue with Google". If email sign-ups grow, add a free SMTP sender (e.g. Resend or Brevo
+   free tier) under Authentication → Emails → SMTP Settings.
+
+## 5. Smoke test (10 minutes)
+
+On your phone and your computer:
+
+- [ ] Home page loads quickly; "Try it free" opens the chat.
+- [ ] Ask "What's the acceptance rate at UCLA?" and get an answer with a source line.
+- [ ] Sign up with Google, save a school, add a note, sign out and back in: it's still there.
+- [ ] Open a school page, compare two schools, open `/pricing`, `/terms`, `/privacy`.
+- [ ] Open a broken link like `/nope` and see the friendly "couldn't find that page" page.
+- [ ] Open `<APP_URL>/admin?token=<ADMIN_TOKEN>` (Render → Environment shows the token) and see your test questions.
+- [ ] Paste the URL into a message to yourself: the preview shows the CollegeCopilot image.
+
+## 6. Payments: Stripe (optional at launch)
+
+You can launch free and turn on Pro later. Until Stripe keys are set, the Pro button says "Payments coming soon".
+
+1. Activate your Stripe account (business details, bank account) and switch to **live mode**.
+2. Developers → API keys: create a **restricted key** (`rk_live_...`) and copy the publishable key.
+3. Developers → Webhooks → add endpoint `<APP_URL>/api/webhook` with the events listed in the README's
+   "Plans and payments" section; copy its signing secret.
+4. Settings → Billing → **Customer portal**: save a configuration (allow cancel and payment-method updates).
+5. In Render, set `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`.
+6. Buy Pro once with your own card, check that the plan shows as Pro, then cancel and refund yourself in Stripe.
+
+## 7. Alerts: know before your users do
+
+- **Uptime:** create a free UptimeRobot account → New monitor → HTTP(s) → `<APP_URL>/health`, every
+  5 minutes, alert to your email. `/health` answers 503 if the database can't be reached.
+- **Errors:** create a free Sentry account → new project → Python / FastAPI → copy the **DSN** into
+  Render's `SENTRY_DSN`. Sentry emails you when something breaks, with the exact line of code.
+
+## 8. Your own domain (optional, recommended for marketing)
+
+Buy a domain (~$10-15/year). Render → your service → Settings → **Custom Domains** → add it and create the
+DNS records it shows (HTTPS is free and automatic). Then update `APP_URL`, the Supabase Site URL and
+Redirect URLs, the Stripe webhook URL, and the Google consent screen links.
+
+## 9. Get found
+
+- **Google Search Console:** add your domain, then submit `<APP_URL>/sitemap.xml`. It lists about 3,100
+  school pages, each with its own title and description ("UCLA (Los Angeles, CA): graduation rate 93%, …"),
+  which is how people searching for a school can find you.
+- Share links anywhere: every page has a preview image and description.
+
+---
+
+## Running it
+
+- **Usage and bad answers:** `/admin?token=...` shows questions per day, response times and 👎 answers with their SQL.
+- **Backups:** Supabase Free has no automatic backups. Once a week, save your users' data (takes seconds):
+
+  ```bash
+  pg_dump "<DATABASE_URL>" --data-only --format=custom --file=backup-$(date +%F).dump \
+    -t user_favorites -t user_notes -t user_reviews -t user_plans -t user_profiles -t user_checklist_items
+  ```
+
+  The college data itself can always be rebuilt with `scripts/copy_to_production.sh`. When revenue allows,
+  Supabase Pro ($25/month) adds daily backups.
+- **Yearly data refresh:** reload locally (README "Load data"), update `data/school_deadlines.csv` for the
+  new cycle, then run `scripts/copy_to_production.sh` again.
+- **Growing:** raise `FREE_QUESTIONS_DAILY_CAP` as Pro revenue comes in. If the database passes ~400 MB,
+  lower `PROGRAM_YEARS` to 1 when copying, or move to Supabase Pro.
