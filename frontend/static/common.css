@@ -171,7 +171,7 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   padding: 2px 4px;
   margin-right: 4px;
   border-radius: 6px;
-  color: #a3a9b8;
+  color: #6b7280;
   font-size: 1rem;
   line-height: 1;
   vertical-align: -1px;
@@ -272,7 +272,8 @@ dialog.auth::backdrop { background: rgba(17, 24, 39, 0.45); }
   .logo { width: 34px; height: 34px; }
   header h1 { font-size: 1rem; }
   header p { display: none; }
-  .user-email, .header-btn.signup, .btn-label { display: none; }
+  /* Phones: keep the yellow Sign up button; Sign in stays reachable from the dialog's tab. */
+  .user-email, .header-btn[data-auth="signin"], .btn-label { display: none; }
   .header-btn { padding: 6px 10px; }
   .new-chat { padding: 6px 11px; font-size: 0.9rem; }
   .account { gap: 6px; }
@@ -407,3 +408,29 @@ dialog.upgrade .upgrade-list li::before { content: "✓"; color: #059669; font-w
 a.header-btn { text-decoration: none; display: inline-block; }
 .header-btn { white-space: nowrap; }
 body.has-app-nav header .header-inner p { display: none; }
+
+/* Screen-reader-only text (visually hidden, still announced) */
+.sr-only {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Password reset link under the password field */
+.auth-forgot { margin-top: -4px; font-size: 0.8rem; text-align: right; }
+.auth-forgot[hidden] { display: none; }
+.auth form[hidden] { display: none; }
+
+/* Upgrade buttons while payments are turned off */
+.upgrade-cta.coming-soon, .upgrade-cta.coming-soon:hover {
+  background: var(--surface-2);
+  color: var(--muted);
+  border: 1px dashed #c7cbe0;
+  cursor: default;
+}
