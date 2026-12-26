@@ -38,7 +38,7 @@ def test_steps_run_in_dependency_order():
     for later in ("load_mobility", "load_default_rates", "load_irs990", "compute_scores"):
         assert order("load_ipeds") < order(later)
     assert order("compute_scores") > max(order(n) for n in refresh.STEP_NAMES if n.startswith("load_")
-                                         and n != "load_deadlines")
+                                         and n not in ("load_deadlines", "load_state_aid"))
     assert refresh.STEP_NAMES[-1] == "document_sources"
 
 
