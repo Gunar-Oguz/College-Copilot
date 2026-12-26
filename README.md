@@ -43,7 +43,8 @@ every number from the result rows.
   ("3 of 5 questions left"). When they run out, a Free vs Pro ($9/month) plan view replaces the chat
   input. Payments are not connected in the demo, so "Upgrade to Pro — coming soon" explains that and
   offers a "Request Pro access" email link; the full app takes payments with Stripe.
-- **25 public data sources** (College Scorecard, IPEDS and others); every table and column is
+- **30+ official public data sources** (College Scorecard, IPEDS, colleges' Common Data Sets, Census PSEO,
+  Federal Student Aid and others); every table and column is
   documented in [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md).
 
 ## How the AI answers
@@ -286,7 +287,12 @@ The core `schools` and `programs` tables come from the U.S. Department of Educat
 rates**, **EADA** athletics, **NSF HERD** research spending, the **VA GI Bill** Comparison Tool,
 **DAPIP** accreditation, **IRS Form 990** via ProPublica, **BLS** wages and projections with
 **O*NET**, **Census ACS** demographics, **AACSB / Phi Beta Kappa / CTCL / QuestBridge / Posse**
-lists, and **Common App** deadlines. Every table and column: [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md).
+lists, each college's own **Common Data Set** (admitted-student GPA, early decision/action, waitlists,
+transfers, % of need met and merit aid; 167 colleges, each cited to its file and year), **Census PSEO**
+earnings by major 1, 5 and 10 years after graduation (2023 dollars), **Federal Student Aid** oversight
+(heightened cash monitoring, financial responsibility scores, closed schools), **state student aid
+agencies** (state grants), and application deadlines from **colleges' own admissions pages**.
+Every table and column: [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md).
 
 ## Full app setup (FastAPI + PostgreSQL)
 

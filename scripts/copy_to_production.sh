@@ -8,12 +8,14 @@
 #   creates those tables itself on first start, so running this again later only refreshes the data.
 # - programs (the biggest table) is copied for the most recent PROGRAM_YEARS years only (default 4, so
 #   trend questions about programs work). Measured Dec 2026: 4 years = 842k rows, ~150-165 MB with
-#   indexes; with the other data tables (~100 MB) the database is ~270 MB of Supabase's free 500 MB.
+#   indexes; with the other data tables (~111 MB) the database is ~260-275 MB of Supabase's free 500 MB
+#   (measured locally 26 Dec 2026, release v2: programs 4 years ~150 MB + other data tables 111 MB).
 #   5 years would be ~310 MB. schools keeps every year.
 # - Data tables are found automatically (everything except APP_TABLES below), so new source tables are
 #   copied without listing them here. Federal additions (Dec 2026, docs/data/FEDERAL_ADDITIONS.md):
 #   pseo_earnings (~12 MB), closed_schools (~4 MB), financial_responsibility_scores (~1 MB) and
-#   heightened_cash_monitoring (~0.1 MB): about 17 MB in total.
+#   heightened_cash_monitoring (~0.1 MB): about 17 MB in total. Release v2 also adds cds_admissions and
+#   cds_aid (Common Data Set, ~0.3 MB), school_deadlines (~0.3 MB) and state_aid_programs (~0.1 MB).
 #
 # Options (environment variables):
 #   SOURCE_DATABASE_URL  default: postgresql:///collegecopilot (your local database)

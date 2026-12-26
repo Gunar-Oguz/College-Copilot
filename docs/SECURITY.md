@@ -65,14 +65,23 @@ Run daily by `accounts.run_cleanup()` (on when `APP_URL` is set, or `RETENTION_C
 |---|---|
 | Student profile | deleted after `PROFILE_RETENTION_DAYS` (365) without a sign-in (`user_activity.last_seen`, else the profile's last update) |
 | Saved schools, notes, checklists, reviews, profile, counts | deleted after `INACTIVE_ACCOUNT_DAYS` (730) without a sign-in, unless a live Pro subscription |
-| Questions, feedback | 90 days (not linked to accounts) |
-| Daily counts | 2 days; rate-limit counters about 1 minute |
+| Questions, answer feedback (`query_logs`, `feedback`) | 90 days (not linked to accounts) |
+| Product feedback (`site_feedback`: page group, optional school id, text, rating, optional reply email) | 90 days; no account id, IP or browser details; email only from signed-in users or visitors who say they are 18+, nothing stored from under-13 visitors |
+| Shared family reports (`shared_reports`: token hash, owner id, school ids/groups, encrypted income/budget/state) | until the link expires (30 days), the owner turns it off, or the account is deleted; only the SHA-256 of the link token is stored |
+| Usage counts (`daily_metrics`: day, event, page group, count) | 2 years; aggregate counts only, no user, IP or question text |
+| Daily AI limits (`usage_tracking`) | 2 days; rate-limit counters about 1 minute |
 | Review reports | 1 year |
 | Everything for an account | removed on "Delete my account" (app rows, `user_activity`, Stripe customer, Supabase sign-in) |
 | Backups | manual dumps: delete after 30 days (docs/LAUNCH.md) |
 
 Not automatic: deleting the Supabase sign-in (email) of long-inactive accounts. Decide with legal review whether to
 add it (it needs the service-role key).
+
+All three new tables (`site_feedback`, `shared_reports`, `daily_metrics`) are app tables: listed in
+`database.APP_TABLES`, unreadable by the planner role and `validate_select`, locked from Supabase's public API, and
+never copied by `scripts/copy_to_production.sh`. The release-v2 data tables (`cds_admissions`, `cds_aid`,
+`pseo_earnings`, `heightened_cash_monitoring`, `financial_responsibility_scores`, `closed_schools`,
+`state_aid_programs`, `school_deadlines`) are public institutional data with no personal data.
 
 ## Known gaps and follow-ups
 
