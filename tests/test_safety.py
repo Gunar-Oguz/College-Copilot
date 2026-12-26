@@ -420,6 +420,7 @@ def test_cleanup_runs_every_statement_and_only_in_production(monkeypatch):
     monkeypatch.setattr(accounts, "delete_stale_profiles", lambda: 0)
     monkeypatch.setattr(accounts, "delete_inactive_accounts", lambda: 0)
     assert accounts.run_cleanup() == {"usage_tracking": 0, "feedback": 0, "query_logs": 0, "review_reports": 0,
+                                      "site_feedback": 0, "shared_reports": 0, "daily_metrics": 0,
                                       "stale_profiles": 0, "inactive_accounts": 0}
     assert ran == accounts.RETENTION_SQL
     monkeypatch.delenv("RETENTION_CLEANUP", raising=False)

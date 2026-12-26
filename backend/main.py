@@ -26,15 +26,20 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 import accounts
 import admin_auth
 import admin_page
+import analytics
 import app_logs
 import billing
 import counters
+import family_report
+import federal_oversight  # noqa: F401 (used by school_profile; imported here so tests can patch it)
 import field_crypto
+import list_health
 import moderation
 import photos
 import plans
 import pro_features
 import school_list
+import site_feedback
 import stripe
 import user_data
 from answering import (  # noqa: F401 (re-exported: tests and evals use main.<name>)
@@ -91,6 +96,9 @@ async def lifespan(_app: FastAPI):
             plans.ensure_plan_tables()
             pro_features.ensure_pro_tables()
             accounts.ensure_account_tables()
+            site_feedback.ensure_tables()
+            analytics.ensure_tables()
+            family_report.ensure_tables()
             restrict_public_api()
         except psycopg2.Error as e:
             logger.error("Could not create user or log tables: %s", e)
@@ -102,6 +110,7 @@ async def lifespan(_app: FastAPI):
             logger.error("Profile encryption migration failed: %s", type(e).__name__)
     stop_cleanup = accounts.start_cleanup_thread()  # retention: daily, from startup
     yield
+    analytics.flush()  # usage counts still in memory
     if stop_cleanup:
         stop_cleanup.set()
 
@@ -148,7 +157,8 @@ SECURITY_HEADERS = {
     "Cross-Origin-Opener-Policy": "same-origin",
 }
 # Personal data and admin pages are never kept by the browser cache or a shared proxy.
-NO_STORE_PREFIXES = ("/me/", "/admin", "/api/subscription", "/api/create-checkout-session", "/api/billing-portal")
+NO_STORE_PREFIXES = ("/me/", "/admin", "/api/subscription", "/api/create-checkout-session", "/api/billing-portal",
+                     "/report/", "/api/feedback")
 
 
 @app.middleware("http")
@@ -364,6 +374,7 @@ def ask(request: AskRequest, http: Request, authorization: str | None = Header(d
 
     text = " ".join([response.response, *response.notes])
     _with_log(response, _log(question, sql, text, started, response.kind))
+    analytics.count("question_asked", "/chat")
     response.usage = usage
     response.memory = memory_of(response, rows)
     return response
@@ -385,6 +396,100 @@ def feedback(request: FeedbackRequest, http: Request):
     if not app_logs.save_feedback(request.log_id, request.rating):
         raise HTTPException(status_code=404, detail="Answer not found")
     return {"saved": True}
+
+
+# ---------- Product feedback and usage counts ----------
+
+SITE_FEEDBACK_PER_MINUTE = 5
+SITE_FEEDBACK_PER_DAY = 30  # per visitor (hashed IP) or account
+UNDER_13_MESSAGE = ("Thanks for wanting to help. We can't take feedback from anyone under 13, so nothing was "
+                    "sent. A parent or teacher can send it for you.")
+
+
+class SiteFeedbackRequest(BaseModel):
+    kind: Literal["general", "decide"] = "general"
+    page: str = Field(default="", max_length=300)
+    trying: str | None = Field(default=None, max_length=site_feedback.TEXT_MAX)
+    happened: str | None = Field(default=None, max_length=site_feedback.TEXT_MAX)
+    rating: int | None = Field(default=None, ge=1, le=5)
+    helped: bool | None = None
+    email: str | None = Field(default=None, max_length=254)
+    age_group: Literal["under_13", "13_17", "18_plus"] | None = None  # asked of visitors who aren't signed in
+    log_id: int | None = None  # the answer a "did this help you decide?" reply is about
+    vote_token: str = Field(default="", max_length=128)
+    website: str = Field(default="", max_length=200)  # honeypot: people never see or fill this field
+
+
+def _school_from_page(page: str) -> int | None:
+    match = re.match(r"^/school/(\d{1,9})(?:[/?#]|$)", page or "")
+    return int(match.group(1)) if match else None
+
+
+@app.post("/api/feedback")
+def site_feedback_api(request: SiteFeedbackRequest, http: Request, authorization: str | None = Header(default=None)):
+    """Feedback from the Feedback button and the "did this answer help you decide?" question.
+
+    Stored without an account id or IP address (docs/SECURITY.md). Email only from signed-in users or visitors
+    who say they are 18+; nothing at all from visitors who say they are under 13.
+    """
+    if not _same_origin(http):
+        raise HTTPException(status_code=403, detail="Feedback must be sent from CollegeCopilot.")
+    if not rate_limiter.allow(f"site-feedback:{_ip_key(http)}", SITE_FEEDBACK_PER_MINUTE):
+        raise HTTPException(status_code=429, detail=RATE_LIMIT_MESSAGE)
+    user_id = _optional_user_id(authorization)
+    if not user_id and request.age_group == "under_13":
+        return {"saved": False, "message": UNDER_13_MESSAGE}
+    if request.website.strip():
+        return {"saved": True}  # a bot filled the hidden field: say thanks, keep nothing
+    trying, happened = site_feedback.clean_text(request.trying), site_feedback.clean_text(request.happened)
+    if request.kind == "general":
+        if not user_id and request.age_group is None:
+            raise HTTPException(status_code=400, detail="Please tell us your age group.")
+        if not (trying or happened or request.rating):
+            raise HTTPException(status_code=400, detail="Tell us what you were trying to do or what happened.")
+    elif request.helped is None:
+        raise HTTPException(status_code=400, detail="Choose yes or no.")
+    email = (request.email or "").strip() or None
+    if email:
+        if not (user_id or request.age_group == "18_plus"):
+            email = None  # only signed-in users and adults can leave an address
+        elif not site_feedback.valid_email(email):
+            raise HTTPException(status_code=400,
+                                detail="Enter an email address like name@example.com, or leave it empty.")
+    log_id = None
+    if request.kind == "decide" and request.log_id is not None:
+        if not hmac.compare_digest(request.vote_token.encode(), vote_token(request.log_id).encode()):
+            raise HTTPException(status_code=403, detail="This answer can't be rated")
+        log_id = request.log_id
+    allowed, _ = plans.consume_question(f"feedback:{user_id or _ip_key(http)}", SITE_FEEDBACK_PER_DAY)
+    if not allowed:
+        raise HTTPException(status_code=429, detail="Thanks for all your feedback today. Please send more tomorrow.")
+    page = analytics.page_group(request.page)
+    try:
+        site_feedback.save(
+            request.kind, page, school_id=_school_from_page(request.page) if page == "/school" else None,
+            trying=trying if request.kind == "general" else None,
+            happened=happened if request.kind == "general" else None,
+            rating=request.rating if request.kind == "general" else None,
+            helped=request.helped if request.kind == "decide" else None,
+            email=email if request.kind == "general" else None, signed_in=bool(user_id), query_log_id=log_id)
+    except psycopg2.Error as e:
+        logger.error("Could not save feedback: %s", type(e).__name__)
+        raise HTTPException(status_code=500, detail="We couldn't save your feedback. Please try again.")
+    analytics.count("feedback_sent", page)
+    return {"saved": True}
+
+
+class PageViewRequest(BaseModel):
+    page: str = Field(default="", max_length=300)
+
+
+@app.post("/api/pv")
+def page_view(request: PageViewRequest, http: Request):
+    """Count a page view for its page group (no cookies, ids or IP addresses are kept)."""
+    if rate_limiter.allow(f"pv:{_ip_key(http)}", 60):
+        analytics.count("page_view", analytics.page_group(request.page))
+    return Response(status_code=204)
 
 
 def _admin_session(http: Request) -> str | None:
@@ -442,8 +547,33 @@ def admin(http: Request, authorization: str | None = Header(default=None)):
         stats["deletion_requests"] = accounts.pending_deletion_requests()
     except psycopg2.Error as e:
         logger.error("Moderation lists unavailable: %s", e)
+    stats.update(_admin_feedback(http))
     signed_in = session is not None
     return _no_store(HTMLResponse(admin_page.render(stats, admin_auth.csrf_token(session), signed_in)))
+
+
+def _admin_feedback(http: Request) -> dict:
+    """Product feedback (with the page/kind/date filters from the URL) and usage counts for /admin."""
+    filters = site_feedback.filters_from(dict(http.query_params))
+    found: dict = {"feedback_filters": filters, "usage": analytics.summary()}
+    try:
+        found["site_feedback"] = site_feedback.rows(filters)
+        found["site_feedback_stats"] = site_feedback.stats(filters)
+        found["feedback_pages"] = site_feedback.pages()
+    except psycopg2.Error as e:
+        logger.error("Feedback list unavailable: %s", type(e).__name__)
+    return found
+
+
+@app.get("/admin/feedback.csv")
+def admin_feedback_csv(http: Request, authorization: str | None = Header(default=None)):
+    """The feedback list as a spreadsheet, with the same filters as the admin page."""
+    allowed, _ = _admin_access(http, authorization)
+    if not allowed:
+        raise HTTPException(status_code=401, detail="Admin sign-in required")
+    found = site_feedback.rows(site_feedback.filters_from(dict(http.query_params)), limit=10_000)
+    return _no_store(Response(site_feedback.to_csv(found), media_type="text/csv",
+                              headers={"Content-Disposition": 'attachment; filename="collegecopilot-feedback.csv"'}))
 
 
 @app.post("/admin/login")
@@ -562,6 +692,7 @@ def save_favorite(unitid: int, authorization: str | None = Header(default=None))
         _upgrade_required(f"Free accounts can save up to {plans.FREE_SAVED_SCHOOLS} schools. "
                           "Upgrade to Pro to save as many as you like.")
     user_data.add_favorite(user_id, unitid)
+    analytics.count("school_saved")
     return {"saved": True}
 
 
@@ -644,6 +775,7 @@ def compare_api(http: Request, ids: str = Query(..., description="2-3 comma-sepa
     result = compare_schools(school_ids)
     if len(result["schools"]) != len(school_ids):
         raise HTTPException(status_code=404, detail="School not found")
+    analytics.count("compare_used", "/compare")
     return result
 
 
@@ -900,7 +1032,109 @@ def my_school_list(request: SchoolListRequest, http: Request, authorization: str
         logger.error("School list failed: %s", type(e).__name__)
         raise HTTPException(status_code=500, detail="Couldn't build the list right now. Please try again.")
     more = any(result["available"][c] > per_category for c in school_list.CATEGORIES)
-    return {**result, "plan": "pro" if pro else "free", "upgrade": bool(more and not pro)}
+    shown = [s for c in school_list.CATEGORIES for s in result[c]]
+    try:
+        health = list_health.check(shown, profile)
+    except Exception as e:  # the list is still useful without the check
+        logger.error("List health check failed: %s", type(e).__name__)
+        health = None
+    analytics.count("list_built", "/lists")
+    return {**result, "health": health, "plan": "pro" if pro else "free", "upgrade": bool(more and not pro)}
+
+
+@app.get("/me/list-health")
+def my_list_health(http: Request, authorization: str | None = Header(default=None)):
+    """The list health check for the signed-in user's saved schools, priced with their saved profile."""
+    _rate_limit(http, "lists")
+    user_id = _user_id(authorization)
+    ids = user_data.list_favorite_ids(user_id)
+    profile = pro_features.get_profile(user_id) or {}
+    schools = school_list.schools_for_ids(ids, profile) if ids else []
+    health = list_health.check(schools, profile)
+    analytics.count("health_checked", "/saved")
+    return {"health": health, "schools": [{k: s[k] for k in ("id", "name", "category", "net_price",
+                                                             "net_price_basis", "net_price_is_estimate")}
+                                          for s in schools],
+            "profile_used": {"budget": profile.get("budget") is not None,
+                             "family_income": profile.get("family_income") is not None,
+                             "scores": bool(profile.get("sat") or profile.get("act"))}}
+
+
+# ---------- Shareable family reports ----------
+
+class ReportRequest(BaseModel):
+    source: Literal["list", "saved"] = "list"
+    school_ids: list[int] = Field(default=[], max_length=family_report.MAX_SCHOOLS)
+    categories: dict[str, Literal["reach", "match", "safety"]] = Field(default={}, max_length=family_report.MAX_SCHOOLS)
+    family_income: int | None = Field(default=None, ge=0, le=10_000_000)
+    budget: int | None = Field(default=None, ge=0, le=1_000_000)
+    home_state: str | None = Field(default=None, pattern=r"^[A-Za-z]{2}$")
+    sat: int | None = Field(default=None, ge=400, le=1600)
+    act: int | None = Field(default=None, ge=1, le=36)
+
+
+def _report_view(row: dict, http: Request | None = None) -> dict:
+    view = {k: row[k] for k in ("id", "created_at", "expires_at", "school_count") if k in row}
+    if row.get("source"):
+        view["source"] = row["source"]
+    if row.get("token") and http is not None:
+        view["url"] = f"{_base_url(http)}/report/{row['token']}"
+    return view
+
+
+@app.post("/me/reports")
+def create_report(request: ReportRequest, http: Request, authorization: str | None = Header(default=None)):
+    """Make a private, expiring link to a printable family report of a built list or of My Schools."""
+    _rate_limit(http, "reports")
+    user_id = _user_id(authorization)
+    payload = request.model_dump()
+    if request.source == "saved":  # My Schools: the saved schools, priced with the saved profile
+        profile = pro_features.get_profile(user_id) or {}
+        payload = {"source": "saved", "school_ids": user_data.list_favorite_ids(user_id),
+                   **{k: profile.get(k) for k in ("family_income", "budget", "home_state", "sat", "act")}}
+    if family_report.active_count(user_id) >= family_report.MAX_ACTIVE_REPORTS:
+        raise HTTPException(status_code=400, detail=f"You have {family_report.MAX_ACTIVE_REPORTS} shared links. "
+                                                    "Turn one off in My Schools to make a new one.")
+    try:
+        created = family_report.create(user_id, payload)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    analytics.count("report_shared", "/saved" if request.source == "saved" else "/lists")
+    return _report_view(created, http)
+
+
+@app.get("/me/reports")
+def my_reports(authorization: str | None = Header(default=None)):
+    return {"reports": [_report_view(r) for r in family_report.list_for_user(_user_id(authorization))]}
+
+
+@app.delete("/me/reports/{report_id}")
+def revoke_report(report_id: int, authorization: str | None = Header(default=None)):
+    """Turn a shared link off now (the report is deleted)."""
+    if not family_report.revoke(_user_id(authorization), report_id):
+        raise HTTPException(status_code=404, detail="Report not found")
+    return {"revoked": True}
+
+
+REPORT_GONE = ("This report link has expired or was turned off. Ask the person who shared it for a new link.")
+
+
+@app.get("/report/{token}")
+def report_page(token: str, http: Request):
+    """A shared family report. Never cached or indexed, and sends no referrer to the sites it links to."""
+    _rate_limit(http, "report-view", scale=3)
+    headers = {"Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer"}
+    found = family_report.find(token) if re.fullmatch(family_report.TOKEN_PATTERN, token) else None
+    if not found:
+        body = (f'<div class="report-head"><h1 class="title-1">Report not available</h1>'
+                f'<p class="lead">{html.escape(REPORT_GONE)}</p><p><a class="btn btn-primary" href="/lists">'
+                'Build your own list</a></p></div>')
+        return HTMLResponse(_page_html("report.html").replace("<!--report-->", body), status_code=404,
+                            headers=headers)
+    data = family_report.build(found["payload"])
+    analytics.count("report_viewed", "/report")
+    body = family_report.render(data, found["created_at"], found["expires_at"])
+    return HTMLResponse(_page_html("report.html").replace("<!--report-->", body), headers=headers)
 
 
 @app.get("/me/checklist/{unitid}")
@@ -1066,7 +1300,7 @@ def _base_url(http: Request) -> str:
 
 @app.get("/robots.txt", response_class=PlainTextResponse)
 def robots(http: Request):
-    return (f"User-agent: *\nDisallow: /admin\nDisallow: /me/\nDisallow: /api/\n"
+    return (f"User-agent: *\nDisallow: /admin\nDisallow: /me/\nDisallow: /api/\nDisallow: /report/\n"
             f"Sitemap: {_base_url(http)}/sitemap.xml\n")
 
 

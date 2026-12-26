@@ -23,8 +23,11 @@ from datetime import date
 
 import requests
 
+import analytics
+import family_report
 import plans
 import pro_features
+import site_feedback
 import user_data
 from database import execute_sql, get_db_connection
 
@@ -51,6 +54,9 @@ RETENTION_SQL = [
     "DELETE FROM feedback WHERE created_at < NOW() - INTERVAL '90 days'",
     "DELETE FROM query_logs WHERE created_at < NOW() - INTERVAL '90 days'",
     "DELETE FROM review_reports WHERE created_at < NOW() - INTERVAL '1 year'",
+    site_feedback.RETENTION_SQL,   # product feedback (and any email left with it): 90 days
+    family_report.RETENTION_SQL,   # shared report links: deleted when they expire (30 days)
+    analytics.RETENTION_SQL,       # daily counts (no personal data): 2 years
 ]
 CLEANUP_EVERY_SEC = 24 * 60 * 60
 
@@ -58,6 +64,10 @@ CLEANUP_EVERY_SEC = 24 * 60 * 60
 def ensure_account_tables() -> None:
     with get_db_connection() as conn, conn.cursor() as cursor:
         cursor.execute(SCHEMA_SQL)
+    # Tables the retention cleanup and account deletion also cover.
+    site_feedback.ensure_tables()
+    family_report.ensure_tables()
+    analytics.ensure_tables()
 
 
 def _write(sql: str, params: tuple = ()) -> int:
@@ -73,6 +83,7 @@ def _write(sql: str, params: tuple = ()) -> int:
 def delete_app_data(user_id: str) -> None:
     """Delete every row CollegeCopilot keeps for a user (row-level security tables run as that user)."""
     user_data.delete_user_data(user_id)
+    family_report.delete_for_user(user_id)
     pro_features._run(user_id, "DELETE FROM user_checklist_items WHERE user_id = %s", (user_id,))
     pro_features._run(user_id, "DELETE FROM user_profiles WHERE user_id = %s", (user_id,))
     plans.execute_write("DELETE FROM user_plans WHERE user_id = %s", (user_id,))

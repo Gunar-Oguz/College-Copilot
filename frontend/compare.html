@@ -14,6 +14,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="/static/common.css">
   <link rel="stylesheet" href="/static/compare.css">
+  <link rel="stylesheet" href="/static/product.css">
 </head>
 <body class="page theme-auto">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -227,6 +228,18 @@
         + (row.note ? `<${tag} class="measure-note">${escapeHtml(row.note)}</${tag}>` : "");
     }
 
+    // Federal Student Aid oversight for the compared schools (cash monitoring, financial score, closure).
+    function oversightNotes(data) {
+      const listed = data.schools.filter(s => (s.oversight || []).length);
+      if (!listed.length) {
+        const checked = (data.oversight_checked || []).map(c => c.source.replace("Federal Student Aid, ", "")).join(", ");
+        return checked ? `<p class="oversight-clear" id="oversight-notes">None of these schools is on the federal lists we check (${escapeHtml(checked)}).</p>` : "";
+      }
+      return `<div class="oversight" id="oversight-notes" tabindex="-1"><h3 class="title-3">Federal financial oversight</h3>${listed.map(s => s.oversight.map(b =>
+        `<div class="oversight-item level-${escapeHtml(b.level)}">${ICON.source}<div><p><b>${escapeHtml(s.name)}: ${escapeHtml(b.label)}.</b> ${escapeHtml(b.text)}</p>
+          <p class="source-note"><span>Source: ${escapeHtml(b.source)}${b.year ? ", " + escapeHtml(b.year) : ""} · <a href="${escapeHtml(b.url)}" target="_blank" rel="noopener">Official page<span class="sr-only"> (opens in a new tab)</span></a></span></p></div></div>`).join("")).join("")}</div>`;
+    }
+
     function renderComparison(data) {
       const schools = data.schools;
       const groups = groupRows(data.rows);
@@ -234,7 +247,8 @@
       const head = `<tr><th scope="col">Measure</th>${schools.map((s, i) => `<th scope="col">
           <div class="school-head"><div class="school-head-top"><span class="slot-num" aria-hidden="true">${i + 1}</span>
             <a href="${s.url}">${escapeHtml(s.name)}</a>${saveButton(s.id, s.name)}</div>
-            <span class="place">${escapeHtml([placeText(s), s.type].filter(Boolean).join(" · "))}</span></div>
+            <span class="place">${escapeHtml([placeText(s), s.type].filter(Boolean).join(" · "))}</span>
+            ${(s.oversight || []).map(b => `<a class="badge oversight-badge" href="#oversight-notes">${escapeHtml(b.label)}</a>`).join("")}</div>
         </th>`).join("")}</tr>`;
       const body = groups.map(([title, rows]) => `<tr class="group-row"><th colspan="${schools.length + 1}" scope="colgroup"><span class="group-label">${title}</span></th></tr>`
         + rows.map(row => `<tr><th scope="row">${measureLabel(row)}</th>
@@ -259,6 +273,7 @@
             <thead>${head}</thead><tbody>${body}</tbody></table></div>
         <ul class="measure-cards">${cards}</ul>
         <div class="compare-notes">
+          ${oversightNotes(data)}
           <p class="source-note">${ICON.source}<span>Sources: ${escapeHtml(sources)}. Confirm costs and deadlines with each school.</span></p>
         </div>`;
     }

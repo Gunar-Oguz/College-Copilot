@@ -55,6 +55,7 @@ _FORBIDDEN_PATTERNS = [
     r"\buser_\w+",  # per-user data (saved schools, notes, reviews, plans, profiles, checklists)
     r"\b(query_logs|feedback|usage_tracking|stripe_events|school_photos)\b",  # logs, usage, billing, caches
     r"\b(review_reports|account_deletion_requests)\b",  # moderation and account deletion records
+    r"\b(site_feedback|daily_metrics|shared_reports)\b",  # product feedback, usage counts, shared report links
     # DuckDB: file and network readers, SQL-in-a-string, catalog and extension commands.
     r"\bread_\w+\s*\(",
     r"\b(glob|query|query_table|sniff_csv|parquet_\w+|iceberg_\w+|delta_scan)\s*\(",
@@ -543,7 +544,8 @@ def restrict_public_api() -> None:
 # logs, usage or billing records. run_readonly_query switches to it for each untrusted query.
 
 PLANNER_ROLE = "planner_ro"
-APP_TABLES = {"query_logs", "feedback", "usage_tracking", "stripe_events", "school_photos", "account_deletion_requests"}
+APP_TABLES = {"query_logs", "feedback", "usage_tracking", "stripe_events", "school_photos", "account_deletion_requests",
+              "site_feedback", "daily_metrics", "shared_reports"}
 _planner_role: dict = {"ready": None}  # None until ensure_planner_role() has run in this process
 _planner_role_lock = threading.Lock()
 
