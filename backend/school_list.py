@@ -257,7 +257,12 @@ def _money(value: float) -> str:
 
 
 def _pct(rate: float) -> str:
-    return f"{rate * 100:.0f}%"
+    """One decimal, like every rate on the page ("4.5%"), so a card never shows 4.5% beside "5%"."""
+    return f"{rate * 100:.1f}%"
+
+
+def _schools(n: int) -> str:
+    return f"{n:,} school{'' if n == 1 else 's'}"
 
 
 def reasons_for(profile: dict, row: dict, category: str, basis: str, position: dict | None,
@@ -384,9 +389,12 @@ def list_notes(profile: dict, available: dict, left_out: dict, per_category: int
             notes.append(f"Only {n} {category} school{'' if n == 1 else 's'} match{'es' if n == 1 else ''} "
                          "your filters. Widening the distance, budget or school type can add more.")
     if left_out["no_admission_rate"]:
-        notes.append(f"Left out {left_out['no_admission_rate']} school(s) that report no acceptance rate.")
+        n = left_out["no_admission_rate"]
+        notes.append(f"Left out {_schools(n)} that report{'s' if n == 1 else ''} no acceptance rate.")
     if left_out["no_price"]:
-        notes.append(f"Left out {left_out['no_price']} school(s) that report no net price, since you gave a budget.")
+        n = left_out["no_price"]
+        notes.append(f"Left out {_schools(n)} that report{'s' if n == 1 else ''} no net price, "
+                     "since you gave a budget.")
     if profile.get("home_state"):
         notes.append("Net prices at public schools outside your home state are estimates: the federal figure "
                      "is for in-state students, so out-of-state tuition minus in-state tuition is added.")

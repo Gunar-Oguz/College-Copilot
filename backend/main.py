@@ -956,14 +956,25 @@ def my_favorites_csv(http: Request, authorization: str | None = Header(default=N
 
 
 DEFAULT_SUPPORT_EMAIL = "support@collegecopilot.com"
+# Text a page wraps in <!--support-email-->…<!--/support-email--> is shown only when SUPPORT_EMAIL is set,
+# so a page never offers an address nobody reads.
+SUPPORT_BLOCK_PATTERN = re.compile(r"<!--support-email-->(.*?)<!--/support-email-->", re.DOTALL)
+# Shared page parts: a page writes <!--#include site-footer--> and gets frontend/partials/site-footer.html.
+INCLUDE_PATTERN = re.compile(r"<!--#include ([\w-]+)-->")
+
+
+def _include(match: re.Match) -> str:
+    part = FRONTEND_DIR / "partials" / f"{match.group(1)}.html"
+    return part.read_text(encoding="utf-8") if part.exists() else ""
 
 
 def _page_html(name: str) -> str:
     path = FRONTEND_DIR / name
     if not path.exists():
         raise HTTPException(status_code=404, detail="Page not found")
-    text = path.read_text(encoding="utf-8")
+    text = INCLUDE_PATTERN.sub(_include, path.read_text(encoding="utf-8"))
     support = os.getenv("SUPPORT_EMAIL")
+    text = SUPPORT_BLOCK_PATTERN.sub(lambda m: m.group(1) if support else "", text)
     if support and DEFAULT_SUPPORT_EMAIL in text:
         text = text.replace(DEFAULT_SUPPORT_EMAIL, html.escape(support))
     if _app_url:  # link previews (iMessage, social sites) need an absolute image URL

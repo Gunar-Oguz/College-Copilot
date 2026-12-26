@@ -5,113 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Build a school list · CollegeCopilot</title>
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
-  <meta name="theme-color" content="#3b3fd8">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f7f5f0" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0c151c" media="(prefers-color-scheme: dark)">
   <meta name="description" content="Build a balanced reach, match and safety college list from official public data: acceptance rates, SAT and ACT ranges and net price for your family.">
   <meta name="robots" content="noindex">
   <meta property="og:image" content="/static/og-image.png">
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="/static/common.css">
-  <link rel="stylesheet" href="/static/pages.css">
-  <style>
-    .intro { color: var(--muted); line-height: 1.55; max-width: 640px; margin-top: -8px; }
-    .list-form { display: flex; flex-direction: column; gap: 18px; }
-    .field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
-    .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-    .field label, .field .label { font-size: 0.88rem; font-weight: 650; }
-    .field .optional { font-weight: 500; color: var(--muted); font-size: 0.8rem; }
-    .help { font-size: 0.8rem; color: var(--muted); line-height: 1.4; }
-    .field-error { font-size: 0.8rem; color: #b91c1c; font-weight: 600; }
-    .field-error:empty { display: none; }
-    .list-form fieldset { border: none; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-    .list-form legend { font-size: 1rem; font-weight: 700; letter-spacing: -0.01em; margin-bottom: 10px; padding: 0; }
-    .details-panel { border-top: 1px solid var(--border); padding-top: 14px; }
-    .details-panel summary { cursor: pointer; font-weight: 650; color: var(--brand); padding: 4px 0; border-radius: 6px; }
-    .details-panel[open] summary { margin-bottom: 12px; }
-    .form-actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-    .form-actions button[type="submit"] { align-self: auto; min-width: 180px; }
-    .form-actions .help { flex: 1; min-width: 200px; }
-    .check-row { display: flex; gap: 10px; align-items: flex-start; font-size: 0.9rem; line-height: 1.4; }
-    .check-row input { width: 20px; height: 20px; margin-top: 1px; flex-shrink: 0; accent-color: var(--brand); }
-
-    .notice { border-radius: 12px; padding: 12px 14px; font-size: 0.9rem; line-height: 1.5; }
-    .notice.info { background: var(--brand-soft); color: var(--brand-dark); }
-    .notice.warn { background: #fffbeb; color: #78350f; border: 1px solid #fde68a; }
-    .notice.error { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
-    .notice ul { margin: 6px 0 0; padding-left: 1.1rem; }
-    .notice[hidden] { display: none; }
-
-    .results-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-    .results-head h2 { font-size: 1.3rem; letter-spacing: -0.02em; }
-    .group { display: flex; flex-direction: column; gap: 12px; }
-    .group-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .group-head h3 { font-size: 1.1rem; letter-spacing: -0.01em; }
-    .group-tag { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; padding: 3px 8px; border-radius: 6px; }
-    .group.reach .group-tag { background: #fde8e8; color: #9b1c1c; }
-    .group.match .group-tag { background: #e0e7ff; color: #312e81; }
-    .group.safety .group-tag { background: #dcfce7; color: #14532d; }
-    .group-desc { font-size: 0.85rem; color: var(--muted); }
-    .group-count { margin-left: auto; font-size: 0.8rem; color: var(--muted); }
-    .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; list-style: none; padding: 0; }
-    .school-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-    .group.reach .school-card { border-top: 4px solid #f3a5a5; }
-    .group.match .school-card { border-top: 4px solid #a5b4fc; }
-    .group.safety .school-card { border-top: 4px solid #86efac; }
-    .card-head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
-    .card-head h4 { font-size: 1rem; letter-spacing: -0.01em; line-height: 1.3; }
-    .card-head h4 a { color: var(--text); text-decoration: none; }
-    .card-head h4 a:hover { color: var(--brand); text-decoration: underline; }
-    .card-place { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
-    .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
-    .fact { background: var(--surface-2); border-radius: 10px; padding: 8px 10px; min-width: 0; }
-    .fact dt { font-size: 0.72rem; color: var(--muted); }
-    .fact dd { margin: 2px 0 0; font-weight: 650; font-variant-numeric: tabular-nums; font-size: 0.95rem; }
-    .fact dd.missing { font-weight: 500; color: var(--muted); font-size: 0.85rem; }
-    .estimate { display: inline-block; margin-left: 4px; font-size: 0.68rem; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: #fef3c7; color: #78350f; vertical-align: 1px; }
-    .basis { font-size: 0.8rem; color: var(--muted); }
-    .basis b { color: var(--text); }
-    .basis.rough { color: #78350f; background: #fffbeb; border-radius: 8px; padding: 6px 8px; }
-    .basis.rough b { color: #78350f; }
-    .reasons { margin: 0; padding-left: 1.1rem; font-size: 0.86rem; line-height: 1.5; color: #1f2937; }
-    .card-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: auto; }
-    .card-foot a { font-size: 0.85rem; font-weight: 600; color: var(--brand); }
-    .group-empty { background: var(--surface); border: 1px dashed #c7cbe0; border-radius: 14px; padding: 14px 16px; color: var(--muted); font-size: 0.9rem; line-height: 1.5; }
-    .upgrade-box { display: flex; flex-direction: column; gap: 10px; background: linear-gradient(180deg, #fffbeb, #fff); border: 2px solid #fde68a; border-radius: 16px; padding: 16px 18px; }
-    .upgrade-box h3 { font-size: 1.05rem; }
-    .upgrade-box p { line-height: 1.5; font-size: 0.92rem; }
-    .upgrade-box .upgrade-cta { align-self: flex-start; }
-    .rules summary { cursor: pointer; font-weight: 650; }
-    .rules ul { margin: 10px 0 0; padding-left: 1.1rem; font-size: 0.88rem; line-height: 1.6; color: #374151; }
-    .signin-card { align-items: flex-start; }
-    .signin-card .actions { display: flex; gap: 10px; flex-wrap: wrap; }
-    .signin-card .actions button { align-self: auto; }
-    .secondary-btn { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
-    .skeleton { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-    .skeleton div { height: 160px; border-radius: 16px; background: linear-gradient(90deg, var(--surface-2) 25%, #e6e8f1 50%, var(--surface-2) 75%); background-size: 200% 100%; animation: shimmer 1.4s infinite linear; }
-    @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
-    @media (prefers-reduced-motion: reduce) { .skeleton div { animation: none; } }
-
-    @media (max-width: 640px) {
-      .field-grid, .cards, .skeleton { grid-template-columns: 1fr; }
-      .form-actions button[type="submit"] { width: 100%; }
-      .group-count { margin-left: 0; flex-basis: 100%; }
-    }
-  </style>
+  <link rel="stylesheet" href="/static/lists.css">
 </head>
-<body class="page">
+<body class="page theme-auto">
   <a class="skip-link" href="#main">Skip to main content</a>
   <header>
     <div class="header-inner">
       <a href="/" class="brand" aria-label="CollegeCopilot home">
-        <svg class="logo" viewBox="0 0 40 40" aria-hidden="true">
-          <rect width="40" height="40" rx="11" fill="#ffffff" fill-opacity="0.14"/>
-          <rect x="0.5" y="0.5" width="39" height="39" rx="10.5" fill="none" stroke="#ffffff" stroke-opacity="0.3"/>
-          <path d="M20 9 L34 16 L20 23 L6 16 Z" fill="#ffffff"/>
-          <path d="M12 19.5 V26 C12 28.8 16 31 20 31 C24 31 28 28.8 28 26 V19.5 L20 23.5 Z" fill="#ffffff" fill-opacity="0.85"/>
-          <path d="M31 17.5 V25" stroke="#fcd34d" stroke-width="2" stroke-linecap="round"/>
-          <circle cx="31" cy="26.5" r="2" fill="#fcd34d"/>
-        </svg>
-        <h1>College<span class="accent">Copilot</span></h1>
+        <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect class="logo-bg" width="32" height="32" rx="9"/><path class="logo-bars" d="M9 23v-4.5M14.5 23v-7.5M20 23v-10.5" fill="none" stroke-width="3" stroke-linecap="round"/><circle class="logo-dot" cx="24.25" cy="8.25" r="2.75"/></svg>
+        <span class="brand-name">College<span class="accent">Copilot</span></span>
       </a>
       <div class="account">
         <div id="signed-out" class="account" hidden>
@@ -124,160 +35,202 @@
     </div>
   </header>
 
-  <main class="page-main" id="main" tabindex="-1">
-    <h2 class="page-title">Build a school list</h2>
-    <p class="intro">Answer a few questions and we'll suggest <b>reach</b>, <b>match</b> and <b>safety</b> schools
-      from official public data. Every field is optional, and building a list doesn't use any of your daily questions.</p>
+  <main class="lists-main container" id="main" tabindex="-1">
+    <div class="lists-head">
+      <div class="head-copy">
+        <p class="eyebrow">School list builder</p>
+        <h1 class="title-1">Build a school list</h1>
+        <p class="lead">Answer a few questions and we'll suggest <b>reach</b>, <b>match</b> and <b>safety</b> schools from
+          official public data. Every field is optional.</p>
+        <ul class="trust-row">
+          <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Official federal data</li>
+          <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Fixed rules, no AI guessing</li>
+          <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Doesn't use your daily questions</li>
+        </ul>
+      </div>
+      <ul class="legend" aria-label="What the groups mean">
+        <li class="cat-reach"><span class="cat-dot" aria-hidden="true"></span><b>Reach</b><span>Harder to get into. Worth a shot, but don't count on them.</span></li>
+        <li class="cat-match"><span class="cat-dot" aria-hidden="true"></span><b>Match</b><span>Your scores fit well with students who get in.</span></li>
+        <li class="cat-safety"><span class="cat-dot" aria-hidden="true"></span><b>Safety</b><span>Very likely to admit you. Make sure you'd be happy there.</span></li>
+      </ul>
+    </div>
 
-    <section class="panel signin-card" id="signin-card" hidden aria-labelledby="signin-title">
-      <h3 id="signin-title">Sign in to build your list</h3>
-      <p class="muted">A free account lets you build lists and save the schools you like. It takes under a minute.</p>
+    <section class="surface-card signin-banner" id="signin-card" hidden aria-labelledby="signin-title">
+      <span class="icon-tile"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+      <div class="signin-copy">
+        <h2 id="signin-title">Sign in to build your list</h2>
+        <p>A free account lets you build lists and save the schools you like. It takes under a minute.</p>
+      </div>
       <div class="actions">
-        <button type="button" data-auth="signup">Create a free account</button>
-        <button type="button" class="secondary-btn" data-auth="signin">Sign in</button>
+        <button type="button" class="btn btn-primary" data-auth="signup">Create a free account</button>
+        <button type="button" class="btn btn-secondary" data-auth="signin">Sign in</button>
       </div>
     </section>
-    <div class="notice warn" id="no-auth" hidden role="status">Sign-in isn't set up on this server yet, so lists can't be built here.</div>
+    <div class="callout note no-auth" id="no-auth" hidden role="status">Sign-in isn't set up on this server yet, so lists can't be built here.</div>
 
-    <section class="panel" aria-labelledby="form-title">
-      <h3 id="form-title" class="sr-only">About the student</h3>
-      <form class="list-form" id="list-form" novalidate>
-        <fieldset>
-          <legend>Test scores</legend>
-          <div class="field-grid">
-            <div class="field">
-              <label for="sat">SAT total <span class="optional">(optional)</span></label>
-              <input id="sat" name="sat" type="number" inputmode="numeric" min="400" max="1600" step="10" placeholder="e.g. 1250" aria-describedby="sat-help sat-error">
-              <span class="help" id="sat-help">400 to 1600. Your best total score.</span>
-              <span class="field-error" id="sat-error"></span>
-            </div>
-            <div class="field">
-              <label for="act">ACT composite <span class="optional">(optional)</span></label>
-              <input id="act" name="act" type="number" inputmode="numeric" min="1" max="36" step="1" placeholder="e.g. 27" aria-describedby="act-help act-error">
-              <span class="help" id="act-help">1 to 36.</span>
-              <span class="field-error" id="act-error"></span>
-            </div>
-          </div>
-          <p class="help">No scores yet? That's fine. We'll place schools by acceptance rate and tell you so. We don't ask
-            for GPA because no national public data reports the GPAs of admitted students.</p>
-        </fieldset>
-
-        <fieldset>
-          <legend>Interests and location</legend>
-          <div class="field-grid">
-            <div class="field">
-              <label for="intended_major">Intended major <span class="optional">(optional)</span></label>
-              <input id="intended_major" name="intended_major" type="text" maxlength="100" autocomplete="off" placeholder="e.g. Nursing" aria-describedby="major-help intended_major-error">
-              <span class="help" id="major-help">Only schools with a bachelor's program by this name.</span>
-              <span class="field-error" id="intended_major-error"></span>
-            </div>
-            <div class="field">
-              <label for="home_zip">Home ZIP code <span class="optional">(optional)</span></label>
-              <input id="home_zip" name="home_zip" type="text" inputmode="numeric" maxlength="5" pattern="[0-9]{5}" autocomplete="postal-code" placeholder="e.g. 43210" aria-describedby="zip-help home_zip-error">
-              <span class="help" id="zip-help">For distance and in-state prices at public schools.</span>
-              <span class="field-error" id="home_zip-error"></span>
-            </div>
-            <div class="field">
-              <label for="max_distance_miles">How far from home?</label>
-              <select id="max_distance_miles" name="max_distance_miles" aria-describedby="distance-help max_distance_miles-error">
-                <option value="">Any distance</option>
-                <option value="50">Within 50 miles</option>
-                <option value="100">Within 100 miles</option>
-                <option value="250">Within 250 miles</option>
-                <option value="500">Within 500 miles</option>
-                <option value="1000">Within 1,000 miles</option>
-              </select>
-              <span class="help" id="distance-help">Needs a ZIP code.</span>
-              <span class="field-error" id="max_distance_miles-error"></span>
-            </div>
-            <div class="field">
-              <label for="states">Only in these states <span class="optional">(optional)</span></label>
-              <input id="states" name="states" type="text" autocomplete="off" placeholder="e.g. OH, PA, MI" aria-describedby="states-help states-error">
-              <span class="help" id="states-help">Two-letter codes, separated by commas.</span>
-              <span class="field-error" id="states-error"></span>
-            </div>
-          </div>
-        </fieldset>
-
-        <fieldset>
-          <legend>Cost</legend>
-          <div class="field-grid">
-            <div class="field">
-              <label for="family_income">Family income per year</label>
-              <select id="family_income" name="family_income" aria-describedby="income-help family_income-error">
-                <option value="">Prefer not to say</option>
-                <option value="20000">Under $30,000</option>
-                <option value="40000">$30,001 to $48,000</option>
-                <option value="60000">$48,001 to $75,000</option>
-                <option value="90000">$75,001 to $110,000</option>
-                <option value="150000">Over $110,000</option>
-              </select>
-              <span class="help" id="income-help">Shows the price families like yours actually paid after grants.</span>
-              <span class="field-error" id="family_income-error"></span>
-            </div>
-            <div class="field">
-              <label for="budget">Most you can pay per year <span class="optional">(optional)</span></label>
-              <input id="budget" name="budget" type="number" inputmode="numeric" min="0" max="1000000" step="500" placeholder="e.g. 25000" aria-describedby="budget-help budget-error">
-              <span class="help" id="budget-help">In dollars, after grants. Leaves out schools that cost more.</span>
-              <span class="field-error" id="budget-error"></span>
-            </div>
-          </div>
-        </fieldset>
-
-        <details class="details-panel" id="more-options">
-          <summary>More options</summary>
-          <div class="field-grid">
-            <div class="field">
-              <label for="ownership">Type of school</label>
-              <select id="ownership" name="ownership">
-                <option value="any">Any</option>
-                <option value="public">Public</option>
-                <option value="private_nonprofit">Private nonprofit</option>
-                <option value="private">Private (nonprofit or for-profit)</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="size">Size (undergraduates)</label>
-              <select id="size" name="size">
-                <option value="any">Any size</option>
-                <option value="small">Small (under 5,000)</option>
-                <option value="medium">Medium (5,000 to 14,999)</option>
-                <option value="large">Large (15,000 or more)</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="home_state">Home state <span class="optional">(optional)</span></label>
-              <input id="home_state" name="home_state" type="text" maxlength="2" autocomplete="address-level1" placeholder="e.g. OH" aria-describedby="home-state-help home_state-error">
-              <span class="help" id="home-state-help">Only needed if you leave the ZIP code empty.</span>
-              <span class="field-error" id="home_state-error"></span>
-            </div>
-            <div class="field" id="per-category-field" hidden>
-              <label for="per_category">Schools per group <span class="pro-badge">PRO</span></label>
-              <select id="per_category" name="per_category"></select>
-            </div>
-          </div>
-          <label class="check-row" style="margin-top:14px">
-            <input type="checkbox" id="test_optional" name="test_optional">
-            <span>Only schools that don't require SAT or ACT scores</span>
-          </label>
-        </details>
-
-        <div class="notice error" id="form-error" role="alert" hidden></div>
-        <div class="form-actions">
-          <button type="submit" id="build-btn">Build my list</button>
-          <p class="help" id="plan-line"></p>
+    <div class="builder">
+      <section class="surface-card form-panel" aria-labelledby="form-title">
+        <div class="form-panel-head">
+          <h2 id="form-title">About the student</h2>
+          <p>Takes about a minute. Skip anything you don't know.</p>
         </div>
-      </form>
-    </section>
+        <form class="list-form" id="list-form" novalidate>
+          <fieldset>
+            <legend><span class="step-num" aria-hidden="true">1</span>Scores</legend>
+            <div class="field-grid">
+              <div class="field">
+                <label for="sat">SAT total <span class="optional">(optional)</span></label>
+                <input class="input" id="sat" name="sat" type="number" inputmode="numeric" min="400" max="1600" step="10" placeholder="e.g. 1250" aria-describedby="sat-help sat-error">
+                <span class="field-help" id="sat-help">400 to 1600. Your best total.</span>
+                <span class="field-error" id="sat-error"></span>
+              </div>
+              <div class="field">
+                <label for="act">ACT composite <span class="optional">(optional)</span></label>
+                <input class="input" id="act" name="act" type="number" inputmode="numeric" min="1" max="36" step="1" placeholder="e.g. 27" aria-describedby="act-help act-error">
+                <span class="field-help" id="act-help">1 to 36.</span>
+                <span class="field-error" id="act-error"></span>
+              </div>
+            </div>
+            <p class="fieldset-note"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+              <span>No scores yet? That's fine. We'll place schools by acceptance rate and tell you so. We don't ask
+              for GPA because no national public data reports the GPAs of admitted students.</span></p>
+          </fieldset>
 
-    <section id="results" aria-live="polite" aria-busy="false" class="page-main" style="padding:0" hidden></section>
+          <fieldset>
+            <legend><span class="step-num" aria-hidden="true">2</span>Interests and location</legend>
+            <div class="field-grid">
+              <div class="field span-2">
+                <label for="intended_major">Intended major <span class="optional">(optional)</span></label>
+                <input class="input" id="intended_major" name="intended_major" type="text" maxlength="100" autocomplete="off" placeholder="e.g. Nursing" aria-describedby="major-help intended_major-error">
+                <span class="field-help" id="major-help">Only schools with a bachelor's program by this name.</span>
+                <span class="field-error" id="intended_major-error"></span>
+              </div>
+              <div class="field">
+                <label for="home_zip">Home ZIP code <span class="optional">(optional)</span></label>
+                <input class="input" id="home_zip" name="home_zip" type="text" inputmode="numeric" maxlength="5" pattern="[0-9]{5}" autocomplete="postal-code" placeholder="e.g. 43210" aria-describedby="zip-help home_zip-error">
+                <span class="field-help" id="zip-help">For distance and in-state prices.</span>
+                <span class="field-error" id="home_zip-error"></span>
+              </div>
+              <div class="field">
+                <label for="max_distance_miles">How far from home?</label>
+                <select class="select" id="max_distance_miles" name="max_distance_miles" aria-describedby="distance-help max_distance_miles-error">
+                  <option value="">Any distance</option>
+                  <option value="50">Within 50 miles</option>
+                  <option value="100">Within 100 miles</option>
+                  <option value="250">Within 250 miles</option>
+                  <option value="500">Within 500 miles</option>
+                  <option value="1000">Within 1,000 miles</option>
+                </select>
+                <span class="field-help" id="distance-help">Needs a ZIP code.</span>
+                <span class="field-error" id="max_distance_miles-error"></span>
+              </div>
+              <div class="field span-2">
+                <label for="states">Only in these states <span class="optional">(optional)</span></label>
+                <input class="input" id="states" name="states" type="text" autocomplete="off" placeholder="e.g. OH, PA, MI" aria-describedby="states-help states-error">
+                <span class="field-help" id="states-help">Two-letter codes, separated by commas.</span>
+                <span class="field-error" id="states-error"></span>
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend><span class="step-num" aria-hidden="true">3</span>Cost</legend>
+            <div class="field-grid">
+              <div class="field">
+                <label for="family_income">Family income per year</label>
+                <select class="select" id="family_income" name="family_income" aria-describedby="income-help family_income-error">
+                  <option value="">Prefer not to say</option>
+                  <option value="20000">Under $30,000</option>
+                  <option value="40000">$30,001 to $48,000</option>
+                  <option value="60000">$48,001 to $75,000</option>
+                  <option value="90000">$75,001 to $110,000</option>
+                  <option value="150000">Over $110,000</option>
+                </select>
+                <span class="field-help" id="income-help">Shows what families like yours paid after grants.</span>
+                <span class="field-error" id="family_income-error"></span>
+              </div>
+              <div class="field">
+                <label for="budget">Most you can pay per year <span class="optional">(optional)</span></label>
+                <div class="with-prefix"><span class="prefix" aria-hidden="true">$</span>
+                <input class="input" id="budget" name="budget" type="number" inputmode="numeric" min="0" max="1000000" step="500" placeholder="25000" aria-describedby="budget-help budget-error"></div>
+                <span class="field-help" id="budget-help">After grants. Leaves out schools that cost more.</span>
+                <span class="field-error" id="budget-error"></span>
+              </div>
+            </div>
+          </fieldset>
+
+          <details class="more-options" id="more-options">
+            <summary>More options <span class="summary-hint">Type, size, test policy</span><svg class="icon chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+            <div class="more-body">
+              <div class="field-grid">
+                <div class="field">
+                  <label for="ownership">Type of school</label>
+                  <select class="select" id="ownership" name="ownership">
+                    <option value="any">Any</option>
+                    <option value="public">Public</option>
+                    <option value="private_nonprofit">Private nonprofit</option>
+                    <option value="private">Private (nonprofit or for-profit)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="size">Size (undergraduates)</label>
+                  <select class="select" id="size" name="size">
+                    <option value="any">Any size</option>
+                    <option value="small">Small (under 5,000)</option>
+                    <option value="medium">Medium (5,000 to 14,999)</option>
+                    <option value="large">Large (15,000 or more)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="home_state">Home state <span class="optional">(optional)</span></label>
+                  <input class="input" id="home_state" name="home_state" type="text" maxlength="2" autocomplete="address-level1" placeholder="e.g. OH" aria-describedby="home-state-help home_state-error">
+                  <span class="field-help" id="home-state-help">Only needed without a ZIP code.</span>
+                  <span class="field-error" id="home_state-error"></span>
+                </div>
+                <div class="field" id="per-category-field" hidden>
+                  <label for="per_category">Schools per group <span class="pro-badge">PRO</span></label>
+                  <select class="select" id="per_category" name="per_category"></select>
+                </div>
+              </div>
+              <label class="check-row">
+                <input type="checkbox" id="test_optional" name="test_optional">
+                <span>Only schools that don't require SAT or ACT scores</span>
+              </label>
+            </div>
+          </details>
+
+          <div class="form-foot">
+            <div class="callout danger" id="form-error" role="alert" tabindex="-1" hidden></div>
+            <button type="submit" class="btn btn-primary btn-block btn-lg" id="build-btn">Build my list <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+            <p class="plan-line" id="plan-line"></p>
+          </div>
+        </form>
+      </section>
+
+      <section class="results" id="results" aria-live="polite" aria-busy="false" aria-label="Your school list">
+        <div class="empty-panel placeholder-panel">
+          <div class="ph-copy">
+            <p class="eyebrow">Your list appears here</p>
+            <h2>A balanced list in three groups</h2>
+            <p>Each school comes with its acceptance rate, net price for your family, graduation rate and earnings, plus
+              the reasons it was placed where it is.</p>
+          </div>
+          <div class="ph-columns" aria-hidden="true">
+            <div class="ph-col cat-reach"><b><span class="cat-dot"></span>Reach</b><small>A few long shots</small><i></i><i></i><i></i></div>
+            <div class="ph-col cat-match"><b><span class="cat-dot"></span>Match</b><small>Where you fit best</small><i></i><i></i><i></i></div>
+            <div class="ph-col cat-safety"><b><span class="cat-dot"></span>Safety</b><small>Very likely yeses</small><i></i><i></i><i></i></div>
+          </div>
+          <ol class="ph-steps">
+            <li>Add scores if you have them. Without them we use acceptance rates and say so.</li>
+            <li>Add a ZIP code and income for distance and real prices after grants.</li>
+            <li>Save the schools you like to My Schools and compare them.</li>
+          </ol>
+        </div>
+      </section>
+    </div>
   </main>
 
-  <footer class="site-footer">
-    <a href="/terms">Terms of Service</a>
-    <a href="/privacy">Privacy Policy</a>
-    <span>© 2026 CollegeCopilot</span>
-  </footer>
+  <!--#include site-footer-->
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
   <script src="/static/auth.js"></script>
@@ -288,6 +241,7 @@
     const formError = document.getElementById("form-error");
     let lastList = null;   // the latest response, re-rendered when saved hearts change
     let building = false;
+    let lastBody = null;  // the answers behind the list on screen (never stored)
 
     const LABELS = {
       sat: "SAT total", act: "ACT composite", gpa: "GPA", intended_major: "Intended major", home_zip: "Home ZIP code",
@@ -300,8 +254,19 @@
       { key: "safety", title: "Safety", desc: "Very likely to admit you. Make sure you'd be happy here." },
     ];
 
+
+    const ICON = {
+      check: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
+      info: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>',
+      arrow: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+      bolt: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg>',
+      chev: '<svg class="icon chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
+      search: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+      alert: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/></svg>',
+    };
+
     const money = v => `$${Math.max(0, Math.round(Number(v))).toLocaleString()}`;
-    const pct = v => `${Math.round(Number(v) * 100)}%`;
+    const pct = v => `${(Number(v) * 100).toFixed(1)}%`;
 
     // ---------- Form ----------
 
@@ -422,10 +387,11 @@
 
       building = true;
       buildBtn.disabled = true;
-      buildBtn.textContent = "Building your list...";
-      results.hidden = false;
-      results.setAttribute("aria-busy", "true");
-      results.innerHTML = `<p class="muted">Finding schools that fit...</p><div class="skeleton" aria-hidden="true"><div></div><div></div><div></div><div></div></div>`;
+      buildBtn.setAttribute("aria-busy", "true");
+      buildBtn.innerHTML = `<span class="spinner" aria-hidden="true"></span>Building your list…`;
+            results.setAttribute("aria-busy", "true");
+      results.innerHTML = skeleton();
+      if (window.matchMedia("(max-width: 1079px)").matches) results.scrollIntoView({ block: "start" });
       try {
         const res = await fetch("/me/school-list", {
           method: "POST",
@@ -434,14 +400,14 @@
         });
         const data = await res.json().catch(() => ({}));
         if (res.status === 401) {
-          results.hidden = true;
+          showPlaceholder();
           openAuth("signin", "Your session expired. Please sign in again, then build your list.");
           return;
         }
-        if (res.status === 403 && data.detail?.age_check) { results.hidden = true; checkConsent(true); return; }
-        if (res.status === 422) { results.hidden = true; explain422(data.detail); return; }
+        if (res.status === 403 && data.detail?.age_check) { showPlaceholder(); checkConsent(true); return; }
+        if (res.status === 422) { showPlaceholder(); explain422(data.detail); return; }
         if (res.status === 400) {
-          results.hidden = true;
+          showPlaceholder();
           const message = typeof data.detail === "string" ? data.detail : "Please check your answers.";
           const field = /zip/i.test(message) ? (/distance/i.test(message) ? "max_distance_miles" : "home_zip") : null;
           if (field) setFieldError(field, message);
@@ -451,133 +417,203 @@
         if (res.status === 429) throw new Error("You're building lists quickly. Please wait a minute and try again.");
         if (!res.ok) throw new Error("We couldn't build your list just now. Please try again in a moment.");
         lastList = data;
+        lastBody = body;
         renderList(data);
         document.getElementById("results-title")?.focus();
       } catch (err) {
-        results.innerHTML = `<div class="notice error" role="alert">${escapeHtml(err.message === "Failed to fetch"
-          ? "We couldn't connect. Check your internet connection and try again." : err.message)}</div>`;
+        results.innerHTML = errorBox(err.message === "Failed to fetch"
+          ? "We couldn't connect. Check your internet connection and try again." : err.message);
       } finally {
         building = false;
         buildBtn.disabled = false;
-        buildBtn.textContent = "Build my list";
+        buildBtn.removeAttribute("aria-busy");
+        buildBtn.innerHTML = BUILD_LABEL;
         results.setAttribute("aria-busy", "false");
       }
     }
 
     // ---------- Results ----------
 
-    function fact(label, value, extra = "") {
+    const BUILD_LABEL = `Build my list ${ICON.arrow}`;
+    const placeholderHtml = document.getElementById("results").innerHTML;
+    function showPlaceholder() {
+      if (lastList) { renderList(lastList); return; }
+      results.innerHTML = placeholderHtml;
+    }
+
+    function skeleton() {
+      const card = `<div class="surface-card"><span class="skeleton-block" style="width:40%"></span>
+        <span class="skeleton-block" style="width:80%;height:18px"></span><span class="skeleton-block" style="width:55%"></span>
+        <div class="sk-tiles"><span class="skeleton-block" style="height:58px"></span><span class="skeleton-block" style="height:58px"></span>
+        <span class="skeleton-block" style="height:58px"></span><span class="skeleton-block" style="height:58px"></span></div>
+        <span class="skeleton-block" style="width:90%"></span><span class="skeleton-block" style="width:70%"></span></div>`;
+      return `<p class="loading-status" role="status"><span class="spinner" aria-hidden="true"></span>Finding schools that fit your answers…</p>
+        <div class="skeleton-report" aria-hidden="true">
+          <div class="sk-head"><span class="skeleton-block" style="width:30%"></span><span class="skeleton-block" style="width:60%;height:28px"></span>
+            <span class="skeleton-block" style="height:10px"></span></div>
+          <span class="skeleton-block" style="width:35%;height:24px"></span><div class="sk-cards">${card}${card}</div>
+          <span class="skeleton-block" style="width:35%;height:24px"></span><div class="sk-cards">${card}${card}</div>
+        </div>`;
+    }
+
+    function errorBox(message) {
+      return `<div class="callout danger error-box" role="alert">${ICON.alert}<div class="error-box">
+          <p>${escapeHtml(message)}</p>
+          <button type="button" class="btn btn-secondary btn-sm" data-retry>Try again</button></div></div>`;
+    }
+
+    function tile(label, value, extra = "", context = "") {
       const missing = value == null;
-      return `<div class="fact"><dt>${label}</dt><dd class="${missing ? "missing" : ""}">${missing ? "Not reported" : escapeHtml(value)}${extra}</dd></div>`;
+      return `<div class="stat-tile"><dt class="stat-label">${label}</dt>
+        <dd class="stat-value ${missing ? "missing" : ""}">${missing ? "Not reported" : escapeHtml(value)}${extra}</dd>
+        ${context ? `<dd class="stat-context">${escapeHtml(context)}</dd>` : ""}</div>`;
     }
 
     function admissionText(s) {
-      if (s.open_admission) return "Open admission";
-      return s.admission_rate == null ? null : `${pct(s.admission_rate)} admitted`;
+      if (s.open_admission) return "Open";
+      return s.admission_rate == null ? null : pct(s.admission_rate);
     }
 
     function basisLine(s) {
       if (s.basis === "acceptance rate only") {
-        return `<p class="basis rough"><b>Placed by acceptance rate only.</b> We couldn't compare test scores here, so this placement is a rough guide.</p>`;
+        return `<p class="callout note">${ICON.info}<span><b>Placed by acceptance rate only.</b> We couldn't compare test scores here, so this placement is a rough guide.</span></p>`;
       }
       const words = {
         "open admission": "open admission (admits nearly everyone who applies)",
         "acceptance rate": "acceptance rate under 15%",
         "scores and acceptance rate": "your test score and the acceptance rate",
       };
-      return `<p class="basis"><b>Placed by:</b> ${escapeHtml(words[s.basis] || s.basis || "")}</p>`;
+      return `<p class="basis">${ICON.info}<span><b>Placed by</b> ${escapeHtml(words[s.basis] || s.basis || "")}</span></p>`;
     }
 
     function netPriceExtra(s) {
       if (s.net_price == null) return "";
-      const parts = [];
-      if (s.net_price_is_estimate) parts.push(`<span class="estimate" title="Estimated out-of-state price">Estimate</span>`);
-      return parts.join("");
+      return s.net_price_is_estimate ? `<span class="badge accent" title="Estimated out-of-state price">Estimate</span>` : "";
     }
 
     function netPriceNote(s) {
       if (s.net_price == null) return "";
-      if (s.net_price_is_estimate) return "Estimated for out-of-state students: the in-state net price plus the extra out-of-state tuition.";
-      if (s.net_price_basis === "income") return "For families in your income range, after grants.";
-      if (s.net_price_basis === "average_fallback") return "Average for all aided students (the school doesn't report your income range).";
-      return "Average after grants for students who get federal aid.";
+      if (s.net_price_is_estimate) return "Net price is an estimate for out-of-state students: the in-state net price plus the extra out-of-state tuition.";
+      if (s.net_price_basis === "income") return "Net price: what families in your income range paid after grants.";
+      if (s.net_price_basis === "average_fallback") return "Net price: average for all aided students (the school doesn't report your income range).";
+      return "Net price: average after grants for students who get federal aid.";
     }
 
-    function schoolCard(s) {
+    // The student's score against the middle 50% of admitted students (both from the request and the data).
+    function scoreFit(s) {
+      const body = lastBody || {};
+      const pick = body.sat != null && Array.isArray(s.sat_range) ? ["SAT", body.sat, s.sat_range, 400, 1600]
+        : body.act != null && Array.isArray(s.act_range) ? ["ACT", body.act, s.act_range, 1, 36]
+        : Array.isArray(s.sat_range) ? ["SAT", null, s.sat_range, 400, 1600]
+        : Array.isArray(s.act_range) ? ["ACT", null, s.act_range, 1, 36] : null;
+      if (!pick) return "";
+      const [test, you, [lo, hi], min, max] = pick;
+      const pad = (max - min) * 0.08;
+      const from = Math.max(min, Math.min(lo, you ?? lo) - pad);
+      const to = Math.min(max, Math.max(hi, you ?? hi) + pad);
+      const at = v => ((v - from) / (to - from)) * 100;
+      const label = you != null ? `Your ${test} <b>${you}</b> · middle 50% <b>${lo}–${hi}</b>` : `${test} middle 50% <b>${lo}–${hi}</b>`;
+      const sr = you != null ? `Your ${test} score ${you}; middle half of admitted students scored ${lo} to ${hi}.`
+        : `Middle half of admitted students scored ${lo} to ${hi} on the ${test}.`;
+      return `<div class="score-fit"><p class="fit-label"><span>${label}</span></p>
+        <div class="range-track" role="img" aria-label="${sr}">
+          <span class="range-fill" style="left:${at(lo)}%;width:${at(hi) - at(lo)}%"></span>
+          ${you != null ? `<span class="range-you" style="left:${at(you)}%"></span>` : ""}
+        </div></div>`;
+    }
+
+    function schoolCard(s, group) {
       const place = [[s.city, s.state].filter(Boolean).join(", "), s.ownership,
-        s.student_size ? `${Math.round(s.student_size).toLocaleString()} undergrads` : null].filter(Boolean).join(" · ");
-      const range = r => (Array.isArray(r) && r.length === 2 ? `${r[0]}–${r[1]}` : null);
+        s.student_size ? `${Math.round(s.student_size).toLocaleString()} undergrads` : null,
+        s.distance_miles != null ? `${Math.round(s.distance_miles).toLocaleString()} miles away` : null].filter(Boolean).join(" · ");
       const priceNote = netPriceNote(s);
-      return `<li class="school-card">
-        <div class="card-head">
-          <div><h4><a href="/school/${s.id}">${escapeHtml(s.name)}</a></h4><div class="card-place">${escapeHtml(place)}</div></div>
+      const tags = [s.test_policy ? `<span class="badge outline">Tests: ${escapeHtml(s.test_policy)}</span>` : "",
+        s.program ? `<span class="badge primary">${escapeHtml(s.program.replace(/\.$/, ""))}</span>` : ""].join("");
+      return `<li class="surface-card school-card cat-${group.key}">
+        <div class="sc-head">
+          <p class="sc-kicker"><span class="cat-dot" aria-hidden="true"></span>${group.title}</p>
+          <h4><a href="/school/${s.id}">${escapeHtml(s.name)}</a></h4>
+          <p class="sc-place">${escapeHtml(place)}</p>
         </div>
-        <dl class="facts">
-          ${fact("Acceptance", admissionText(s))}
-          ${fact("Net price / year", s.net_price == null ? null : money(s.net_price), netPriceExtra(s))}
-          ${fact("SAT middle 50%", range(s.sat_range))}
-          ${fact("ACT middle 50%", range(s.act_range))}
-          ${fact("Graduation rate", s.completion_rate == null ? null : pct(s.completion_rate))}
-          ${fact(s.distance_miles != null ? "Distance" : "Earnings after 10 yrs",
-            s.distance_miles != null ? `${Math.round(s.distance_miles).toLocaleString()} miles` : (s.earnings_median_10yr == null ? null : money(s.earnings_median_10yr)))}
+        <dl class="sc-tiles">
+          ${tile("Acceptance rate", admissionText(s))}
+          ${tile("Net price / year", s.net_price == null ? null : money(s.net_price), netPriceExtra(s))}
+          ${tile("Graduation rate", s.completion_rate == null ? null : pct(s.completion_rate))}
+          ${tile("Earnings, 10 yrs", s.earnings_median_10yr == null ? null : money(s.earnings_median_10yr))}
         </dl>
-        ${priceNote ? `<p class="help">${escapeHtml(priceNote)}</p>` : ""}
+        ${priceNote ? `<p class="sc-note">${escapeHtml(priceNote)}</p>` : ""}
+        ${scoreFit(s)}
         ${basisLine(s)}
-        ${(s.reasons || []).length ? `<ul class="reasons">${s.reasons.map(r => `<li>${escapeHtml(r)}</li>`).join("")}</ul>` : ""}
-        ${s.test_policy ? `<p class="help">Test policy: ${escapeHtml(s.test_policy)}</p>` : ""}
-        <div class="card-foot">${saveButton(s.id, s.name, true)}<a href="/school/${s.id}">Full profile<span class="sr-only"> for ${escapeHtml(s.name)}</span></a></div>
+        ${(s.reasons || []).length ? `<ul class="reasons">${s.reasons.map(r => `<li>${ICON.check}<span>${escapeHtml(r)}</span></li>`).join("")}</ul>` : ""}
+        ${tags ? `<div class="sc-tags">${tags}</div>` : ""}
+        <div class="sc-foot">${saveButton(s.id, s.name, true)}<a class="profile-link" href="/school/${s.id}">Full profile<span class="sr-only"> for ${escapeHtml(s.name)}</span>${ICON.arrow}</a></div>
       </li>`;
     }
 
     function emptyGroup(key) {
       const tips = {
-        reach: "No reach schools matched. That's often fine. To see some, widen the distance or states, or raise your budget.",
-        match: "No match schools matched your filters. Try a wider distance, more states, a higher budget or a broader major name.",
-        safety: "No safety schools matched. Every list needs one: try a wider distance, a higher budget, or drop the major filter.",
+        reach: "That's often fine. To see some, widen the distance or states, or raise your budget.",
+        match: "Try a wider distance, more states, a higher budget or a broader major name.",
+        safety: "Every list needs one. Try a wider distance, a higher budget, or leave the major empty.",
       };
-      return `<p class="group-empty">${tips[key]}</p>`;
+      return `<div class="empty-panel group-empty"><h4>No ${key} schools matched</h4><p>${tips[key]}</p></div>`;
     }
 
     function upgradeBox(data) {
       const extra = GROUPS.reduce((n, g) => n + Math.max(0, (data.available[g.key] || 0) - data[g.key].length), 0);
       const proMax = plan.plans?.pro?.school_list_per_category;
-      const box = `<div class="upgrade-box">
-        <h3><span class="pro-badge">PRO</span> ${extra.toLocaleString()} more school${extra === 1 ? "" : "s"} fit your answers</h3>
-        <p>Free lists show ${data.per_category} schools in each group. ${proMax ? `Pro shows up to ${proMax} per group` : "Pro shows more per group"},
-          so you have more good options to research.</p>
-        <a class="upgrade-cta" id="list-upgrade-cta" href="/pricing">See what Pro includes</a>
-      </div>`;
-      return box;
+      return `<section class="surface-card upgrade-box" aria-labelledby="upgrade-title">
+        <span class="icon-tile accent">${ICON.bolt}</span>
+        <div class="upgrade-copy">
+          <h3 id="upgrade-title"><span class="pro-badge">PRO</span> ${extra.toLocaleString()} more school${extra === 1 ? "" : "s"} fit your answers</h3>
+          <p>Free lists show ${data.per_category} schools in each group. ${proMax ? `Pro shows up to ${proMax} per group` : "Pro shows more per group"},
+            so you have more good options to research.</p>
+          <a class="upgrade-cta" id="list-upgrade-cta" href="/pricing">See what Pro includes</a>
+        </div>
+      </section>`;
     }
 
     function renderList(data) {
       const total = GROUPS.reduce((n, g) => n + data[g.key].length, 0);
       const notes = (data.notes || []).length
-        ? `<div class="notice info"><b>Good to know</b><ul>${data.notes.map(n => `<li>${escapeHtml(n)}</li>`).join("")}</ul></div>` : "";
+        ? `<div class="callout note notes-callout">${ICON.info}<div><b>Good to know</b><ul>${data.notes.map(n => `<li>${escapeHtml(n)}</li>`).join("")}</ul></div></div>` : "";
       if (!total) {
-        results.innerHTML = `<div class="results-head"><h2 id="results-title" tabindex="-1">No schools matched yet</h2></div>
+        results.innerHTML = `<div class="report-head"><p class="eyebrow">Your school list</p>
+            <h2 id="results-title" tabindex="-1">No schools matched yet</h2></div>
           ${notes}
-          <p class="group-empty">Nothing fit every answer. Try a wider distance, more states, a higher budget, or leave the major empty,
-            then build your list again.</p>`;
+          <div class="empty-panel"><span class="icon-tile">${ICON.search}</span><h3>Nothing fit every answer</h3>
+            <p>Try a wider distance, more states, a higher budget, or leave the major empty, then build your list again.</p></div>`;
         return;
       }
+      const shown = GROUPS.filter(g => data[g.key].length);
+      const bar = shown.map(g => `<span class="cat-${g.key}" style="flex:${data[g.key].length}"></span>`).join("");
+      const key = GROUPS.map(g => `<li class="cat-${g.key}"><span class="cat-dot" aria-hidden="true"></span>
+          <a href="#group-${g.key}"><b>${data[g.key].length}</b> ${g.title.toLowerCase()}</a></li>`).join("");
       const groups = GROUPS.map(g => {
         const list = data[g.key];
         const available = data.available[g.key] || 0;
         const count = available > list.length ? `Showing ${list.length} of ${available.toLocaleString()}` : `${list.length} school${list.length === 1 ? "" : "s"}`;
-        return `<section class="group ${g.key}" aria-labelledby="group-${g.key}">
-          <div class="group-head"><span class="group-tag" aria-hidden="true">${g.title}</span>
-            <h3 id="group-${g.key}">${g.title} schools</h3><span class="group-count">${count}</span></div>
-          <p class="group-desc">${g.desc}</p>
-          ${list.length ? `<ul class="cards">${list.map(schoolCard).join("")}</ul>` : emptyGroup(g.key)}
+        return `<section class="group cat-${g.key}" aria-labelledby="group-${g.key}">
+          <div class="group-head"><span class="cat-dot" aria-hidden="true"></span>
+            <div class="group-title"><h3 id="group-${g.key}" tabindex="-1">${g.title}</h3><p>${g.desc}</p></div>
+            <span class="badge outline">${count}</span></div>
+          ${list.length ? `<ul class="cards">${list.map(s => schoolCard(s, g)).join("")}</ul>` : emptyGroup(g.key)}
         </section>`;
       }).join("");
       const rules = (data.rules || []).length
-        ? `<details class="panel rules"><summary>How we sort schools</summary><ul>${data.rules.map(r => `<li>${escapeHtml(r)}</li>`).join("")}</ul>
-            <p class="help" style="margin-top:8px">Admission data covers all applicants, not your major or residency. Always check with each school.</p></details>` : "";
-      results.innerHTML = `<div class="results-head"><h2 id="results-title" tabindex="-1">Your school list</h2>
-          <span class="muted small">${total} school${total === 1 ? "" : "s"} · from public data, no AI</span></div>
-        ${notes}${groups}${data.upgrade ? upgradeBox(data) : ""}${rules}`;
+        ? `<details class="surface-card rules"><summary>How we placed these schools ${ICON.chev}</summary><div class="rules-body">
+            <ul>${data.rules.map(r => `<li>${escapeHtml(r)}</li>`).join("")}</ul>
+            <p class="source-note">Admission data covers all applicants, not your major or residency. Always check with each school.</p></div></details>` : "";
+      results.innerHTML = `<div class="report-head">
+          <p class="eyebrow">Your school list</p>
+          <h2 id="results-title" tabindex="-1">${total} school${total === 1 ? "" : "s"} to research</h2>
+          <p class="report-sub">Built from official public data with fixed rules. No AI, and it doesn't use your daily questions.</p>
+          <div class="balance"><div class="balance-bar" aria-hidden="true">${bar}</div>
+            <ul class="balance-key" aria-label="Schools in each group">${key}</ul></div>
+        </div>
+        ${notes}${groups}${data.upgrade ? upgradeBox(data) : ""}${rules}
+        <p class="source-note"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></svg>
+          Sources: U.S. Department of Education, College Scorecard and IPEDS.</p>`;
       setUpgradeCta(document.getElementById("list-upgrade-cta"), "See what Pro includes");
     }
 
@@ -607,11 +643,18 @@
       document.getElementById("no-auth").hidden = authReady;
     }
 
+    // Distance needs a ZIP code: say so next to the choice as soon as it matters.
+    function updateDistanceHelp() {
+      const zip = document.getElementById("home_zip").value.trim();
+      document.getElementById("distance-help").textContent = zip ? "Measured from your ZIP code." : "Needs a ZIP code.";
+    }
+    document.getElementById("home_zip").addEventListener("input", updateDistanceHelp);
     form.addEventListener("submit", submit);
     form.addEventListener("input", event => {
       if (event.target.id) setFieldError(event.target.id, "");
     });
     results.addEventListener("click", event => {
+      if (event.target.closest("[data-retry]")) { form.requestSubmit(); return; }
       const heart = event.target.closest(".save-btn");
       if (heart) toggleSave(Number(heart.dataset.schoolId));
     });

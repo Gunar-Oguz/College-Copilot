@@ -5,9 +5,13 @@ Everything is read with application-written SQL from the latest year of schools 
 source tables (IPEDS, Clery, CollegeCopilot Score, deadlines, reviews, photos).
 """
 
+import logging
+
 from database import backend, execute_sql, get_data_sources, get_latest_year, table_exists
 from presentation import mark_deadlines
 from school_lookup import resolve_school
+
+logger = logging.getLogger(__name__)
 
 NO_REVIEWS = {"average": None, "count": 0, "recent": []}
 
@@ -16,6 +20,13 @@ CREDENTIAL_LABELS = {
     5: "Master's", 6: "Doctoral", 7: "Professional", 8: "Graduate certificates",
 }
 OWNERSHIP = {1: "Public", 2: "Private nonprofit", 3: "Private for-profit"}
+
+
+def _reported(value):
+    """Measures where a zero can only mean "not reported" (a real school never has 0 students, admits 0% or
+    has 0% of students transfer out; College Scorecard writes 0 for suppressed values). None shows "Not reported"."""
+    return None if value == 0 else value
+
 
 BASICS_SQL = """
 SELECT s.id, s.name, s.city, s.state, s.ownership, s.student_size, s.undergraduate_size,
@@ -90,11 +101,12 @@ def _shape(row: dict) -> dict:
         "locale": row["locale"], "carnegie": row["carnegie_basic"], "religious_affiliation": row["religious_affiliation"],  # noqa: E501
         "hbcu": row["hbcu"], "score": score,
         "stats": {
-            "graduation_rate": row["completion_rate"], "acceptance_rate": row["admission_rate"],
+            "graduation_rate": row["completion_rate"], "acceptance_rate": _reported(row["admission_rate"]),
             "retention_rate": row["retention_rate"], "median_earnings": row["earnings_median_10yr"],
             "net_price": row["cost_avg_net_price"], "tuition_in_state": row["tuition_fees_in_state"],
             "tuition_out_of_state": row["tuition_fees_out_of_state"], "room_board": row["room_board_on_campus_cost"],
-            "students": row["total_enrollment"] or row["student_size"], "undergraduates": row["undergraduate_size"],
+            "students": _reported(row["total_enrollment"] or row["student_size"]),
+            "undergraduates": _reported(row["undergraduate_size"]),
             "student_faculty_ratio": row["student_faculty_ratio"], "sat_average": row["sat_average"],
         },
     }
@@ -132,8 +144,91 @@ def school_profile(unitid: int, review_limit: int = 10) -> dict | None:
     ] if _table_exists("school_designations") else []
     profile["reviews"] = review_summary(unitid, limit=review_limit)
     profile["photo"] = get_photo(unitid)
-    profile["data_years"] = data_years(deadlines=bool(profile["deadlines"]))
+    profile.update(profile_details(unitid))
+    profile["data_years"] = data_years(deadlines=bool(profile["deadlines"])) + profile_data_years()
     return profile
+
+
+DETAILS_SQL = """
+SELECT s.cost_net_price_income_0_30k AS inc_0_30, s.cost_net_price_income_30_48k AS inc_30_48,
+       s.cost_net_price_income_48_75k AS inc_48_75, s.cost_net_price_income_75_110k AS inc_75_110,
+       s.cost_net_price_income_110k_plus AS inc_110, s.pell_grant_rate, s.federal_loan_rate,
+       s.avg_loan_amount AS median_debt, s.earnings_6yr, s.earnings_8yr, s.first_gen_rate, s.part_time_rate,
+       s.female_share, s.transfer_rate
+FROM schools s WHERE s.id = %s AND s.year = (SELECT max(year) FROM schools)
+"""
+
+ADMISSIONS_SQL = """
+SELECT applicants_total, admitted_total, enrolled_first_year_total, yield_rate, sat_submit_rate, act_submit_rate,
+       sat_reading_25th, sat_reading_75th, sat_math_25th, sat_math_75th, act_composite_25th, act_composite_75th,
+       test_score_policy, hs_gpa_policy, recommendations_policy, essay_policy
+FROM ipeds_admissions WHERE school_id = %s
+"""
+
+ATHLETICS_SQL = """
+SELECT classification, sports_count, men_teams_count, women_teams_count, men_athletes_count,
+       women_athletes_count, athletes_total, athletic_aid_total_amount
+FROM athletics WHERE school_id = %s
+"""
+
+INCOME_BRACKETS = [("inc_0_30", "$0–30k"), ("inc_30_48", "$30k–48k"), ("inc_48_75", "$48k–75k"),
+                   ("inc_75_110", "$75k–110k"), ("inc_110", "Over $110k")]
+
+
+def _pair(row: dict, low: str, high: str) -> list | None:
+    if row.get(low) is None or row.get(high) is None:
+        return None
+    return [int(row[low]), int(row[high])]
+
+
+def _optional_rows(sql: str, params: tuple) -> list[dict]:
+    """Extra profile sections are optional: older or demo databases may lack a table or column."""
+    try:
+        return execute_sql(sql, params)
+    except Exception as e:  # noqa: BLE001 - any database error just hides that section
+        logger.warning("Optional profile data unavailable: %s", e)
+        return []
+
+
+def profile_details(unitid: int) -> dict:
+    """Extra profile sections (cost by income, aid, admissions, outcomes, athletics), all straight from the data.
+
+    Missing values stay None so the page can say "Not reported"; nothing is estimated here.
+    """
+    row = (_optional_rows(DETAILS_SQL, (unitid,)) or [{}])[0]
+    details = {
+        "net_price_by_income": [{"label": label, "value": row.get(key)} for key, label in INCOME_BRACKETS],
+        "aid": {k: row.get(k) for k in ("pell_grant_rate", "federal_loan_rate", "median_debt")},
+        "outcomes": {"earnings_6yr": row.get("earnings_6yr"), "earnings_8yr": row.get("earnings_8yr"),
+                     "transfer_rate": _reported(row.get("transfer_rate"))},
+        "students": {k: row.get(k) for k in ("first_gen_rate", "part_time_rate", "female_share")},
+        "admissions": None, "athletics": None, "athletics_sports": [],
+    }
+    if _table_exists("ipeds_admissions"):
+        adm = (_optional_rows(ADMISSIONS_SQL, (unitid,)) or [None])[0]
+        if adm:
+            sat = None
+            reading = _pair(adm, "sat_reading_25th", "sat_reading_75th")
+            math = _pair(adm, "sat_math_25th", "sat_math_75th")
+            if reading and math:
+                sat = [reading[0] + math[0], reading[1] + math[1]]
+            details["admissions"] = {
+                **{k: _reported(adm[k]) for k in ("applicants_total", "admitted_total",
+                                                  "enrolled_first_year_total", "yield_rate")},
+                **{k: adm[k] for k in ("sat_submit_rate", "act_submit_rate", "test_score_policy",
+                                       "hs_gpa_policy", "recommendations_policy", "essay_policy")},
+                "sat_range": sat, "sat_reading_range": _pair(adm, "sat_reading_25th", "sat_reading_75th"),
+                "sat_math_range": _pair(adm, "sat_math_25th", "sat_math_75th"),
+                "act_range": _pair(adm, "act_composite_25th", "act_composite_75th"),
+            }
+    if _table_exists("athletics"):
+        details["athletics"] = (_optional_rows(ATHLETICS_SQL, (unitid,)) or [None])[0]
+    if details["athletics"] and _table_exists("athletics_sports"):
+        details["athletics_sports"] = _optional_rows(
+            "SELECT sport, men_participants_count AS men, women_participants_count AS women FROM athletics_sports "
+            "WHERE school_id = %s ORDER BY coalesce(men_participants_count, 0) + coalesce(women_participants_count, 0) "
+            "DESC, sport LIMIT 25", (unitid,))
+    return details
 
 
 # (source table, name shown, what the page uses it for); the year comes from data_sources.
@@ -141,6 +236,11 @@ DATA_YEAR_SOURCES = [
     ("ipeds_costs", "IPEDS", "tuition, room and board, students, student-faculty ratio"),
     ("campus_crime", "Clery Act", "campus safety"),
     ("copilot_scores", "CollegeCopilot Score", "computed from College Scorecard and IPEDS"),
+]
+# Only on school profile pages.
+PROFILE_YEAR_SOURCES = [
+    ("ipeds_admissions", "IPEDS admissions", "applicants, SAT/ACT ranges, test policy"),
+    ("athletics", "Equity in Athletics", "teams and athletes"),
 ]
 
 
@@ -157,6 +257,14 @@ def data_years(deadlines: bool = False) -> list[dict]:
     for item in out:
         item["text"] = f"{item['source']} {item['year']} ({item['covers']})"
     return out
+
+
+
+def profile_data_years() -> list[dict]:
+    """Extra sources shown only on school profile pages (admissions detail, athletics)."""
+    years = {s["table_name"]: s["data_year"] for s in get_data_sources()}
+    return [{"source": name, "year": years[table], "covers": covers, "text": f"{name} {years[table]} ({covers})"}
+            for table, name, covers in PROFILE_YEAR_SOURCES if years.get(table)]
 
 
 def search_schools(query: str, limit: int = 8) -> list[dict]:

@@ -1,0 +1,46 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1200px;height:630px}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f7f5f0;color:#13212c;position:relative;overflow:hidden}
+.grid{position:absolute;inset:0;background-image:linear-gradient(#e9e4da 1px,transparent 1px),linear-gradient(90deg,#e9e4da 1px,transparent 1px);background-size:40px 40px;mask-image:radial-gradient(ellipse 70% 80% at 80% 40%,#000 10%,transparent 70%);-webkit-mask-image:radial-gradient(ellipse 70% 80% at 80% 40%,#000 10%,transparent 70%);opacity:.8}
+.glow{position:absolute;width:620px;height:620px;right:-120px;top:-160px;background:radial-gradient(circle,rgba(233,162,59,.22),transparent 62%)}
+.wrap{position:relative;display:grid;grid-template-columns:1fr 470px;gap:56px;padding:60px 72px;height:100%}
+.brand{display:flex;align-items:center;gap:14px}
+.brand svg{width:52px;height:52px}
+.brand b{font-family:"Iowan Old Style",Charter,Georgia,serif;font-weight:600;font-size:34px;letter-spacing:-.01em}
+.brand b span{color:#0b6b5d}
+h1{text-wrap:balance;font-family:"Iowan Old Style",Charter,Georgia,serif;font-weight:600;font-size:60px;line-height:1.04;letter-spacing:-.02em;margin-top:44px}
+h1 em{font-style:italic;color:#0b6b5d}
+p.sub{font-size:24px;line-height:1.45;color:#3a4752;margin-top:24px;max-width:540px}
+.pills{display:flex;gap:10px;margin-top:30px}
+.pill{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #e3ded3;border-radius:999px;padding:9px 16px;font-size:18px;font-weight:600;color:#3a4752}
+.pill i{width:8px;height:8px;border-radius:50%;background:#0b6b5d;display:block}
+.card{align-self:center;background:#fff;border:1px solid #e3ded3;border-radius:24px;box-shadow:0 32px 72px -16px rgba(19,33,44,.28);padding:28px 30px}
+.eyebrow{font-size:14px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#5b6670}
+.card h2{font-size:24px;font-weight:650;margin-top:8px}
+.big{display:flex;gap:28px;margin-top:20px;padding-bottom:20px;border-bottom:1px solid #e3ded3}
+.big div b{display:block;font-family:"Iowan Old Style",Charter,Georgia,serif;font-size:40px;font-weight:600;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.big div span{font-size:14px;color:#5b6670}
+.rows{display:flex;flex-direction:column;gap:12px;margin-top:20px}
+.row{display:grid;grid-template-columns:92px 1fr 78px;align-items:center;gap:12px;font-size:16px;color:#3a4752}
+.track{height:12px;background:#ece7dd;border-radius:0 6px 6px 0}
+.fill{height:100%;background:#0b6b5d;border-radius:0 6px 6px 0}
+.row b{text-align:right;font-variant-numeric:tabular-nums;color:#13212c}
+.src{margin-top:18px;font-size:13px;white-space:nowrap;color:#5b6670}
+</style></head><body><div class="grid"></div><div class="glow"></div>
+<div class="wrap"><div>
+<div class="brand"><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#0b6b5d"/><path d="M9 23v-4.5M14.5 23v-7.5M20 23v-10.5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="24.25" cy="8.25" r="2.75" fill="#e9a23b"/></svg><b>College<span>Copilot</span></b></div>
+<h1>Choose a college with the <em>real numbers</em> in front of you.</h1>
+<p class="sub">Ask anything about 6,273 U.S. colleges. Every number comes from official public data.</p>
+<div class="pills"><span class="pill"><i></i>Free to start</span><span class="pill"><i></i>Sources on every answer</span></div>
+</div>
+<div class="card"><div class="eyebrow">Net price by family income</div><h2>University of California-Los Angeles</h2>
+<div class="big"><div><b>$12,548</b><span>Average net price</span></div><div><b>92.6%</b><span>Graduation rate</span></div></div>
+<div class="rows">
+<div class="row"><span>Under $30k</span><div class="track"><div class="fill" style="width:18.8%"></div></div><b>$5,579</b></div>
+<div class="row"><span>$30k–48k</span><div class="track"><div class="fill" style="width:22.5%"></div></div><b>$6,682</b></div>
+<div class="row"><span>$48k–75k</span><div class="track"><div class="fill" style="width:33%"></div></div><b>$9,811</b></div>
+<div class="row"><span>$75k–110k</span><div class="track"><div class="fill" style="width:54.4%"></div></div><b>$16,142</b></div>
+<div class="row"><span>Over $110k</span><div class="track"><div class="fill" style="width:100%"></div></div><b>$29,682</b></div>
+</div><div class="src">Source: U.S. Dept. of Education, College Scorecard, 2024-25</div></div>
+</div></body></html>

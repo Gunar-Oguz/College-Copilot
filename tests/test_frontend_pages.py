@@ -95,3 +95,20 @@ def test_shared_styles_cover_focus_hidden_and_reduced_motion():
     assert ":focus-visible" in css
     assert "[hidden] { display: none !important; }" in css
     assert "prefers-reduced-motion: reduce" in css
+
+
+def test_pages_share_the_site_footer():
+    client = TestClient(main.app)
+    for path in ("/", "/lists", "/compare", "/pricing", "/privacy", "/terms"):
+        page = client.get(path).text
+        assert "#include" not in page, path
+        assert 'class="site-footer"' in page and 'href="/privacy"' in page and 'href="/terms"' in page, path
+
+
+def test_shared_header_has_the_mobile_menu_and_tokens():
+    auth = read("static/auth.js")
+    css = read("static/common.css")
+    assert "function renderNavToggle" in auth and 'aria-expanded="false"' in auth
+    for token in ("--bg-page", "--text-strong", "--primary", "--focus-ring", "--viz-1", "--sp-4", "--r-md"):
+        assert token in css, token
+    assert "prefers-color-scheme: dark" in css

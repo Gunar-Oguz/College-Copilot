@@ -129,6 +129,14 @@ def test_crisis_message_gets_support_without_ai_or_limit(ask_client, caplog):
     assert question not in caplog.text
 
 
+def test_crisis_card_offers_call_and_text_988():
+    from pathlib import Path
+
+    chat = (Path(__file__).resolve().parents[1] / "frontend" / "chat.html").read_text(encoding="utf-8")
+    assert 'href="tel:988"' in chat and 'href="sms:988"' in chat
+    assert 'href="sms:741741?&body=HOME"' in chat and 'href="tel:911"' in chat
+
+
 def test_planner_prompt_refuses_crisis_questions():
     prompt = build_prompt("schema", "2024-25")
     assert "Harmful, sexual, or personal-crisis questions must use cannot_answer, never clarify." in prompt

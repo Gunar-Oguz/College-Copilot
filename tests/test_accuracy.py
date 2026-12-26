@@ -95,6 +95,7 @@ def test_profile_deadlines_are_marked(monkeypatch, fixed_today):
     monkeypatch.setattr(school_profile, "review_summary", lambda *a, **k: {})
     monkeypatch.setattr(school_profile, "get_photo", lambda unitid: None)
     monkeypatch.setattr(school_profile, "data_years", lambda deadlines=False: [])
+    monkeypatch.setattr(school_profile, "profile_data_years", lambda: [])
 
     def fake_sql(sql, params=()):
         if "school_deadlines" in sql:
