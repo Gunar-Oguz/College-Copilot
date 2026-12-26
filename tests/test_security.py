@@ -270,7 +270,9 @@ class _FakeResponse:
     status_code = 200
 
     def json(self):
-        return {"id": "pytest-user", "email": "a@example.com"}
+        # Age confirmed: only those accounts are cached (see tests/test_age_cache.py).
+        return {"id": "pytest-user", "email": "a@example.com",
+                "user_metadata": {"age_confirmed_at": "2026-12-25T00:00:00Z", "age_group": "18_plus"}}
 
 
 def test_token_cache_is_keyed_by_hash_and_respects_exp(monkeypatch):
