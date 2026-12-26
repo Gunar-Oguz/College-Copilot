@@ -590,9 +590,16 @@ def _setup_planner_role() -> None:
             cursor.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (role,))
             if not cursor.fetchone():
                 cursor.execute(f"CREATE ROLE {role} NOLOGIN")
-            cursor.execute("SELECT pg_has_role(current_user, %s, 'MEMBER')", (role,))
+            # SET ROLE needs the SET option on the membership. On PostgreSQL 16+ a CREATEROLE user (Supabase's
+            # postgres) is an ADMIN member of the roles it creates without SET, so check SET, not MEMBER.
+            cursor.execute("SHOW server_version_num")
+            pg16 = int(cursor.fetchone()[0]) >= 160000
+            cursor.execute("SELECT pg_has_role(current_user, %s, %s)", (role, "SET" if pg16 else "MEMBER"))
             if not cursor.fetchone()[0]:
-                cursor.execute(f"GRANT {role} TO current_user")
+                if pg16:
+                    cursor.execute(f"GRANT {role} TO current_user WITH INHERIT FALSE, SET TRUE")
+                else:
+                    cursor.execute(f"GRANT {role} TO current_user")
             cursor.execute(f"GRANT USAGE ON SCHEMA public TO {role}")
             cursor.execute("SELECT tablename, rowsecurity FROM pg_tables "
                            "WHERE schemaname = 'public' AND tableowner = current_user")
