@@ -3,7 +3,7 @@
 #
 #   scripts/copy_to_production.sh "postgresql://postgres.<ref>:<password>@aws-0-us-east-1.pooler.supabase.com:5432/postgres"
 #
-# - Copies every data table (schools, IPEDS, careers, scores, ...). Accounts, saved schools, notes,
+# - Copies every data table (schools, IPEDS, careers, scores, Common Data Set cds_admissions/cds_aid, ...). Accounts, saved schools, notes,
 #   reviews, plans, usage counts and logs are NOT copied and never touched on the target: the app
 #   creates those tables itself on first start, so running this again later only refreshes the data.
 # - programs (the biggest table) is copied for the most recent PROGRAM_YEARS years only (default 4, so

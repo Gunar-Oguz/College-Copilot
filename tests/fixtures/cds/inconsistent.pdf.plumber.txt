@@ -1,0 +1,8 @@
+C1 First-time, first-year students
+Total first-time, first-year men who applied 30,026
+Total first-time, first-year women who applied 38,127
+Total first-time, first-year (degree-seeking) who applied 35,000 20,000 5,000 0 60,000
+Total first-time, first-year men who were admitted 18,580
+Total first-time, first-year women who were admitted 25,996
+Total first-time, first-year of another gender who were admitted 44,576
+C2 First-time, first-year wait-listed students
