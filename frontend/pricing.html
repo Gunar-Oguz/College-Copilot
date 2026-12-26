@@ -192,7 +192,8 @@
     let wantsCheckout = false;  // signed-out visitor clicked Upgrade: continue to checkout after sign-in
     let planReady = false;  // the Pro button stays on "Loading..." until the plan (and payments_enabled) arrives
     let confirming = false;  // back from Stripe Checkout, waiting for Stripe to confirm the payment
-    const SUPPORT_EMAIL = "support@collegecopilot.com";  // replaced by SUPPORT_EMAIL on the server
+    // The server puts the configured SUPPORT_EMAIL here, or an empty string when none is set.
+    const SUPPORT_EMAIL = "<!--support-email-->support@collegecopilot.com<!--/support-email-->";
 
     function formatDay(value) {
       return value ? new Date(value).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" }) : "";
@@ -301,9 +302,10 @@
         link.href = `mailto:${SUPPORT_EMAIL}`;
         link.textContent = SUPPORT_EMAIL;
         banner.className = "callout info";
-        banner.replaceChildren(
-          "We haven't confirmed your payment yet. You won't be charged twice. Check your email for a receipt from Stripe, " +
-          "and refresh this page in a minute. Still not Pro? Write to ", link, ".");
+        const waiting = "We haven't confirmed your payment yet. You won't be charged twice. Check your email for a receipt " +
+          "from Stripe, and refresh this page in a minute.";
+        if (SUPPORT_EMAIL) banner.replaceChildren(waiting + " Still not Pro? Write to ", link, ".");
+        else banner.textContent = waiting;
       }
       history.replaceState(null, "", "/pricing");
       render();
