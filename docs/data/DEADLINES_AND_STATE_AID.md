@@ -10,7 +10,7 @@ Both are loaded into the local database only; the lead copies them to production
 
 | | Before | Now |
 |---|---|---|
-| Rows | 213 | 881 |
+| Rows | 213 | 879 |
 | Schools | 116 | 455 |
 | Of the 1,500 four-year colleges with the most applicants | about 110 | 452 (30%) |
 | Of the top 100 by applicants | | 85 |
@@ -65,6 +65,19 @@ coverage later.
   all schools by the rule above (rolling rows have no date; 10 rows changed).
 - After the fix: 0 errors found in the sample. Missing deadlines (a page lists EA II but only EA I passed
   both checks) are more common than wrong ones: the method prefers leaving a row out.
+
+### Audit fixes (data QA round 2, docs/data/AUDIT_ROUND2.md)
+
+- Removed a Stonehill "Early Decision II, December 1" row: the sentence was a fee-waiver promotion; the page
+  table gives ED Nov 15 and ED II Feb 1 (both kept).
+- Cooper Union: the Dec 1 early decision row is the School of Architecture deadline, not ED II (Nov 1 is the
+  School of Engineering); the notes now say so.
+- Removed Eastern New Mexico "priority Aug 1, 2026": the page says "apply by Aug. 1 for fall", which for Fall
+  2027 is Aug 1, 2027 (outside this cycle's window), not a date that has already passed.
+- So 879 rows / 454 schools; the counts by type above are from before these fixes (early decision now 126,
+  priority 53).
+- Merge rule to fix before the next run: a second date of the same type from a different page is not a
+  second round; and Aug dates "for fall" belong to the cycle year.
 
 ### Caveats
 
@@ -130,8 +143,8 @@ program name, agency, need/merit, a plain eligibility summary without numbers, a
 with a normal browser can fill these in a few minutes each; run the verify script afterwards.
 
 Caveats: award years differ (2026-27 for TX, FL, NJ, MA; other pages state no year, so award_year says
-"current page" with the check date). Some deadlines shown are for 2026-27 (NY TAP June 30, 2027; MA June 30,
-2026) because 2027-28 dates are not yet posted. Amounts are maximums or ranges as published, not what a given
+"current page" with the check date). Some deadlines shown are for 2026-27 (MA June 30,
+2026) because 2027-28 dates are not yet posted; NY TAP shows both (06/30/2027 for 2026-27, 06/30/2028 for 2027-28). Amounts are maximums or ranges as published, not what a given
 student will get.
 
 | Column | Meaning |
