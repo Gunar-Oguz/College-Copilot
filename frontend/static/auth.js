@@ -754,6 +754,9 @@ async function saveConsent() {
     return;
   }
   if (data?.user && session) session = { ...session, user: data.user };
+  // A fresh token carries the new answer, so nothing that saw the old one keeps asking.
+  const refreshed = await sb.auth.refreshSession().catch(() => null);
+  if (refreshed?.data?.session) session = refreshed.data.session;
   consentDialog.close();
 }
 

@@ -173,7 +173,10 @@ def get_user(token: str | None) -> dict:
     if len(_token_cache) > 1000:
         _token_cache.clear()
     expires = min(time.time() + TOKEN_CACHE_SEC, token_expiry(token) or float("inf"))
-    if expires > time.time():
+    meta = user.get("user_metadata") or {}
+    # Don't cache an account that hasn't answered the age question yet: it answers with the same token, and a
+    # cached copy from before the answer made the server keep asking (the age dialog popped up again and again).
+    if expires > time.time() and meta.get("age_confirmed_at"):
         _token_cache[key] = (expires, user)
     return user
 
