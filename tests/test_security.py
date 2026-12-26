@@ -251,14 +251,12 @@ def test_admin_accepts_bearer_token(monkeypatch):
     assert client.get("/admin").status_code == 401
     assert client.get("/admin", headers={"Authorization": "Bearer wrong"}).status_code == 401
     assert client.get("/admin", headers={"Authorization": "Bearer s3cret"}).status_code == 200
-    assert client.get("/admin?token=s3cret").status_code == 200
+    assert client.get("/admin?token=s3cret").status_code == 401  # never from the URL
     bearer = {"Authorization": "Bearer s3cret"}
     done = client.post("/admin/deletion-requests/pytest-none", headers=bearer, follow_redirects=False)
     assert done.status_code == 303
-    seen = {}
-    monkeypatch.setattr(main.admin_page, "render", lambda stats, token: seen.setdefault("token", token) or "")
-    client.get("/admin", headers=bearer)
-    assert seen["token"] == "s3cret"  # so the page's Approve/Hide/Mark done buttons are allowed too
+    page = client.get("/admin", headers=bearer).text
+    assert "s3cret" not in page  # the admin token is never written into the page or its form URLs
 
 
 # ---------- Token cache ----------

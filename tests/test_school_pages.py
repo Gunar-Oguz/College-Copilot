@@ -54,7 +54,8 @@ def client(monkeypatch):
     def fake_get_user(token):
         if token not in USERS:
             raise user_data.AuthError("Session expired, please sign in again")
-        return USERS[token]
+        age = {"age_confirmed_at": "2026-12-01T00:00:00Z", "age_group": "18_plus"}  # answered the age question
+        return {"user_metadata": age, **USERS[token]}
     monkeypatch.setattr(user_data, "get_user", fake_get_user)
     monkeypatch.setattr("photos.get_photo", lambda unitid: None)  # no network in tests
     monkeypatch.setattr("school_profile.get_photo", lambda unitid: None)

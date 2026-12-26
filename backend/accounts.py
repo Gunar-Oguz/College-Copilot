@@ -7,12 +7,19 @@ through the admin API (SUPABASE_SERVICE_ROLE_KEY, server only). Without that key
 account_deletion_requests and the /admin page lists it for deleting by hand in Supabase.
 
 run_cleanup() applies the retention periods in the privacy policy; start_cleanup_thread() runs it at
-startup and then every 24 hours.
+startup and then every 24 hours. Besides old logs and counts, it deletes:
+  - the student profile (GPA, scores, income, budget, major...) of anyone who hasn't signed in for
+    PROFILE_RETENTION_DAYS (default 365);
+  - all saved data (schools, notes, checklists, reviews, profile, counts) of anyone who hasn't signed in for
+    INACTIVE_ACCOUNT_DAYS (default 730), unless they have a live Pro subscription. The Supabase sign-in
+    (email) itself is not removed automatically; see docs/SECURITY.md.
+"Signed in" is user_activity.last_seen, written at most once a day per user by record_activity().
 """
 
 import logging
 import os
 import threading
+from datetime import date
 
 import requests
 
@@ -28,7 +35,15 @@ CREATE TABLE IF NOT EXISTS account_deletion_requests (
     user_id TEXT PRIMARY KEY,
     requested_at TIMESTAMP DEFAULT NOW()
 );
+-- The last day each signed-in user used the app (no times, pages or IP addresses), for retention.
+CREATE TABLE IF NOT EXISTS user_activity (
+    user_id TEXT PRIMARY KEY,
+    last_seen DATE NOT NULL DEFAULT CURRENT_DATE
+);
 """
+
+PROFILE_RETENTION_DAYS = int(os.getenv("PROFILE_RETENTION_DAYS", "365"))
+INACTIVE_ACCOUNT_DAYS = int(os.getenv("INACTIVE_ACCOUNT_DAYS", "730"))
 
 # Retention, matching frontend/privacy.html.
 RETENTION_SQL = [
@@ -62,6 +77,59 @@ def delete_app_data(user_id: str) -> None:
     pro_features._run(user_id, "DELETE FROM user_profiles WHERE user_id = %s", (user_id,))
     plans.execute_write("DELETE FROM user_plans WHERE user_id = %s", (user_id,))
     plans.execute_write("DELETE FROM usage_tracking WHERE user_id = ANY(%s)", ([user_id, review_usage_key(user_id)],))
+    _write("DELETE FROM user_activity WHERE user_id = %s", (user_id,))
+    _seen.discard(user_id)
+
+
+_seen: set[str] = set()  # users whose activity was recorded today by this process
+_seen_day: dict = {"day": None}
+_seen_lock = threading.Lock()
+
+
+def record_activity(user_id: str) -> None:
+    """Remember that this user used the app today (one small write per user per day per process)."""
+    today = date.today()
+    with _seen_lock:
+        if _seen_day["day"] != today:
+            _seen.clear()
+            _seen_day["day"] = today
+        if user_id in _seen:
+            return
+        _seen.add(user_id)
+    try:
+        _write("INSERT INTO user_activity (user_id, last_seen) VALUES (%s, CURRENT_DATE) "
+               "ON CONFLICT (user_id) DO UPDATE SET last_seen = CURRENT_DATE "
+               "WHERE user_activity.last_seen < CURRENT_DATE", (user_id,))
+    except Exception as e:  # never block a request over this
+        with _seen_lock:
+            _seen.discard(user_id)
+        logger.error("Could not record activity: %s", type(e).__name__)
+
+
+def delete_stale_profiles(days: int | None = None) -> int:
+    """Delete student profiles of users not seen for `days` (users never seen: by the profile's last update)."""
+    days = PROFILE_RETENTION_DAYS if days is None else days
+    if days <= 0:
+        return 0
+    rows = pro_features._maintenance(
+        "DELETE FROM user_profiles p WHERE COALESCE("
+        "(SELECT a.last_seen FROM user_activity a WHERE a.user_id = p.user_id), p.updated_at::date"
+        ") < CURRENT_DATE - %s RETURNING p.user_id", (days,))
+    return len(rows)
+
+
+def delete_inactive_accounts(days: int | None = None) -> int:
+    """Delete all app data of users not seen for `days`, except live Pro subscribers. Returns users removed."""
+    days = INACTIVE_ACCOUNT_DAYS if days is None else days
+    if days <= 0:
+        return 0
+    rows = execute_sql(
+        "SELECT a.user_id FROM user_activity a LEFT JOIN user_plans p ON p.user_id = a.user_id "
+        "WHERE a.last_seen < CURRENT_DATE - %s AND (p.status IS NULL OR p.status <> ALL(%s))",
+        (days, list(plans.PRO_STATUSES)))
+    for row in rows:
+        delete_app_data(row["user_id"])
+    return len(rows)
 
 
 def review_usage_key(user_id: str) -> str:
@@ -69,9 +137,17 @@ def review_usage_key(user_id: str) -> str:
     return f"reviews:{user_id}"
 
 
+def _service_role_key() -> str | None:
+    """SUPABASE_SERVICE_ROLE_KEY: read here and nowhere else (tests/test_security_privacy.py checks that).
+
+    It bypasses every Supabase protection, so its only use is DELETE /auth/v1/admin/users/<id> for the
+    signed-in user's own account. It is never sent to the browser, logged or used for database queries."""
+    return os.getenv("SUPABASE_SERVICE_ROLE_KEY") or None
+
+
 def delete_auth_user(user_id: str) -> bool:
     """Delete the Supabase sign-in account. False (and a request for the admin page) if that can't be done."""
-    url, key = os.getenv("SUPABASE_URL"), os.getenv("SUPABASE_SERVICE_ROLE_KEY")
+    url, key = os.getenv("SUPABASE_URL"), _service_role_key()
     if url and key:
         try:
             response = requests.delete(f"{url.rstrip('/')}/auth/v1/admin/users/{user_id}",
@@ -100,6 +176,8 @@ def run_cleanup() -> dict:
     deleted = {}
     for sql in RETENTION_SQL:
         deleted[sql.split()[2]] = _write(sql)
+    deleted["stale_profiles"] = delete_stale_profiles()
+    deleted["inactive_accounts"] = delete_inactive_accounts()
     logger.info("Retention cleanup: %s", deleted)
     return deleted
 

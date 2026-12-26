@@ -18,6 +18,7 @@ BACKEND_DIR = Path(__file__).resolve().parents[1] / "backend"
 sys.path.insert(0, str(BACKEND_DIR))
 
 import accounts  # noqa: E402
+import admin_auth  # noqa: E402
 import admin_page  # noqa: E402
 import billing  # noqa: E402
 import main  # noqa: E402
@@ -50,10 +51,14 @@ def auth(key: str) -> dict:
     return {"Authorization": f"Bearer safety-token-{key}"}
 
 
+CSRF = {"csrf": admin_auth.csrf_token(None)}  # local admin (no ADMIN_TOKEN): forms still carry it
+
+
 def _fake_get_user(token):
     if token not in USERS:
         raise user_data.AuthError("Session expired, please sign in again")
-    return USERS[token]
+    age = {"age_confirmed_at": "2026-12-01T00:00:00Z", "age_group": "18_plus"}  # answered the age question
+    return {"user_metadata": age, **USERS[token]}
 
 
 # ---------- 1. Crisis messages ----------
@@ -265,7 +270,7 @@ def test_delete_account_without_service_key_is_listed_for_admin(client, monkeypa
     assert user_id in [r["user_id"] for r in accounts.pending_deletion_requests()]
     page = client.get("/admin").text
     assert "Account deletions to finish" in page and user_id in page
-    client.post(f"/admin/deletion-requests/{user_id}", follow_redirects=False)
+    client.post(f"/admin/deletion-requests/{user_id}", data=CSRF, follow_redirects=False)
     assert user_id not in [r["user_id"] for r in accounts.pending_deletion_requests()]
 
 
@@ -320,11 +325,11 @@ def test_review_rules_reports_and_admin_moderation(client):
 
     page = client.get("/admin").text
     assert "Reviews to moderate" in page and "Mr. Jones was unfair" in page
-    assert client.post(f"/admin/reviews/{review_b}?status=nope").status_code == 400
-    done = client.post(f"/admin/reviews/{review_b}?status=published", follow_redirects=False)
+    assert client.post(f"/admin/reviews/{review_b}?status=nope", data=CSRF).status_code == 400
+    done = client.post(f"/admin/reviews/{review_b}?status=published", data=CSRF, follow_redirects=False)
     assert done.status_code == 303
     assert review_b in [r["id"] for r in user_data.review_summary(HARVARD, limit=50)["recent"]]
-    client.post(f"/admin/reviews/{review_b}?status=hidden", follow_redirects=False)
+    client.post(f"/admin/reviews/{review_b}?status=hidden", data=CSRF, follow_redirects=False)
     assert review_b not in [r["id"] for r in user_data.review_summary(HARVARD, limit=50)["recent"]]
 
 
@@ -332,7 +337,7 @@ def test_review_rules_reports_and_admin_moderation(client):
 def test_admin_moderation_needs_the_token(client, monkeypatch):
     monkeypatch.setenv("ADMIN_TOKEN", "secret")
     assert client.post("/admin/reviews/1?status=hidden").status_code == 401
-    assert client.post("/admin/deletion-requests/x?token=wrong").status_code == 401
+    assert client.post("/admin/deletion-requests/x?token=secret").status_code == 401  # never from the URL
 
 
 @needs_db
@@ -359,10 +364,12 @@ def test_admin_page_lists_pending_reviews_and_deletions():
                      "created_at": None}],
         "deletion_requests": [{"user_id": "abc-123", "requested_at": None}],
     }
-    page = admin_page.render(stats, "tok&en")
+    page = admin_page.render(stats, "cs&rf")
     assert "&lt;b&gt;Coach Smith&lt;/b&gt;" in page
-    assert 'action="/admin/reviews/7?status=published&amp;token=tok%26en"' in page
-    assert "/admin/deletion-requests/abc-123?token=tok%26en" in page
+    assert 'action="/admin/reviews/7?status=published"' in page
+    assert 'action="/admin/deletion-requests/abc-123"' in page
+    assert '<input type="hidden" name="csrf" value="cs&amp;rf">' in page
+    assert "token=" not in page
 
 
 # ---------- 5. Privacy: retention, error reports, fit analysis ----------
@@ -402,7 +409,10 @@ def test_retention_deletes_only_old_rows():
 def test_cleanup_runs_every_statement_and_only_in_production(monkeypatch):
     ran = []
     monkeypatch.setattr(accounts, "_write", lambda sql, params=(): ran.append(sql) or 0)
-    assert accounts.run_cleanup() == {"usage_tracking": 0, "feedback": 0, "query_logs": 0, "review_reports": 0}
+    monkeypatch.setattr(accounts, "delete_stale_profiles", lambda: 0)
+    monkeypatch.setattr(accounts, "delete_inactive_accounts", lambda: 0)
+    assert accounts.run_cleanup() == {"usage_tracking": 0, "feedback": 0, "query_logs": 0, "review_reports": 0,
+                                      "stale_profiles": 0, "inactive_accounts": 0}
     assert ran == accounts.RETENTION_SQL
     monkeypatch.delenv("RETENTION_CLEANUP", raising=False)
     monkeypatch.delenv("APP_URL", raising=False)
@@ -451,8 +461,9 @@ def test_fit_summary_sends_no_personal_numbers():
 def test_pages_have_consent_deletion_and_review_safety():
     frontend = BACKEND_DIR.parent / "frontend"
     auth_js = (frontend / "static" / "auth.js").read_text()
-    assert "I'm 13 or older, and if I'm under 18 my parent or guardian knows I use CollegeCopilot" in auth_js
-    assert "age_confirmed_at" in auth_js and "updateUser" in auth_js
+    assert "How old are you?" in auth_js and 'value="under_13"' in auth_js
+    assert "A parent or guardian knows I'm using CollegeCopilot" in auth_js
+    assert "age_confirmed_at" in auth_js and "age_group" in auth_js and "updateUser" in auth_js
     assert "Delete my account" in auth_js and '"/me/account", { method: "DELETE" }' in auth_js
     pricing = (frontend / "pricing.html").read_text()
     assert "I'm 18 or older, or I have my parent's or guardian's permission" in pricing

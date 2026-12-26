@@ -9,7 +9,7 @@ import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Literal
-from urllib.parse import quote
+from urllib.parse import parse_qs
 
 import anthropic
 import psycopg2
@@ -24,10 +24,12 @@ from pydantic import BaseModel, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 import accounts
+import admin_auth
 import admin_page
 import app_logs
 import billing
 import counters
+import field_crypto
 import moderation
 import photos
 import plans
@@ -93,6 +95,11 @@ async def lifespan(_app: FastAPI):
         except psycopg2.Error as e:
             logger.error("Could not create user or log tables: %s", e)
         ensure_planner_role()  # after the tables exist, so the app tables are left out of its grants
+        field_crypto.check_config(billing.production())  # a malformed key stops startup here, on purpose
+        try:
+            pro_features.migrate_profile_encryption()
+        except psycopg2.Error as e:
+            logger.error("Profile encryption migration failed: %s", type(e).__name__)
     stop_cleanup = accounts.start_cleanup_thread()  # retention: daily, from startup
     yield
     if stop_cleanup:
@@ -108,8 +115,8 @@ _app_url = os.getenv("APP_URL", "").rstrip("/")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[_app_url] if _app_url else ["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "DELETE"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 def _supabase_origin() -> str:
@@ -138,7 +145,10 @@ SECURITY_HEADERS = {
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Cross-Origin-Opener-Policy": "same-origin",
 }
+# Personal data and admin pages are never kept by the browser cache or a shared proxy.
+NO_STORE_PREFIXES = ("/me/", "/admin", "/api/subscription", "/api/create-checkout-session", "/api/billing-portal")
 
 
 @app.middleware("http")
@@ -146,6 +156,8 @@ async def security_headers(request: Request, call_next):
     response = await call_next(request)
     for name, value in SECURITY_HEADERS.items():
         response.headers.setdefault(name, value)
+    if request.url.path.startswith(NO_STORE_PREFIXES):
+        response.headers["Cache-Control"] = "no-store"
     if request.headers.get("x-forwarded-proto") == "https":
         response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
     return response
@@ -180,9 +192,16 @@ rate_limiter = RateLimiter(int(os.getenv("RATE_LIMIT_PER_MINUTE", "20")))
 RATE_LIMIT_MESSAGE = "You're going a little fast. Please wait a minute and try again."
 
 
+def _ip_key(http: Request) -> str:
+    """The visitor's IP as a salted hash, for rate-limit keys (Redis never holds raw IP addresses)."""
+    return plans.visitor_id(_client_ip(http)).removeprefix("anon:")
+
+
 def _rate_limit(http: Request, group: str, scale: int = 1) -> None:
-    """429 when this visitor's IP has made too many requests to this group of endpoints in the last minute."""
-    if not rate_limiter.allow(f"{group}:{_client_ip(http) or 'unknown'}", rate_limiter.limit * scale):
+    """429 when this visitor's IP has made too many requests to this group of endpoints in the last minute.
+
+    The key is only the endpoint group and the hashed IP: never anything from the request body."""
+    if not rate_limiter.allow(f"{group}:{_ip_key(http)}", rate_limiter.limit * scale):
         raise HTTPException(status_code=429, detail=RATE_LIMIT_MESSAGE)
 
 
@@ -254,9 +273,24 @@ def _optional_user_id(authorization: str | None) -> str | None:
     if not token:
         return None
     try:
-        return user_data.get_user(token)["id"]
+        user = user_data.get_user(token)
     except user_data.AuthError:
         return None
+    if not age_confirmed(user):
+        return None  # treated as signed out until they answer the age question
+    accounts.record_activity(user["id"])
+    return user["id"]
+
+
+AGE_CHECK_MESSAGE = "Please confirm your age to keep using your account."
+
+
+def age_confirmed(user: dict) -> bool:
+    """The account answered the sign-up age question with 13 or older (stored in Supabase user metadata).
+
+    The browser writes this metadata, so it is a record of the user's answer, not proof of age."""
+    meta = user.get("user_metadata") or {}
+    return bool(meta.get("age_confirmed_at")) and meta.get("age_group") != "under_13"
 
 
 def _client_ip(http: Request) -> str | None:
@@ -353,56 +387,118 @@ def feedback(request: FeedbackRequest, http: Request):
     return {"saved": True}
 
 
-def _check_admin(http: Request, token: str | None, authorization: str | None = None) -> None:
-    """Admin pages: ADMIN_TOKEN as "Authorization: Bearer <token>" (or ?token=, which ends up in browser history
-    and proxy logs). Without ADMIN_TOKEN they only open on this computer."""
-    expected = os.getenv("ADMIN_TOKEN")
+def _admin_session(http: Request) -> str | None:
+    value = http.cookies.get(admin_auth.COOKIE)
+    return value if admin_auth.session_valid(value) else None
+
+
+def _admin_access(http: Request, authorization: str | None) -> tuple[bool, str | None]:
+    """(allowed, session cookie). See backend/admin_auth.py. Tokens in the URL are never accepted."""
     if authorization and authorization.startswith("Bearer "):
-        token = authorization.removeprefix("Bearer ").strip()
-    if expected:
-        if not token or not secrets.compare_digest(token, expected):
-            raise HTTPException(status_code=401, detail="Admin token required")
-    elif not _is_local_request(http):
-        raise HTTPException(status_code=401, detail="Admin token required")
+        return admin_auth.token_matches(authorization.removeprefix("Bearer ").strip()), None
+    if admin_auth.admin_token():
+        session = _admin_session(http)
+        return session is not None, session
+    return _is_local_request(http), None  # no ADMIN_TOKEN: only on this computer
+
+
+def _same_origin(http: Request) -> bool:
+    """Browsers send Origin on form posts; a post from another site is refused."""
+    origin = http.headers.get("origin")
+    if not origin or origin == "null":
+        return origin is None
+    allowed = {f"{http.url.scheme}://{http.headers.get('host', http.url.netloc)}"}
+    if _app_url:
+        allowed.add(_app_url)
+    return origin.rstrip("/") in allowed
+
+
+async def _check_admin_post(http: Request, authorization: str | None) -> None:
+    """Admin actions: Bearer token, or a browser session plus its CSRF token from the form."""
+    allowed, session = _admin_access(http, authorization)
+    if not allowed:
+        raise HTTPException(status_code=401, detail="Admin sign-in required")
+    if authorization and authorization.startswith("Bearer "):
+        return
+    form = parse_qs((await http.body()).decode("utf-8", "replace"))
+    if not _same_origin(http) or not admin_auth.csrf_valid(session, (form.get("csrf") or [None])[0]):
+        raise HTTPException(status_code=403, detail="This form expired. Reload the admin page and try again.")
+
+
+def _no_store(response: Response) -> Response:
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @app.get("/admin", response_class=HTMLResponse)
-def admin(http: Request, token: str | None = Query(default=None), authorization: str | None = Header(default=None)):
-    """Usage dashboard (see _check_admin for the token)."""
-    _check_admin(http, token, authorization)
+def admin(http: Request, authorization: str | None = Header(default=None)):
+    """Usage dashboard, or the admin sign-in form (see backend/admin_auth.py)."""
+    allowed, session = _admin_access(http, authorization)
+    if not allowed:
+        return _no_store(HTMLResponse(admin_page.login_page(), status_code=401))
     stats = app_logs.admin_stats()
     try:
         stats["reviews"] = user_data.reviews_for_moderation()
         stats["deletion_requests"] = accounts.pending_deletion_requests()
     except psycopg2.Error as e:
         logger.error("Moderation lists unavailable: %s", e)
-    bearer = authorization.removeprefix("Bearer ").strip() if (authorization or "").startswith("Bearer ") else None
-    return admin_page.render(stats, bearer or token)  # the page's buttons send back the token that opened it
+    signed_in = session is not None
+    return _no_store(HTMLResponse(admin_page.render(stats, admin_auth.csrf_token(session), signed_in)))
 
 
-def _back_to_admin(token: str | None) -> RedirectResponse:
-    return RedirectResponse("/admin" + (f"?token={quote(token)}" if token else ""), status_code=303)
+@app.post("/admin/login")
+async def admin_login(http: Request):
+    """Check ADMIN_TOKEN from the sign-in form (request body, never the URL) and start a session."""
+    if not admin_auth.admin_token():
+        return _no_store(RedirectResponse("/admin", status_code=303))
+    if not rate_limiter.allow(f"admin-login:{_ip_key(http)}", admin_auth.LOGIN_ATTEMPTS_PER_MINUTE):
+        return _no_store(HTMLResponse(admin_page.login_page(RATE_LIMIT_MESSAGE), status_code=429))
+    form = parse_qs((await http.body()).decode("utf-8", "replace"))
+    if not _same_origin(http) or not admin_auth.token_matches((form.get("token") or [None])[0]):
+        logger.warning("Failed admin sign-in")
+        return _no_store(HTMLResponse(admin_page.login_page("That admin token isn't right."), status_code=401))
+    response = RedirectResponse("/admin", status_code=303)
+    response.set_cookie(admin_auth.COOKIE, admin_auth.new_session(), max_age=admin_auth.SESSION_SECONDS,
+                        path=admin_auth.COOKIE_PATH, httponly=True, samesite="strict", secure=_is_https(http))
+    return _no_store(response)
+
+
+@app.post("/admin/logout")
+async def admin_logout(http: Request, authorization: str | None = Header(default=None)):
+    await _check_admin_post(http, authorization)
+    response = RedirectResponse("/admin", status_code=303)
+    response.delete_cookie(admin_auth.COOKIE, path=admin_auth.COOKIE_PATH, httponly=True, samesite="strict",
+                           secure=_is_https(http))
+    return _no_store(response)
+
+
+def _is_https(http: Request) -> bool:
+    return http.url.scheme == "https" or http.headers.get("x-forwarded-proto") == "https" \
+        or _app_url.startswith("https://")
+
+
+def _back_to_admin() -> RedirectResponse:
+    return _no_store(RedirectResponse("/admin", status_code=303))
 
 
 @app.post("/admin/reviews/{review_id}")
-def moderate_review(review_id: int, http: Request, status: str = Query(...), token: str | None = Query(default=None),
-                    authorization: str | None = Header(default=None)):
+async def moderate_review(review_id: int, http: Request, status: str = Query(...),
+                          authorization: str | None = Header(default=None)):
     """Approve (published) or hide a review from the admin page."""
-    _check_admin(http, token, authorization)
+    await _check_admin_post(http, authorization)
     if status not in ("published", "hidden"):
         raise HTTPException(status_code=400, detail="status must be published or hidden")
-    if not user_data.set_review_status(review_id, status):
+    if not await run_in_threadpool(user_data.set_review_status, review_id, status):
         raise HTTPException(status_code=404, detail="Review not found")
-    return _back_to_admin(token)
+    return _back_to_admin()
 
 
 @app.post("/admin/deletion-requests/{user_id}")
-def resolve_deletion_request(user_id: str, http: Request, token: str | None = Query(default=None),
-                             authorization: str | None = Header(default=None)):
+async def resolve_deletion_request(user_id: str, http: Request, authorization: str | None = Header(default=None)):
     """Mark a manual account deletion as done (after deleting the user in Supabase)."""
-    _check_admin(http, token, authorization)
-    accounts.resolve_deletion_request(user_id)
-    return _back_to_admin(token)
+    await _check_admin_post(http, authorization)
+    await run_in_threadpool(accounts.resolve_deletion_request, user_id)
+    return _back_to_admin()
 
 
 def _is_local_request(http: Request) -> bool:
@@ -415,12 +511,19 @@ class NoteRequest(BaseModel):
     note_text: str
 
 
-def _user_id(authorization: str | None) -> str:
+def _user_id(authorization: str | None, check_age: bool = True) -> str:
+    """The signed-in user's id; 401 without a valid session, 403 until the account has confirmed it is 13+."""
     token = (authorization or "").removeprefix("Bearer ").strip()
     try:
-        return user_data.get_user(token)["id"]
+        user = user_data.get_user(token)
     except user_data.AuthError as e:
         raise HTTPException(status_code=401, detail=str(e))
+    confirmed = age_confirmed(user)
+    if check_age and not confirmed:
+        raise HTTPException(status_code=403, detail={"message": AGE_CHECK_MESSAGE, "age_check": True})
+    if confirmed:  # nothing is written about an account before it has answered the age question
+        accounts.record_activity(user["id"])
+    return user["id"]
 
 
 def _note_text(request: NoteRequest) -> str:
@@ -514,7 +617,8 @@ def school_search(http: Request, q: str = Query(default="", max_length=100)):
 
 
 @app.get("/api/schools/basic")
-def schools_basic(ids: str = Query(..., max_length=200)):
+def schools_basic(http: Request, ids: str = Query(..., max_length=200)):
+    _rate_limit(http, "search", scale=3)
     try:
         school_ids = [int(i) for i in ids.split(",") if i.strip()][:10]
     except ValueError:
@@ -574,8 +678,9 @@ def put_my_review(unitid: int, request: ReviewRequest, http: Request,
 
 
 @app.post("/api/reviews/{review_id}/report")
-def report_review(review_id: int, authorization: str | None = Header(default=None)):
+def report_review(review_id: int, http: Request, authorization: str | None = Header(default=None)):
     """Flag a review for the admin (one report per user); hidden automatically after 3 reports."""
+    _rate_limit(http, "reviews")
     if not user_data.report_review(_user_id(authorization), review_id):
         raise HTTPException(status_code=404, detail="Review not found")
     return {"reported": True}
@@ -639,6 +744,7 @@ def subscription(http: Request, sync: bool = False, authorization: str | None = 
 
 @app.post("/api/create-checkout-session")
 def create_checkout_session(http: Request, authorization: str | None = Header(default=None)):
+    _rate_limit(http, "billing")
     token = (authorization or "").removeprefix("Bearer ").strip()
     user_id = _user_id(authorization)
     email = user_data.get_user(token).get("email")
@@ -647,13 +753,16 @@ def create_checkout_session(http: Request, authorization: str | None = Header(de
 
 @app.post("/api/billing-portal")
 def billing_portal(http: Request, authorization: str | None = Header(default=None)):
+    _rate_limit(http, "billing")
     return {"url": _billing_call(billing.create_portal_session, _user_id(authorization), _origin(http))}
 
 
 @app.delete("/me/account")
 def delete_my_account(authorization: str | None = Header(default=None)):
-    """Delete the signed-in user's account: cancel Pro and the Stripe customer, all app data, the sign-in."""
-    user_id = _user_id(authorization)
+    """Delete the signed-in user's account: cancel Pro and the Stripe customer, all app data, the sign-in.
+
+    Works before the age question is answered too: that is how an under-13 sign-up is removed."""
+    user_id = _user_id(authorization, check_age=False)
     if hasattr(billing, "delete_customer_billing"):
         _billing_call(billing.delete_customer_billing, user_id)
     elif plans.is_pro(user_id):
@@ -677,8 +786,9 @@ async def stripe_webhook(http: Request):
         result = await run_in_threadpool(billing.handle_webhook, payload, http.headers.get("stripe-signature"))
     except stripe.SignatureVerificationError:
         raise HTTPException(status_code=400, detail="Invalid signature")
-    except (billing.BillingError, ValueError) as e:
-        raise HTTPException(status_code=400, detail=str(e))
+    except (billing.BillingError, ValueError) as e:  # bad payload or setup: details go to the log only
+        logger.warning("Stripe webhook rejected: %s", e)
+        raise HTTPException(status_code=400, detail="Webhook rejected")
     except Exception:  # Stripe or database trouble: answer 500 so Stripe retries the event
         logger.exception("Stripe webhook failed")
         raise HTTPException(status_code=500, detail="Webhook processing failed")
@@ -780,10 +890,15 @@ def my_school_list(request: SchoolListRequest, http: Request, authorization: str
     profile["home_state"] = (profile["home_state"] or "").upper() or None
     profile["states"] = [s.upper() for s in profile["states"]]
     profile["intended_major"] = (profile["intended_major"] or "").strip() or None
+    # The inputs (scores, ZIP, income, budget, major) are used for this response only: they are not stored,
+    # not logged (also not on errors, which log the error type only) and not part of any rate-limit key.
     try:
         result = school_list.build_school_list(profile, per_category)
     except school_list.ListError as e:
         raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error("School list failed: %s", type(e).__name__)
+        raise HTTPException(status_code=500, detail="Couldn't build the list right now. Please try again.")
     more = any(result["available"][c] > per_category for c in school_list.CATEGORIES)
     return {**result, "plan": "pro" if pro else "free", "upgrade": bool(more and not pro)}
 
