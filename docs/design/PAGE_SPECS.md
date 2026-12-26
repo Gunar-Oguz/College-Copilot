@@ -217,7 +217,8 @@ checkbox) stays above the button with clear copy.
 "Last updated" muted, the summary in `.legal .summary-box`, an "On this page" list of anchor
 links at ≥960px in a sticky left rail, body 17px/1.7 `--text-body`, `h2` sections 22px sans 650.
 Keep every sentence (lawyer review pending); tests check privacy text. Support email stays
-`support@collegecopilot.com` (the server swaps it).
+`support@collegecopilot.com` (the server swaps it for SUPPORT_EMAIL). Unlike the footer, the legal
+contact lines are not hidden when SUPPORT_EMAIL is unset (production sets it).
 
 ### 404 (`404.html`)
 Centered, no card: a quiet illustration made from the logo bars (one bar missing), serif
@@ -225,7 +226,9 @@ Centered, no card: a quiet illustration made from the logo bars (one bar missing
 "Go to the home page", plus a small search box posting to `/chat?q=`. Keep `id="main"`.
 
 ### Dialogs (rendered by `static/auth.js`)
-Already restyled by common.css (`dialog.auth`). Polish without changing ids:
+Done (phase 3): see DESIGN_SYSTEM.md, Dialogs. Ids unchanged, except the guardian and terms
+checkboxes now sit inside `.check-field` wrappers that carry `guardian-check`, `terms-check` and
+`consent-guardian-check`. Original brief, for reference:
 `auth-dialog` (tabs, age question first, under-13 block, guardian and terms checkboxes,
 Google button, forgot password), `upgrade-dialog` (Pro badge title, check list, CTA,
 "Not now"), `consent-dialog`, `delete-dialog` (type DELETE, red button, "Keep my account"),
@@ -247,7 +250,7 @@ Python format string.
 ---
 
 ## Open items for later roles
-- Redraw `static/og-image.png` in the new brand (1200×630: paper background, serif headline,
-  logo, one real stat tile).
-- Chat, lists, school, compare, pricing, legal, 404 and admin still carry legacy inline CSS;
-  they render with the new header, footer and tokens but are not redesigned yet.
+- The link preview image is redrawn (phase 3, source `docs/design/og-image.html`).
+- Every page is on the design system (phase 2 and 3). Owner-facing before/after screenshots:
+  `docs/design/review/`.
+- Terms still say "$9" and "10 AI questions" in the legal text (lawyer review).

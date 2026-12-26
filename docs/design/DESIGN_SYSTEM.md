@@ -38,7 +38,8 @@ chart that reaches a destination). Wordmark: "College" in ink + "Copilot" in spr
 ```
 
 Never recolor the mark outside the tokens, never put it on a busy photo, keep 8px clear space.
-`og-image.png` still shows the old brand and must be redrawn (see PAGE_SPECS, open items).
+`og-image.png` (1200×630 link preview) is rendered from `docs/design/og-image.html` with headless
+Chrome; edit the HTML and re-render, never paint over the PNG.
 
 ## 2. Voice and microcopy
 
@@ -118,7 +119,9 @@ On the ink footer/trust band (both modes): white 16.4:1, `--text-muted-on-invers
 - Marigold is a highlight, never text on white. Use `--accent-text` for amber words.
 - Red is only for errors, destructive actions and "worst" values. Green only for success and
   "best" values. Never rely on color alone: add a word ("Best", "Passed") or an icon.
-- Saved-heart red is #c2264b (5.7:1 on white), used only for the heart.
+- Saved-heart red is `--heart` (#c2264b, 5.7:1 on white; #f2879f in dark), used only for the heart;
+  `--heart-text` for the words on a saved button. Text on red buttons is `--text-on-negative`
+  (white in light, ink in dark, where red is light).
 
 ## 4. Typography
 
@@ -280,8 +283,16 @@ Active item: `.active` + `aria-current="page"`.
 Not used on chat (the composer is its footer).
 
 **Dialogs** native `<dialog class="auth">` (or `.modal`): 440px wide, 24px radius, serif
-title, close button top right (40px, aria-label "Close"), backdrop blur, Esc closes, focus goes
-to the first field and returns to the trigger. One primary action, full width.
+title with an optional 44px `.auth-mark` icon tile (`.danger`, `.accent`), SVG close button top
+right (44px, aria-label "Close"), `--scrim` backdrop with blur, Esc closes (except the consent
+dialog). At ≤640px a dialog is a bottom sheet (full width, rounded top, grab handle). Open with
+`showDialog(dialog)` from auth.js so focus returns to the opener on close (or to the account / menu
+button when the opener was in a menu that closed). The dialog's reason paragraph is wired with
+`aria-describedby`. Field errors are `.field-error` elements under the field, named in the field's
+`aria-describedby` (id ending in `-error`), shown with `fieldError(field, text)` which also sets
+`aria-invalid`; `.auth-message` is only for server answers. One primary action, full width; secondary
+actions sit in `.auth-actions`. Never use the browser's `confirm()`: `await confirmDialog({title,
+message, confirmLabel, danger})` returns true on yes and focuses Cancel first when `danger`.
 
 **Toasts** `showToast(text)` from auth.js: ink pill bottom center, auto-hides, `role="status"`
 behaviour via the live text. Short, no actions.
