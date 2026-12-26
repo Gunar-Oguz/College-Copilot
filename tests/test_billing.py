@@ -285,7 +285,11 @@ def test_checklist_starts_from_school_requirements(client):
     assert client.delete(f"/me/checklist/items/{item['id']}", headers=auth("tok-pro")).json() == {"deleted": True}
 
 
-def test_deadline_calendar(client):
+def test_deadline_calendar(client, monkeypatch):
+    import datetime
+
+    import presentation
+    monkeypatch.setattr(presentation, "today", lambda: datetime.date(2026, 10, 1))  # before every Harvard deadline
     client.put(f"/me/favorites/{HARVARD}", headers=auth("tok-pro"))
     response = client.get("/me/deadlines.ics", headers=auth("tok-pro"))
     body = response.text

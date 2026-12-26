@@ -16,7 +16,7 @@ from datetime import date, datetime, timedelta, timezone  # noqa: F401
 from psycopg2.extras import RealDictCursor
 
 from database import execute_sql, get_db_connection
-from presentation import DEADLINE_LABELS, unsupported_numbers
+from presentation import COLUMNS, DEADLINE_LABELS, mark_deadlines, unsupported_numbers
 
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS user_checklist_items (
@@ -79,10 +79,11 @@ def _run(user_id: str, sql: str, params: tuple = ()) -> list[dict]:
 def _deadlines(unitids: list[int]) -> list[dict]:
     if not execute_sql("SELECT to_regclass('school_deadlines') IS NOT NULL AS ok")[0]["ok"]:
         return []
-    return execute_sql(
+    # Each row gets passed true/false (compared with today), upcoming first.
+    return mark_deadlines(execute_sql(
         "SELECT d.unitid, s.name, d.deadline_type, d.deadline_date, d.notes, d.source_url, d.cycle "
         "FROM school_deadlines d JOIN schools s ON s.id = d.unitid AND s.year = (SELECT max(year) FROM schools) "
-        "WHERE d.unitid = ANY(%s) ORDER BY d.deadline_date NULLS LAST", (unitids,))
+        "WHERE d.unitid = ANY(%s) ORDER BY d.deadline_date NULLS LAST", (unitids,)))
 
 
 # ---------- Application checklist ----------
@@ -90,13 +91,20 @@ def _deadlines(unitids: list[int]) -> list[dict]:
 def default_checklist(unitid: int) -> list[tuple[str, date | None]]:
     """Starting checklist from the school's own requirements and deadlines."""
     items: list[tuple[str, date | None]] = []
-    for d in _deadlines([unitid]):
+    deadlines = _deadlines([unitid])
+    for d in deadlines:
+        if d["passed"]:
+            continue  # past dates can't be met
         label = DEADLINE_LABELS.get(d["deadline_type"], d["deadline_type"])
         if d["deadline_date"]:
             items.append((f"Submit application: {label} ({d['deadline_date']:%b %-d, %Y})", d["deadline_date"]))
         else:
             items.append((f"Submit application: {label} (apply early; spots fill up)", None))
-    if not items:
+    if not items and deadlines:
+        cycle = next((d["cycle"] for d in deadlines if d["cycle"]), "this cycle")
+        items.append((f"Deadlines for {cycle} have passed: check the school's admissions site for "
+                      "rolling or later dates", None))
+    elif not items:
         items.append(("Find the application deadline on the school's admissions site", None))
     items.append(("Request your high school transcript", None))
 
@@ -270,7 +278,8 @@ def fit_facts(unitid: int, profile: dict) -> dict | None:
         checks.append({"area": "Cost", "status": "unknown", "detail": "This school doesn't report a net price."})
     else:
         basis = "for your family's income" if profile.get("family_income") is not None else "on average"
-        detail = f"Net price {basis}: {_money(price)} a year."
+        shown = "$0 (grants exceed cost)" if float(price) < 0 else _money(price)
+        detail = f"Net price {basis}: {shown} a year."
         status = "okay"
         if profile.get("budget"):
             status = "good" if float(price) <= profile["budget"] else "concern"
@@ -368,7 +377,7 @@ def deadlines_ics(unitids: list[int]) -> str:
     lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//CollegeCopilot//Deadlines//EN", "CALSCALE:GREGORIAN",
              "METHOD:PUBLISH", "X-WR-CALNAME:College application deadlines"]
     for d in _deadlines(unitids):
-        if not d["deadline_date"]:
+        if not d["deadline_date"] or d["passed"]:
             continue
         label = DEADLINE_LABELS.get(d["deadline_type"], d["deadline_type"])
         day = d["deadline_date"]
@@ -404,11 +413,12 @@ def favorites_csv(favorites: list[dict], deadlines: list[dict], progress: dict[i
     for d in deadlines:
         label = DEADLINE_LABELS.get(d["deadline_type"], d["deadline_type"])
         by_school.setdefault(d["unitid"], []).append(
-            f"{label}: {d['deadline_date']:%Y-%m-%d}" if d["deadline_date"] else label)
+            (f"{label}: {d['deadline_date']:%Y-%m-%d}" + (" (passed)" if d.get("passed") else ""))
+            if d["deadline_date"] else label)
     out = io.StringIO()
     writer = csv.writer(out)
-    writer.writerow(["School", "City", "State", "Acceptance rate", "Graduation rate", "Average net price",
-                     "Median earnings (10 yrs)", "Students", "Deadlines", "Checklist", "Notes", "Profile"])
+    writer.writerow(["School", "City", "State", "Acceptance rate", "Graduation rate", COLUMNS["cost_avg_net_price"][0],
+                     COLUMNS["earnings_median_10yr"][0], "Students", "Deadlines", "Checklist", "Notes", "Profile"])
     for f in favorites:
         prog = progress.get(f["school_id"])
         writer.writerow([_csv_safe(v) for v in [

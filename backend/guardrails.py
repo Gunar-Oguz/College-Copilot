@@ -65,7 +65,8 @@ AID_RE = re.compile(r"\b(?:financial\s+aid|aid|scholarships?|grants?|need[- ]bas
 AID_HINT = (
     "This question asks about financial aid, scholarships or grants. Answer it now (do not submit clarify): "
     "aid shows up as a lower net price, so ORDER BY schools.cost_avg_net_price ASC (or the net_price_column "
-    "for a family income given in the question) and select the in-state and out-of-state tuition too."
+    "for a family income given in the question), keeping only net prices > 0, and select the in-state and "
+    "out-of-state tuition too."
 )
 
 UNIVERSITY_HINT = (
@@ -80,6 +81,9 @@ NON_DEGREE_NOTE = "Left out {n} vocational or community college program{s}, sinc
 RANKING_NOTE = "There's no official ranking in this data, so results are ordered by {basis}."
 SCORE_NOTE = ("Ranked by the CollegeCopilot Score: 40% graduation rate, 30% median earnings, "
               "20% selectivity and 10% student-faculty ratio, each compared with other colleges.")
+VALUE_NOTE = ("Best value counts only schools with an average net price of at least $2,000, since tiny "
+              "net prices make earnings per dollar misleading.")
+VALUE_FLOOR_RE = re.compile(r"cost_avg_net_price\s*>=?\s*2,?000\b", re.IGNORECASE)
 FEWER_NOTE = "Only {count} result{s} in the data {verb}, so this shows fewer than the {requested} you asked for."
 
 
@@ -161,11 +165,16 @@ def check_answer(question: str, rows: list[dict], sql: str) -> tuple[list[dict],
             notes.append(SCORE_NOTE)
         elif basis:
             notes.append(RANKING_NOTE.format(basis=basis))
+            if basis.startswith("earnings per $1") and VALUE_FLOOR_RE.search(sql):
+                notes.append(VALUE_NOTE)
     return rows, notes
 
 
 AID_NOTE = ("Net price is what you pay after financial aid (grants and scholarships). "
             "A lower net price means more aid is given.")
+OUT_OF_STATE_NOTE = ("Net prices are for students receiving federal aid, and at public schools they cover in-state "
+                     "students only. Out-of-state students usually pay more.")
+OUT_OF_STATE_RE = re.compile(r"\bout[- ]of[- ]state\b|\bnon-?resident", re.IGNORECASE)
 
 
 def _asks_about_aid(question: str) -> bool:
@@ -174,14 +183,15 @@ def _asks_about_aid(question: str) -> bool:
 
 
 def aid_note(question: str, rows: list[dict], summary: str) -> str | None:
-    """Explain net price for aid questions, unless the summary already did."""
-    if not _asks_about_aid(question):
-        return None
+    """Explain net price for aid questions (unless the summary already did) and for out-of-state questions."""
     if not any(key.startswith("cost_") and "net_price" in key for row in rows[:1] for key in row):
         return None
-    if re.search(r"after (?:financial )?aid|after grants", summary, re.IGNORECASE):
-        return None
-    return AID_NOTE
+    notes = []
+    if _asks_about_aid(question) and not re.search(r"after (?:financial )?aid|after grants", summary, re.IGNORECASE):
+        notes.append(AID_NOTE)
+    if OUT_OF_STATE_RE.search(question):
+        notes.append(OUT_OF_STATE_NOTE)
+    return " ".join(notes) or None
 
 
 QUESTION_WORDS = {"what", "which", "who", "where", "when", "why", "how", "is", "are", "does", "do", "can",

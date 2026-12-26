@@ -64,7 +64,7 @@ def test_requested_count(question, count):
 def test_ranking_basis_reads_order_by():
     sql = ("SELECT id, name FROM schools WHERE year = '2024-25' "
            "ORDER BY schools.completion_rate DESC NULLS LAST, s.earnings_median_10yr DESC LIMIT 10")
-    assert ranking_basis(sql) == "graduation rate, then median earnings (10 yrs)"
+    assert ranking_basis(sql) == "graduation rate, then median earnings 10 yrs after starting college"
     assert ranking_basis("SELECT 1") is None
 
 

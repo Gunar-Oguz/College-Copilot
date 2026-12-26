@@ -370,8 +370,8 @@ def render_fallback_school(school: dict) -> None:
     st.markdown(f"**{school['name']}** · {school['city']}, {school['state']} · {school.get('type') or ''}")
     shown = [("Graduation rate", stats.get("graduation_rate"), "percent"),
              ("Acceptance rate", stats.get("acceptance_rate"), "percent"),
-             ("Average net price", stats.get("net_price"), "money"),
-             ("Median earnings (10 yrs)", stats.get("median_earnings"), "money")]
+             ("Average net price (after grants)", stats.get("net_price"), "money"),
+             ("Median earnings 10 yrs after starting college", stats.get("median_earnings"), "money")]
     from presentation import format_value
     for column, (label, value, fmt) in zip(st.columns(4), shown):
         column.metric(label, format_value(value, fmt), border=True)
@@ -557,8 +557,8 @@ def profile_view() -> None:
     s = profile["stats"]
     stats = [("Graduation rate", s["graduation_rate"], "percent"),
              ("Acceptance rate", s["acceptance_rate"], "percent"),
-             ("Average net price", s["net_price"], "money"),
-             ("Median earnings (10 yrs)", s["median_earnings"], "money"),
+             ("Average net price (after grants)", s["net_price"], "money"),
+             ("Median earnings 10 yrs after starting college", s["median_earnings"], "money"),
              ("In-state tuition", s["tuition_in_state"], "money"),
              ("Out-of-state tuition", s["tuition_out_of_state"], "money"),
              ("Students", s["students"], "int"), ("Student-faculty ratio", s["student_faculty_ratio"], "number")]

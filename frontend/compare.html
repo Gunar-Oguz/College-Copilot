@@ -156,6 +156,7 @@
       score: v => Number(v).toFixed(1),
       percent: v => `${(Number(v) * 100).toFixed(1)}%`,
       money: v => `$${Math.round(Number(v)).toLocaleString()}`,
+      net_price: v => (Number(v) < 0 ? "$0 (grants exceed cost)" : `$${Math.round(Number(v)).toLocaleString()}`),
       ratio: v => `${Number(v)}:1`,
       int: v => Math.round(Number(v)).toLocaleString(),
       number: v => Number(v).toFixed(1),
@@ -210,7 +211,8 @@
     }
 
     function cellText(cell, format) {
-      return cell.value == null ? "Not reported" : FORMAT[format](cell.value);
+      if (cell.value == null) return format === "score" ? "Not scored" : "Not reported";
+      return FORMAT[format](cell.value);
     }
 
     async function loadComparison() {
@@ -232,13 +234,17 @@
         const head = `<tr><th>Measure</th>${data.schools.map(s => `<th>
             <a href="${s.url}">${escapeHtml(s.name)}</a><div class="muted small">${escapeHtml([s.city, s.state].join(", "))} · ${escapeHtml(s.type || "")}</div>
           </th>`).join("")}</tr>`;
-        const body = data.rows.map(row => `<tr><td>${escapeHtml(row.label)}${row.better ? `<span class="hint">${row.better} is better</span>` : ""}</td>
+        // Measures with a footnote (earnings, net price, score) get a * and a tooltip.
+        const noted = data.rows.filter(row => row.note);
+        const mark = row => "*".repeat(noted.indexOf(row) + 1);
+        const body = data.rows.map(row => `<tr><td${row.note ? ` title="${escapeHtml(row.note)}"` : ""}>${escapeHtml(row.label)}${row.note ? mark(row) : ""}${row.better ? `<span class="hint">${row.better} is better</span>` : ""}</td>
           ${row.cells.map(c => `<td class="${c.best ? "best" : ""} ${c.worst ? "worst" : ""}">${escapeHtml(cellText(c, row.format))}</td>`).join("")}
         </tr>`).join("");
         comparison.innerHTML = `<div class="panel-head"><h3>Side by side</h3>
             <div class="legend"><span class="g">Better</span><span class="r">Worse</span></div></div>
           <div class="table-wrap"><table class="compare-table"><thead>${head}</thead><tbody>${body}</tbody></table></div>
-          <p class="muted small">Sources: College Scorecard, IPEDS, Clery Act data, CollegeCopilot Score, user reviews.</p>`;
+          <p class="muted small">${noted.map(row => `${mark(row)} ${escapeHtml(row.label)}: ${escapeHtml(row.note)}`).join("<br>")}</p>
+          <p class="muted small">Sources: ${escapeHtml((data.data_years || []).map(d => d.text).concat("user reviews").join("; "))}.</p>`;
       } catch (err) {
         comparison.innerHTML = `<p class="muted">${escapeHtml(err.message)}</p>`
           + (err.upgrade ? `<a class="upgrade-cta" href="/pricing">Upgrade to Pro</a>` : "");

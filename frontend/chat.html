@@ -211,6 +211,10 @@
       flex-wrap: wrap; margin-bottom: 8px; }
     .deadlines-head .block-title { margin: 0; }
     .table-wrap.deadlines table { width: 100%; }
+    tr.passed td { color: var(--muted); }
+    .passed-tag { font-size: 0.7rem; font-weight: 700; background: #e5e7eb; color: #374151; padding: 2px 8px;
+      border-radius: 999px; margin-left: 6px; }
+    .deadline-note { font-size: 0.78rem; color: var(--muted); margin-top: 6px; }
     details.checklist { background: var(--surface-2); border-radius: 12px; padding: 10px 12px; }
     details.checklist summary { cursor: pointer; font-weight: 600; font-size: 0.9rem; }
     details.checklist .progress { color: var(--muted); font-weight: 500; font-size: 0.8rem; margin-left: 6px; }
@@ -633,7 +637,7 @@
       const body = block.rows.map(row => `<tr>
         <td>${escapeHtml(row.label)}</td>
         ${row.cells.map(cell => {
-          const missing = cell.display === "Not reported";
+          const missing = cell.display === "Not reported" || cell.display === "Not available for this year";
           const cls = [cell.best ? "best" : "", missing ? "missing" : ""].join(" ");
           const tag = cell.best ? `<span class="tag best">Best</span>` : "";
           return `<td class="${cls}">${escapeHtml(cell.display)}${tag}</td>`;
@@ -647,17 +651,18 @@
     function renderTable(block) {
       const head = `<tr>${block.columns.map(c =>
         `<th class="${c.numeric ? "num" : ""}">${escapeHtml(c.label)}</th>`).join("")}</tr>`;
-      const body = block.rows.map(row => `<tr class="${row.reference ? "reference" : ""}">
+      const body = block.rows.map(row => `<tr class="${row.reference ? "reference" : ""} ${row.passed ? "passed" : ""}">
         ${row.cells.map((cell, i) => {
           const col = block.columns[i];
-          const missing = cell === "Not reported";
+          const missing = cell === "Not reported" || cell === "Not available for this year";
           const tag = row.reference && i === 0 ? `<span class="tag ref">Your school</span>` : "";
           const heart = i === 0 ? saveButton(row.school_id, cell) : "";
           const text = i === 0 ? schoolName(row.school_id, cell) : escapeHtml(cell);
           return `<td class="${col.numeric ? "num" : ""} ${missing ? "missing" : ""}">${heart}${text}${tag}</td>`;
         }).join("")}
       </tr>`).join("");
-      return `<section><div class="table-wrap"><table><thead>${head}</thead><tbody>${body}</tbody></table></div></section>`;
+      const note = block.note ? `<p class="deadline-note">${block.cycle ? `${escapeHtml(block.cycle)} deadlines. ` : ""}${escapeHtml(block.note)}.</p>` : "";
+      return `<section><div class="table-wrap"><table><thead>${head}</thead><tbody>${body}</tbody></table></div>${note}</section>`;
     }
 
     // Application deadlines for one school: "Deadline Type | Date".
@@ -666,10 +671,12 @@
         ? `<div class="deadlines-head"><div class="block-title">${schoolName(block.school_id, block.title)}</div>
             ${saveButton(block.school_id, block.title, true)}</div>`
         : "";
-      const body = block.rows.map(row => `<tr><td>${escapeHtml(row.type)}</td>
-        <td class="${row.date === "Not reported" ? "missing" : ""}">${escapeHtml(row.date)}</td></tr>`).join("");
+      // Passed deadlines are greyed out with a "Passed" label (the API lists them after upcoming ones).
+      const body = block.rows.map(row => `<tr class="${row.passed ? "passed" : ""}"><td>${escapeHtml(row.type)}</td>
+        <td class="${row.date === "Not reported" ? "missing" : ""}">${escapeHtml(row.date)}${row.passed ? `<span class="passed-tag">Passed</span>` : ""}</td></tr>`).join("");
       return `<section>${title}<div class="table-wrap deadlines"><table>
-        <thead><tr><th>Deadline Type</th><th>Date</th></tr></thead><tbody>${body}</tbody></table></div></section>`;
+        <thead><tr><th>Deadline Type</th><th>Date${block.cycle ? ` (${escapeHtml(block.cycle)})` : ""}</th></tr></thead><tbody>${body}</tbody></table></div>
+        ${block.note ? `<p class="deadline-note">${escapeHtml(block.note)}.</p>` : ""}</section>`;
     }
 
     const RENDERERS = { stats: renderStats, bars: renderBars, compare: renderCompare, table: renderTable,
