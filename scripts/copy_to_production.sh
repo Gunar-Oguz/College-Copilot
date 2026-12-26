@@ -42,7 +42,8 @@ echo "Using $("$PG_DUMP" --version)"
 
 # Tables that belong to the running app, never copied or replaced.
 APP_TABLES=(user_favorites user_notes user_reviews user_plans user_profiles user_checklist_items
-            usage_tracking stripe_events query_logs feedback)
+            usage_tracking stripe_events query_logs feedback review_reports user_activity
+            account_deletion_requests)
 EXCLUDE=()
 for t in "${APP_TABLES[@]}"; do EXCLUDE+=(--exclude-table="public.$t"); done
 
