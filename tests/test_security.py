@@ -18,6 +18,17 @@ import plans
 import user_data
 from database import UnsafeQueryError, get_db_connection, run_readonly_query, validate_select
 
+
+def _db_available() -> bool:
+    try:
+        get_db_connection().close()
+        return True
+    except Exception:
+        return False
+
+
+needs_db = pytest.mark.skipif(not _db_available(), reason="Postgres not reachable")  # CI has no Postgres
+
 MARKER = "pytest-security: "
 
 # ---------- Planner SQL ----------
@@ -61,6 +72,7 @@ def test_validate_select_allows_normal_planner_queries(sql):
     assert validate_select(sql)
 
 
+@needs_db
 def test_planner_role_exists_and_reads_college_data():
     assert database.ensure_planner_role() is True
     assert database.planner_role_ready()
@@ -82,6 +94,7 @@ def _as_planner(sql: str):
         conn.close()
 
 
+@needs_db
 @pytest.mark.parametrize("table", ["query_logs", "feedback", "usage_tracking", "stripe_events", "user_plans",
                                    "user_notes", "user_reviews", "school_photos"])
 def test_planner_role_cannot_read_app_tables(table):
@@ -93,12 +106,14 @@ def test_planner_role_cannot_read_app_tables(table):
         _as_planner(f"SELECT * FROM {table} LIMIT 1")
 
 
+@needs_db
 def test_planner_role_cannot_use_query_to_xml_to_read_logs():
     database.ensure_planner_role()
     with pytest.raises(database.psycopg2.errors.InsufficientPrivilege):
         _as_planner("SELECT query_to_xml('select question from query_logs', true, false, '')")
 
 
+@needs_db
 def test_planner_role_reads_data_tables():
     database.ensure_planner_role()
     assert _as_planner("SELECT count(*) FROM schools")[0][0] > 0
@@ -156,6 +171,7 @@ def client(monkeypatch):
     _cleanup()
 
 
+@needs_db
 def test_feedback_requires_the_vote_token(client):
     data = client.post("/ask", json={"question": MARKER + "Q"}).json()
     assert data["vote_token"] == main.vote_token(data["log_id"])
@@ -175,6 +191,7 @@ def test_vote_token_uses_feedback_secret(monkeypatch):
     assert main.vote_token(5) != first
 
 
+@needs_db
 def test_signed_out_pool_asks_visitors_to_sign_in(client, monkeypatch):
     monkeypatch.setattr(plans, "ANON_QUESTIONS_DAILY_CAP", 2)
     for i in range(2):
@@ -187,6 +204,7 @@ def test_signed_out_pool_asks_visitors_to_sign_in(client, monkeypatch):
     assert plans.questions_today("pytest-sec:visitor:10.0.0.9") == 0  # refunded: it wasn't answered
 
 
+@needs_db
 def test_signed_in_users_skip_the_signed_out_pool(client, monkeypatch):
     monkeypatch.setattr(plans, "ANON_QUESTIONS_DAILY_CAP", 1)
     monkeypatch.setattr(main, "_optional_user_id", lambda authorization: "pytest-sec:user")
@@ -194,6 +212,7 @@ def test_signed_in_users_skip_the_signed_out_pool(client, monkeypatch):
         assert client.post("/ask", json={"question": MARKER + "Q"}).json()["kind"] == "result"
 
 
+@needs_db
 def test_rate_limit_answers_429(client, monkeypatch):
     monkeypatch.setattr(main.rate_limiter, "limit", 3)
     headers = {"x-forwarded-for": "10.1.1.1"}
@@ -216,6 +235,7 @@ def test_rate_limiter_window():
     assert main.RateLimiter(0).allow("a")  # 0 = off
 
 
+@needs_db
 def test_questions_are_not_written_to_server_logs(client, caplog):
     caplog.set_level("INFO")
     client.post("/ask", json={"question": MARKER + "my secret question"})
@@ -224,6 +244,7 @@ def test_questions_are_not_written_to_server_logs(client, caplog):
 
 # ---------- /admin ----------
 
+@needs_db
 def test_admin_accepts_bearer_token(monkeypatch):
     monkeypatch.setenv("ADMIN_TOKEN", "s3cret")
     client = TestClient(main.app)
