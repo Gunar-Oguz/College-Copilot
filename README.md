@@ -471,10 +471,13 @@ Production settings (all optional locally):
 | Variable | Purpose |
 |---|---|
 | `APP_URL` | Public URL: CORS, Stripe redirects, sitemap and share-image links |
-| `ADMIN_TOKEN` | Required for `/admin` in production |
+| `ADMIN_TOKEN` | Required for `/admin` in production (send it as `Authorization: Bearer ...`, or `?token=`) |
 | `CLIENT_IP_HEADER` | Header the host's edge proxy sets with the visitor IP (`cf-connecting-ip` on Render) |
 | `FREE_QUESTIONS_DAILY_CAP` | Free AI questions per day for all visitors together (budget guard; 0 = no cap) |
+| `ANON_QUESTIONS_DAILY_CAP` | Of those, questions from signed-out visitors together per day (default 10; past it they're asked to sign in free; 0 = no cap) |
 | `FREE_DAILY_QUESTIONS` | Free questions per person per day (default 10) |
+| `FEEDBACK_SECRET` | Signs the vote token `/ask` returns, which `/feedback` requires (falls back to `USAGE_SALT`) |
+| `RATE_LIMIT_PER_MINUTE` | Requests per IP per minute to `/ask`, `/feedback`, school, search, compare and review writes (default 20; search gets 3x; 0 = off) |
 | `SUPPORT_EMAIL` | Contact address shown on the Terms and Privacy pages |
 | `SENTRY_DSN` | Error alerts |
 | `DB_POOL_SIZE` | Database connections kept open for reuse (default 8) |

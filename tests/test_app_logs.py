@@ -66,22 +66,26 @@ def test_every_question_is_logged(client):
 
 
 def test_feedback_saves_question_and_answer_and_can_change(client):
-    log_id = client.post("/ask", json={"question": MARKER + "Q"}).json()["log_id"]
-    assert client.post("/feedback", json={"log_id": log_id, "rating": "down"}).json() == {"saved": True}
-    client.post("/feedback", json={"log_id": log_id, "rating": "up"})
+    data = client.post("/ask", json={"question": MARKER + "Q"}).json()
+    log_id, token = data["log_id"], data["vote_token"]
+    vote = {"log_id": log_id, "vote_token": token}
+    assert client.post("/feedback", json={**vote, "rating": "down"}).json() == {"saved": True}
+    client.post("/feedback", json={**vote, "rating": "up"})
     rows = execute_sql("SELECT question, answer, rating FROM feedback WHERE query_log_id = %s", (log_id,))
     assert rows == [{"question": MARKER + "Q", "answer": "UCLA's graduation rate is 93.0%.", "rating": "up"}]
 
 
 def test_feedback_validation(client):
-    log_id = client.post("/ask", json={"question": MARKER + "Q"}).json()["log_id"]
-    assert client.post("/feedback", json={"log_id": log_id, "rating": "meh"}).status_code == 400
-    assert client.post("/feedback", json={"log_id": -1, "rating": "up"}).status_code == 404
+    data = client.post("/ask", json={"question": MARKER + "Q"}).json()
+    vote = {"log_id": data["log_id"], "vote_token": data["vote_token"]}
+    assert client.post("/feedback", json={**vote, "rating": "meh"}).status_code == 400
+    missing = {"log_id": -1, "rating": "up", "vote_token": main.vote_token(-1)}
+    assert client.post("/feedback", json=missing).status_code == 404
 
 
 def test_admin_page_shows_stats_and_thumbs_down(client):
-    log_id = client.post("/ask", json={"question": MARKER + "Which <b>dorms</b> are best?"}).json()["log_id"]
-    client.post("/feedback", json={"log_id": log_id, "rating": "down"})
+    data = client.post("/ask", json={"question": MARKER + "Which <b>dorms</b> are best?"}).json()
+    client.post("/feedback", json={"log_id": data["log_id"], "rating": "down", "vote_token": data["vote_token"]})
     page = client.get("/admin")
     assert page.status_code == 200
     assert "Questions today" in page.text and "Recent 👎 answers" in page.text

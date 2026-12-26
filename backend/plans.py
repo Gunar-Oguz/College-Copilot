@@ -23,6 +23,10 @@ FREE_DAILY_QUESTIONS = int(os.getenv("FREE_DAILY_QUESTIONS", "10"))
 # Keeps the Claude bill predictable on a small budget; Pro questions are never capped.
 FREE_QUESTIONS_DAILY_CAP = int(os.getenv("FREE_QUESTIONS_DAILY_CAP", "0") or 0)
 GLOBAL_FREE_KEY = "global:free"
+# Signed-out visitors also share this smaller site-wide pool per UTC day; past it they are asked to sign
+# in (free). Stops one person rotating IP addresses from using up everyone's free questions. 0 = no cap.
+ANON_QUESTIONS_DAILY_CAP = int(os.getenv("ANON_QUESTIONS_DAILY_CAP", "10") or 0)
+GLOBAL_ANON_KEY = "anon:global"
 FREE_SAVED_SCHOOLS = 3
 FREE_COMPARE_SCHOOLS = 3
 PRO_COMPARE_SCHOOLS = 10
@@ -240,6 +244,14 @@ def consume_free_budget() -> bool:
     if FREE_QUESTIONS_DAILY_CAP <= 0:
         return True
     allowed, _ = consume_question(GLOBAL_FREE_KEY, FREE_QUESTIONS_DAILY_CAP)
+    return allowed
+
+
+def consume_anon_budget() -> bool:
+    """Count one signed-out question against the site-wide visitor pool. False once it is full."""
+    if ANON_QUESTIONS_DAILY_CAP <= 0:
+        return True
+    allowed, _ = consume_question(GLOBAL_ANON_KEY, ANON_QUESTIONS_DAILY_CAP)
     return allowed
 
 

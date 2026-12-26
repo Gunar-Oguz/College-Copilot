@@ -10,6 +10,9 @@ SQL never does (validate_select also blocks these tables outright). Superusers b
 row-level security, so the explicit filters are what count on a local database.
 """
 
+import base64
+import hashlib
+import json
 import os
 import time
 
@@ -19,7 +22,7 @@ from psycopg2.extras import RealDictCursor
 from database import execute_sql, get_db_connection
 
 TOKEN_CACHE_SEC = 300
-_token_cache: dict[str, tuple[float, dict]] = {}
+_token_cache: dict[str, tuple[float, dict]] = {}  # sha256(token) -> (expires at, user); never the raw token
 
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS user_favorites (
@@ -109,7 +112,8 @@ def get_user(token: str | None) -> dict:
     """The Supabase user for an access token, or AuthError."""
     if not token:
         raise AuthError("Sign in required")
-    cached = _token_cache.get(token)
+    key = hashlib.sha256(token.encode()).hexdigest()
+    cached = _token_cache.get(key)
     if cached and cached[0] > time.time():
         return cached[1]
     config = supabase_config()
@@ -130,8 +134,20 @@ def get_user(token: str | None) -> dict:
         raise AuthError("Session expired, please sign in again")
     if len(_token_cache) > 1000:
         _token_cache.clear()
-    _token_cache[token] = (time.time() + TOKEN_CACHE_SEC, user)
+    expires = min(time.time() + TOKEN_CACHE_SEC, token_expiry(token) or float("inf"))
+    if expires > time.time():
+        _token_cache[key] = (expires, user)
     return user
+
+
+def token_expiry(token: str) -> float | None:
+    """The exp claim of a JWT, read without checking the signature (Supabase already checked the token)."""
+    try:
+        payload = token.split(".")[1]
+        claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+        return float(claims["exp"])
+    except (IndexError, ValueError, KeyError, TypeError):
+        return None
 
 
 def _run(user_id: str, sql: str, params: tuple = ()) -> list[dict]:

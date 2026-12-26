@@ -21,6 +21,10 @@ question after an hour with none). `FREE_QUESTIONS_DAILY_CAP=25` (set in `render
 questions for all visitors together to 25 a day, about $8 a month at most. Pro questions are never capped,
 since each $9 subscription pays for ~900 questions. When the cap is reached, visitors see a friendly
 "come back tomorrow, or go Pro" message. Raise the cap in Render → Environment as revenue comes in.
+Signed-out visitors together get at most `ANON_QUESTIONS_DAILY_CAP=10` of those a day, after which they are asked
+to sign in free, so one person can't use up everyone's free questions. Each IP address can also make at most
+`RATE_LIMIT_PER_MINUTE` (default 20) requests a minute to the question, feedback and school endpoints. A whole
+classroom behind one school network shares an IP address: raise it if counselors run group sessions.
 
 The database copy is about 150 MB of Supabase's free 500 MB (schools for every year, programs for the
 latest two years). The app's health check queries the database every few seconds, so the free project is
@@ -72,8 +76,8 @@ too. If you like, also turn the Data API off: Project Settings → Data API. Sig
    | `STRIPE_*` | leave empty to launch free; see step 6 |
    | `SENTRY_DSN` | see step 7, or leave empty |
 
-   `ADMIN_TOKEN` and `USAGE_SALT` are generated for you. `CLIENT_IP_HEADER` and
-   `FREE_QUESTIONS_DAILY_CAP` are already set.
+   `ADMIN_TOKEN`, `USAGE_SALT` and `FEEDBACK_SECRET` are generated for you. `CLIENT_IP_HEADER`,
+   `FREE_QUESTIONS_DAILY_CAP` and `ANON_QUESTIONS_DAILY_CAP` are already set.
 4. After the first deploy, copy the service URL (e.g. `https://collegecopilot.onrender.com`), set
    `APP_URL` to it, and save (Render redeploys).
 5. Open `https://<your-app>/health`. It should say `"status": "healthy"` with about 6,000 schools.
@@ -173,5 +177,17 @@ Redirect URLs, the Stripe webhook URL, and the Google consent screen links.
   Supabase Pro ($25/month) adds daily backups.
 - **Yearly data refresh:** reload locally (README "Load data"), update `data/school_deadlines.csv` for the
   new cycle, then run `scripts/copy_to_production.sh` again.
+- **Security checks after deploy:**
+  - The pages send a Content-Security-Policy that allows scripts only from this site and jsDelivr (supabase-js) and
+    network calls only to this site and `SUPABASE_URL`. If you change `SUPABASE_URL`, redeploy so the policy follows.
+  - TODO: add Subresource Integrity to the supabase-js `<script>` tags (`chat`, `compare`, `landing`, `pricing`,
+    `school` pages). It couldn't be computed offline. On a machine with internet access run
+    `curl -s https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js | openssl dgst -sha384 -binary | openssl base64 -A`
+    and add `integrity="sha384-<output>"` next to `crossorigin="anonymous"` (or copy the file to `frontend/static/`
+    and drop jsDelivr from the policy in `backend/main.py`).
+  - Logs: the server logs never contain questions or IP addresses (access logs are off). Questions are kept only in
+    the `query_logs` table for `/admin`.
+  - Planner SQL runs as the `planner_ro` database role, created at startup, which can read only the college-data
+    tables. If the logs say "Could not set up the planner_ro role", the database user lacks CREATEROLE.
 - **Growing:** raise `FREE_QUESTIONS_DAILY_CAP` as Pro revenue comes in. If the database passes ~400 MB,
   lower `PROGRAM_YEARS` to 1 when copying, or move to Supabase Pro.

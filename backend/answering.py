@@ -36,6 +36,7 @@ class AskResponse(BaseModel):
     source: str | None = None
     schools_considered: int = 0
     log_id: int | None = None  # for thumbs up/down
+    vote_token: str | None = None  # sent back with a thumbs up/down to prove it's for this answer
     fallback: dict | None = None  # for "can't answer": what we do know, and questions we can answer
     usage: dict | None = None  # {"used", "limit", "plan"} for today's questions
     quick_replies: list[dict] = []  # [{"label", "question"}] buttons for vague questions
@@ -215,7 +216,7 @@ def memory_of(response: AskResponse, rows: list[dict]) -> str:
 def answer_question(question: str, history: list[dict] | None = None) -> tuple[AskResponse, list[dict], str]:
     """The answer, the rows behind it, and the SQL or tool call that produced them."""
     answer = plan_answer(question, history)
-    logger.info("Plan: kind=%s trace=%s", answer.kind, answer.trace)
+    logger.info("Plan: kind=%s, %d tool calls", answer.kind, len(answer.trace))  # not the trace: it quotes the question
     trace = "\n".join(answer.trace)
     if answer.kind == "cannot_answer":
         school_ids = answer.school_ids or schools_named_in(question)
@@ -228,7 +229,7 @@ def answer_question(question: str, history: list[dict] | None = None) -> tuple[A
     asked = answer.standalone_question or question  # what a follow-up means on its own
     rows, notes = check_answer(asked, answer.rows, answer.source)
     rows = with_school_names(rows[:SUMMARY_ROW_LIMIT])
-    logger.info("Results: %d from %s", len(rows), answer.source)
+    logger.info("Results: %d rows", len(rows))
     if not rows:
         return AskResponse(question=question, kind="no_results", response=NO_RESULTS_MESSAGE), [], answer.source
 

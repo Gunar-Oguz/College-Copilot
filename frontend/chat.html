@@ -579,7 +579,7 @@
     </nav>
   </footer>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
   <script src="/static/auth.js"></script>
   <script>
     const API_URL = "/ask";
@@ -691,7 +691,7 @@
         ${blocks}
         ${hint}
         ${source}
-        ${feedbackButtons(data.log_id)}
+        ${feedbackButtons(data.log_id, data.vote_token)}
       </div>`;
     }
 
@@ -743,9 +743,9 @@
       </div>`;
     }
 
-    function feedbackButtons(logId) {
-      if (!logId) return "";
-      return `<div class="feedback" data-log-id="${logId}">
+    function feedbackButtons(logId, voteToken) {
+      if (!logId || !voteToken) return "";
+      return `<div class="feedback" data-log-id="${logId}" data-vote-token="${escapeHtml(voteToken)}">
         <span>Was this helpful?</span>
         <button type="button" data-rating="up" aria-label="Helpful" title="Helpful">👍</button>
         <button type="button" data-rating="down" aria-label="Not helpful" title="Not helpful">👎</button>
@@ -759,7 +759,8 @@
         const res = await fetch("/feedback", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ log_id: Number(box.dataset.logId), rating: button.dataset.rating }),
+          body: JSON.stringify({ log_id: Number(box.dataset.logId), rating: button.dataset.rating,
+                                 vote_token: box.dataset.voteToken }),
         });
         if (!res.ok) throw new Error();
         box.innerHTML = `<span class="thanks" role="status">Thanks for your feedback!</span>`;
@@ -881,7 +882,7 @@
         } else {
           const extra = data.fallback ? renderFallback(data.fallback) : "";
           addMessage(extra ? "answer" : "ai",
-            `<div class="bubble">${escapeHtml(data.response)}</div>${quickReplies(data)}${extra}${feedbackButtons(data.log_id)}`);
+            `<div class="bubble">${escapeHtml(data.response)}</div>${quickReplies(data)}${extra}${feedbackButtons(data.log_id, data.vote_token)}`);
         }
       } catch {
         showError("Could not reach the server. Make sure the backend is running.");

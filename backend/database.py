@@ -12,6 +12,7 @@ through validate_select() and run_readonly_query(), with a read-only connection,
 row cap on both backends.
 """
 
+import logging
 import os
 import re
 import threading
@@ -28,6 +29,8 @@ try:
 except ImportError:  # the FastAPI app does not need DuckDB
     duckdb = None
 
+logger = logging.getLogger(__name__)
+
 MAX_ROWS = 500
 STATEMENT_TIMEOUT_MS = 5000
 TIMEOUT_MESSAGE = "canceling statement due to statement timeout"  # PostgreSQL's wording, on both backends
@@ -35,15 +38,21 @@ TIMEOUT_MESSAGE = "canceling statement due to statement timeout"  # PostgreSQL's
 # Defense in depth on top of the read-only transaction: block multiple statements
 # and server functions that read files or reach outside the database.
 _FORBIDDEN_PATTERNS = [
-    r"\bpg_\w+\s*\(",
+    r"\bpg_\w+",  # system functions and views (pg_read_file, pg_stat_activity, pg_settings, ...)
     r"\blo_\w+\s*\(",
-    r"\bdblink\w*\s*\(",
+    r"\bdblink\w*",
     r"\bcopy\b",
     r"\binto\b",
     r"set_config",
+    r"\bcurrent_setting\b",
+    r"\w*_to_xml\w*\s*\(",  # query_to_xml('select ...') runs SQL hidden in a string
+    r"\bxpath\w*\s*\(",
+    # Other schemas: Supabase's auth, storage and vault (user emails, secrets) and the system catalogs.
+    r"\b(auth|storage|vault|extensions|graphql|graphql_public|realtime|supabase_functions|pg_catalog"
+    r"|information_schema|pg_toast)\"?\s*\.",
     r"\bu&['\"]",  # unicode-escaped names could spell a blocked word
     r"\buser_\w+",  # per-user data (saved schools, notes, reviews, plans, profiles, checklists)
-    r"\b(query_logs|feedback|usage_tracking|stripe_events)\b",  # logs, usage and billing records
+    r"\b(query_logs|feedback|usage_tracking|stripe_events|school_photos)\b",  # logs, usage, billing, caches
     # DuckDB: file and network readers, SQL-in-a-string, catalog and extension commands.
     r"\bread_\w+\s*\(",
     r"\b(glob|query|query_table|sniff_csv|parquet_\w+|iceberg_\w+|delta_scan)\s*\(",
@@ -346,6 +355,8 @@ def run_readonly_query(sql: str, max_rows: int = MAX_ROWS) -> list[dict]:
         conn.set_session(readonly=True)
         with conn.cursor(cursor_factory=RealDictCursor) as cursor:
             cursor.execute("SET LOCAL statement_timeout = %s", (STATEMENT_TIMEOUT_MS,))
+            if planner_role_ready():
+                cursor.execute(f"SET LOCAL ROLE {PLANNER_ROLE}")  # can only read the public college data
             cursor.execute(cleaned)
             rows = cursor.fetchmany(max_rows)
             return [dict(row) for row in rows]
@@ -430,6 +441,84 @@ def restrict_public_api() -> None:
             cursor.execute(f"ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON FUNCTIONS FROM {who}")
             for row in tables:
                 cursor.execute(f'ALTER TABLE public."{row["tablename"]}" ENABLE ROW LEVEL SECURITY')
+    finally:
+        conn.close()
+
+
+# ---------- Read-only role for planner SQL ----------
+# The regex checks in validate_select are one layer; the database role is the one that holds even if a
+# query slips past them. planner_ro can read the college-data tables and nothing else: no user data,
+# logs, usage or billing records. run_readonly_query switches to it for each untrusted query.
+
+PLANNER_ROLE = "planner_ro"
+APP_TABLES = {"query_logs", "feedback", "usage_tracking", "stripe_events", "school_photos"}
+_planner_role: dict = {"ready": None}  # None until ensure_planner_role() has run in this process
+_planner_role_lock = threading.Lock()
+
+
+def is_app_table(name: str) -> bool:
+    """Tables the app writes (user data, logs, billing, review reports), never readable by the planner."""
+    return name.startswith("user_") or name in APP_TABLES or "report" in name
+
+
+def ensure_planner_role() -> bool:
+    """Create planner_ro and grant it SELECT on the public data tables only (idempotent, PostgreSQL only).
+
+    Returns False, after logging an error, when the role can't be set up (e.g. no CREATEROLE privilege);
+    planner queries then rely on validate_select alone.
+    """
+    if backend() != "postgres":
+        return False
+    with _planner_role_lock:
+        try:
+            try:
+                _setup_planner_role()
+            except psycopg2.Error:  # another server starting at the same moment may have created it first
+                time.sleep(0.2)
+                _setup_planner_role()
+            _planner_role["ready"] = True
+        except psycopg2.Error as e:
+            logger.error("Could not set up the %s role, planner SQL is limited by validate_select only: %s",
+                         PLANNER_ROLE, e)
+            _planner_role["ready"] = False
+        return _planner_role["ready"]
+
+
+def planner_role_ready() -> bool:
+    if _planner_role["ready"] is None:
+        ensure_planner_role()
+    return bool(_planner_role["ready"])
+
+
+def _setup_planner_role() -> None:
+    role = PLANNER_ROLE
+    conn = get_db_connection()
+    try:
+        with conn, conn.cursor() as cursor:
+            cursor.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (role,))
+            if not cursor.fetchone():
+                cursor.execute(f"CREATE ROLE {role} NOLOGIN")
+            cursor.execute("SELECT pg_has_role(current_user, %s, 'MEMBER')", (role,))
+            if not cursor.fetchone()[0]:
+                cursor.execute(f"GRANT {role} TO current_user")
+            cursor.execute(f"GRANT USAGE ON SCHEMA public TO {role}")
+            cursor.execute("SELECT tablename, rowsecurity FROM pg_tables "
+                           "WHERE schemaname = 'public' AND tableowner = current_user")
+            tables = cursor.fetchall()
+            for name, row_security in tables:
+                table = f'public."{name}"'
+                cursor.execute(f"DROP POLICY IF EXISTS planner_read ON {table}")
+                if is_app_table(name):
+                    cursor.execute(f"REVOKE ALL ON {table} FROM {role}")
+                    continue
+                cursor.execute(f"GRANT SELECT ON {table} TO {role}")
+                if row_security:  # on Supabase every table has row-level security on
+                    cursor.execute(f"CREATE POLICY planner_read ON {table} FOR SELECT TO {role} USING (true)")
+            cursor.execute("SELECT p.oid::regprocedure::text FROM pg_proc p "
+                           "JOIN pg_namespace n ON n.oid = p.pronamespace "
+                           "WHERE n.nspname = 'public' AND p.proname = 'miles_between'")
+            for (signature,) in cursor.fetchall():
+                cursor.execute(f"GRANT EXECUTE ON FUNCTION {signature} TO {role}")
     finally:
         conn.close()
 
