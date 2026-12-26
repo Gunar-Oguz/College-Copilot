@@ -19,6 +19,7 @@ document.body.insertAdjacentHTML("beforeend", `
       <form id="auth-form" novalidate>
         <label>Email <input type="email" id="auth-email" autocomplete="email" required></label>
         <label>Password <input type="password" id="auth-password" autocomplete="current-password" minlength="6" required></label>
+        <p class="auth-forgot" id="auth-forgot"><button type="button" class="link-btn" id="forgot-btn">Forgot password?</button></p>
         <label class="terms-check" id="terms-check" hidden>
           <input type="checkbox" id="terms-agree">
           <span>I agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Service</a>
@@ -57,7 +58,7 @@ document.body.insertAdjacentHTML("beforeend", `
         <li>Deadline calendar, CSV export and application checklists</li>
         <li>"Why this school?" fit analysis and all student reviews</li>
       </ul>
-      <a class="upgrade-cta" href="/pricing">See Pro for $9/month →</a>
+      <a class="upgrade-cta" id="upgrade-cta" href="/pricing">See Pro for $9/month →</a>
       <button type="button" class="link-btn upgrade-later" id="upgrade-later">Not now</button>
     </div>
   </dialog>
@@ -100,6 +101,25 @@ document.body.insertAdjacentHTML("beforeend", `
       <div class="auth-message" id="delete-message" role="alert" hidden></div>
       <button type="button" class="danger-btn" id="delete-account" disabled>Delete my account</button>
       <button type="button" class="link-btn" id="delete-cancel">Keep my account</button>
+    </div>
+  </dialog>
+`);
+
+// Shown after the user follows a password-reset link from their email.
+document.body.insertAdjacentHTML("beforeend", `
+  <dialog class="auth" id="recovery-dialog" aria-labelledby="recovery-title">
+    <div class="auth-body">
+      <div class="auth-head">
+        <h2 id="recovery-title">Set a new password</h2>
+        <button type="button" class="auth-close" id="recovery-close" aria-label="Close">×</button>
+      </div>
+      <form id="recovery-form" novalidate>
+        <label>New password <input type="password" id="recovery-password" autocomplete="new-password" minlength="8" required></label>
+        <label>Confirm new password <input type="password" id="recovery-confirm" autocomplete="new-password" minlength="8" required></label>
+        <p class="auth-reason">Use at least 8 characters.</p>
+        <button type="submit" id="recovery-submit">Save new password</button>
+      </form>
+      <div class="auth-message" id="recovery-message" role="alert" hidden></div>
     </div>
   </dialog>
 `);
@@ -191,9 +211,29 @@ async function loadPlan() {
   return plan;
 }
 
+// Payments are turned off on this server: upgrade buttons say "Pro is coming soon" instead of opening checkout.
+function proComingSoon() {
+  return plan.payments_enabled === false;
+}
+
+// Turn an upgrade link into a "Pro is coming soon" label (or back) depending on whether payments are on.
+function setUpgradeCta(link, normalText) {
+  if (!link) return;
+  if (!link.dataset.href) link.dataset.href = link.getAttribute("href") || "/pricing";
+  const soon = proComingSoon();
+  if (soon) link.removeAttribute("href");
+  else link.setAttribute("href", link.dataset.href);
+  link.classList.toggle("coming-soon", soon);
+  if (soon) link.setAttribute("aria-disabled", "true");
+  else link.removeAttribute("aria-disabled");
+  link.textContent = soon ? "Pro is coming soon" : normalText;
+}
+
 function showUpgrade(message) {
   document.getElementById("upgrade-reason").textContent =
-    message || "Get unlimited questions and every tool for building your college list.";
+    (message || "Get unlimited questions and every tool for building your college list.")
+    + (proComingSoon() ? " Pro isn't available yet; everything on the Free plan keeps working." : "");
+  setUpgradeCta(document.getElementById("upgrade-cta"), "See Pro for $9/month →");
   const dialog = document.getElementById("upgrade-dialog");
   if (!dialog.open) dialog.showModal();
 }
@@ -237,10 +277,11 @@ function updatePlanUI() {
   const skip = ["/", "/pricing"].includes(location.pathname);
   if (account && !skip && !document.getElementById("upgrade-btn")) {
     account.insertAdjacentHTML("afterbegin",
-      `<a class="header-btn upgrade-btn" id="upgrade-btn" href="/pricing">⚡<span class="btn-label"> Upgrade</span></a>`);
+      `<a class="header-btn upgrade-btn" id="upgrade-btn" href="/pricing" aria-label="Upgrade to Pro"><span aria-hidden="true">⚡</span><span class="btn-label"> Upgrade</span></a>`);
   }
   const upgrade = document.getElementById("upgrade-btn");
   if (upgrade) upgrade.hidden = isPro();
+  setUpgradeCta(document.getElementById("upgrade-cta"), "See Pro for $9/month →");
   const avatar = document.getElementById("avatar-btn");
   if (avatar) avatar.classList.toggle("pro", isPro());
   const badge = document.getElementById("menu-plan");
@@ -260,6 +301,7 @@ function setAuthMode(mode) {
   document.getElementById("terms-check").hidden = !signup;
   document.getElementById("age-check").hidden = !signup;
   document.getElementById("auth-consent").hidden = signup;
+  document.getElementById("auth-forgot").hidden = signup;
   setAuthMessage("");
 }
 
@@ -421,6 +463,64 @@ async function submitAuth(event) {
 
 const TERMS_VERSION = "2026-12";
 
+// "Forgot password?": Supabase emails a link back to /chat, which fires PASSWORD_RECOVERY.
+async function sendPasswordReset() {
+  const email = document.getElementById("auth-email").value.trim();
+  if (!email) {
+    setAuthMessage("Enter your email above, then choose Forgot password? again.");
+    document.getElementById("auth-email").focus();
+    return;
+  }
+  const button = document.getElementById("forgot-btn");
+  button.disabled = true;
+  try {
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + "/chat" });
+    if (error) throw error;
+    setAuthMessage("Check your email for a reset link.", "info");
+  } catch (err) {
+    setAuthMessage(err.message || "Couldn't send a reset link. Please try again.");
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function setRecoveryMessage(text, kind = "error") {
+  const box = document.getElementById("recovery-message");
+  box.hidden = !text;
+  box.textContent = text;
+  box.className = `auth-message ${kind}`;
+}
+
+function openRecovery() {
+  const dialog = document.getElementById("recovery-dialog");
+  if (authDialog.open) authDialog.close();
+  document.getElementById("recovery-form").hidden = false;
+  setRecoveryMessage("");
+  if (!dialog.open) dialog.showModal();
+  document.getElementById("recovery-password").focus();
+}
+
+async function submitRecovery(event) {
+  event.preventDefault();
+  const password = document.getElementById("recovery-password").value;
+  const confirmPassword = document.getElementById("recovery-confirm").value;
+  if (password.length < 8) { setRecoveryMessage("Use at least 8 characters for your new password."); return; }
+  if (password !== confirmPassword) { setRecoveryMessage("The two passwords don't match."); return; }
+  const submit = document.getElementById("recovery-submit");
+  submit.disabled = true;
+  try {
+    const { error } = await sb.auth.updateUser({ password });
+    if (error) throw error;
+    document.getElementById("recovery-form").reset();
+    document.getElementById("recovery-form").hidden = true;
+    setRecoveryMessage("Your password has been updated. You're signed in.", "info");
+  } catch (err) {
+    setRecoveryMessage(err.message || "Couldn't update your password. Please try again.");
+  } finally {
+    submit.disabled = false;
+  }
+}
+
 function termsAccepted() {
   if (!document.getElementById("terms-agree").checked) {
     setAuthMessage("Please agree to the Terms of Service and Privacy Policy to create an account.");
@@ -578,6 +678,7 @@ async function initAuth() {
       updateAuthUI();
       // Supabase advises not to await other calls inside this callback.
       setTimeout(() => {
+        if (event === "PASSWORD_RECOVERY") openRecovery();
         if (session) {
           loadFavoriteIds();
           checkConsent();
@@ -613,6 +714,9 @@ document.getElementById("auth-close").addEventListener("click", () => authDialog
 authDialog.addEventListener("click", event => { if (event.target === authDialog) authDialog.close(); });
 authForm.addEventListener("submit", submitAuth);
 document.getElementById("google-btn").addEventListener("click", signInWithGoogle);
+document.getElementById("forgot-btn").addEventListener("click", sendPasswordReset);
+document.getElementById("recovery-form").addEventListener("submit", submitRecovery);
+document.getElementById("recovery-close").addEventListener("click", () => document.getElementById("recovery-dialog").close());
 
 // ---------- App navigation (chat, school profiles, compare, pricing) ----------
 

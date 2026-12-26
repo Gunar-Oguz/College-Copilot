@@ -87,6 +87,9 @@
     .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
     .legend .g::before { background: #a7f3d0; }
     .legend .r::before { background: #fecaca; }
+    .cell-tag { display: inline-block; margin-left: 6px; font-size: 0.68rem; font-weight: 700; padding: 1px 6px; border-radius: 999px; vertical-align: 1px; }
+    .cell-tag.best-tag { background: #d1fae5; color: #065f46; }
+    .cell-tag.worst-tag { color: #991b1b; }
   </style>
 </head>
 <body class="page">
@@ -215,6 +218,13 @@
       return FORMAT[format](cell.value);
     }
 
+    // Best and weakest cells get text, not only a color.
+    function cellTag(cell) {
+      if (cell.best) return `<span class="cell-tag best-tag">✓ Best</span>`;
+      if (cell.worst) return `<span class="cell-tag worst-tag" aria-hidden="true">▼</span><span class="sr-only">(weakest)</span>`;
+      return "";
+    }
+
     async function loadComparison() {
       if (picked.length < 2) {
         comparison.hidden = true;
@@ -238,10 +248,10 @@
         const noted = data.rows.filter(row => row.note);
         const mark = row => "*".repeat(noted.indexOf(row) + 1);
         const body = data.rows.map(row => `<tr><td${row.note ? ` title="${escapeHtml(row.note)}"` : ""}>${escapeHtml(row.label)}${row.note ? mark(row) : ""}${row.better ? `<span class="hint">${row.better} is better</span>` : ""}</td>
-          ${row.cells.map(c => `<td class="${c.best ? "best" : ""} ${c.worst ? "worst" : ""}">${escapeHtml(cellText(c, row.format))}</td>`).join("")}
+          ${row.cells.map(c => `<td class="${c.best ? "best" : ""} ${c.worst ? "worst" : ""}">${escapeHtml(cellText(c, row.format))}${cellTag(c)}</td>`).join("")}
         </tr>`).join("");
         comparison.innerHTML = `<div class="panel-head"><h3>Side by side</h3>
-            <div class="legend"><span class="g">Better</span><span class="r">Worse</span></div></div>
+            <div class="legend"><span class="g">✓ Best: strongest on this measure</span><span class="r">▼ Weakest on this measure</span></div></div>
           <div class="table-wrap"><table class="compare-table"><thead>${head}</thead><tbody>${body}</tbody></table></div>
           <p class="muted small">${noted.map(row => `${mark(row)} ${escapeHtml(row.label)}: ${escapeHtml(row.note)}`).join("<br>")}</p>
           <p class="muted small">Sources: ${escapeHtml((data.data_years || []).map(d => d.text).concat("user reviews").join("; "))}.</p>`;

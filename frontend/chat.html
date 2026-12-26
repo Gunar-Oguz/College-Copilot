@@ -413,6 +413,13 @@
       .examples button { transition: none; }
     }
 
+    .error-actions { margin-top: 8px; }
+    .answer-disclaimer { font-size: 0.72rem; color: var(--muted); margin-top: -10px; }
+    .char-count { max-width: 880px; margin: 4px auto 0; text-align: right; font-size: 0.72rem; color: var(--muted); }
+    .char-count.full { color: #b91c1c; font-weight: 600; }
+    .logo-link { display: block; border-radius: 11px; flex-shrink: 0; }
+    .logo-link:focus-visible { outline: 3px solid #fcd34d; outline-offset: 2px; }
+
     .error-bubble {
       background: #fef2f2;
       border: 1px solid #fecaca;
@@ -530,14 +537,14 @@
 <body>
   <header>
     <div class="header-inner">
-      <svg class="logo" viewBox="0 0 40 40" aria-hidden="true">
+      <a href="/" class="logo-link" aria-label="CollegeCopilot home"><svg class="logo" viewBox="0 0 40 40" aria-hidden="true">
         <rect width="40" height="40" rx="11" fill="#ffffff" fill-opacity="0.14"/>
         <rect x="0.5" y="0.5" width="39" height="39" rx="10.5" fill="none" stroke="#ffffff" stroke-opacity="0.3"/>
         <path d="M20 9 L34 16 L20 23 L6 16 Z" fill="#ffffff"/>
         <path d="M12 19.5 V26 C12 28.8 16 31 20 31 C24 31 28 28.8 28 26 V19.5 L20 23.5 Z" fill="#ffffff" fill-opacity="0.85"/>
         <path d="M31 17.5 V25" stroke="#fcd34d" stroke-width="2" stroke-linecap="round"/>
         <circle cx="31" cy="26.5" r="2" fill="#fcd34d"/>
-      </svg>
+      </svg></a>
       <div>
         <h1>College<span class="accent">Copilot</span></h1>
         <p>Answers about U.S. colleges, straight from public data</p>
@@ -554,7 +561,8 @@
     </div>
   </header>
 
-  <main id="chat" aria-live="polite">
+  <div class="sr-only" id="sr-status" role="status" aria-live="polite"></div>
+  <main id="chat">
     <div id="messages">
       <div class="empty-state" id="empty-state">
         <h2>Find the right college, <span>with real data</span></h2>
@@ -577,9 +585,11 @@
 
   <footer>
     <div class="input-row">
-      <textarea id="question" rows="1" placeholder="Ask a question about colleges..." aria-label="Your question"></textarea>
+      <textarea id="question" rows="1" placeholder="Ask a question about colleges..." aria-label="Your question"
+                maxlength="500" aria-describedby="char-count"></textarea>
       <button id="send-btn" type="button">Send</button>
     </div>
+    <div class="char-count" id="char-count" hidden></div>
     <div class="usage-line" id="usage-line" hidden></div>
     <nav class="footer-links" aria-label="Legal">
       <a href="/terms">Terms of Service</a>
@@ -703,6 +713,7 @@
         ${blocks}
         ${hint}
         ${source}
+        <p class="answer-disclaimer">AI-written summary of public data. Check important details with each school.</p>
         ${feedbackButtons(data.log_id, data.vote_token)}
       </div>`;
     }
@@ -737,9 +748,19 @@
       if (!limit) { line.hidden = true; return; }
       const left = Math.max(0, limit - used);
       line.hidden = false;
-      line.innerHTML = `${left} of ${limit} free questions left today ·
+      line.innerHTML = proComingSoon()
+        ? `${left} of ${limit} free questions left today · Unlimited Pro is coming soon`
+        : `${left} of ${limit} free questions left today ·
         <a href="/pricing">Upgrade for unlimited</a>`;
       line.classList.toggle("empty", left === 0);
+    }
+
+    // Free questions reset at midnight UTC; say when that is in the user's own time zone.
+    function limitResetTime() {
+      const reset = new Date();
+      reset.setUTCHours(24, 0, 0, 0);
+      const time = reset.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      return reset.toDateString() === new Date().toDateString() ? `today at ${time}` : `tomorrow at ${time}`;
     }
 
     function renderLimit(data) {
@@ -749,9 +770,11 @@
         <h3>You've reached today's free limit</h3>
         <p>${escapeHtml(data.response)}</p>
         <div class="limit-actions">
-          <a class="upgrade-cta" href="/pricing">Upgrade to Pro: $9/month</a>
+          ${proComingSoon()
+            ? `<span class="upgrade-cta coming-soon" aria-disabled="true">Pro is coming soon</span>`
+            : `<a class="upgrade-cta" href="/pricing">Upgrade to Pro: $9/month</a>`}
         </div>
-        <p class="plan-hint">${signup}Your free questions come back at midnight UTC.</p>
+        <p class="plan-hint">${signup}Your free questions come back ${limitResetTime()}.</p>
       </div>`;
     }
 
@@ -844,9 +867,31 @@
       document.getElementById("loading-msg")?.remove();
     }
 
-    function showError(message) {
+    // Short announcements for screen readers ("Answer ready"); the chat area itself is not a live region.
+    function announce(text) {
+      const status = document.getElementById("sr-status");
+      status.textContent = "";
+      setTimeout(() => { status.textContent = text; }, 50);
+    }
+
+    // retryQuestion: adds a "Try again" button that sends the same question again.
+    function showError(message, retryQuestion) {
       removeLoading();
-      addMessage("ai", `<div class="error-bubble">${escapeHtml(message)}</div>`);
+      const retry = retryQuestion
+        ? `<div class="error-actions"><button type="button" class="suggestion" data-question="${escapeHtml(retryQuestion)}">Try again</button></div>`
+        : "";
+      addMessage("ai", `<div class="error-bubble">${escapeHtml(message)}</div>${retry}`);
+      announce(message);
+    }
+
+    // Plain-language text for a failed /ask call; never shows raw error data.
+    function friendlyError(status, detail, question) {
+      if (status === 422 && question.length > 500) return "Please shorten your question to 500 characters or fewer.";
+      if (status === 429) return "You're going a little fast. Wait a moment and try again.";
+      if (status >= 500) return "Something went wrong on our side. Please try again.";
+      if (typeof detail === "string" && detail && status !== 422) return detail;
+      if (detail && typeof detail.message === "string") return detail.message;
+      return "Something went wrong. Please try again.";
     }
 
     let busy = false;
@@ -866,6 +911,21 @@
       ).join("")}</div>`;
     }
 
+    // After a failed send, put a typed question back in the box so it isn't lost.
+    function restoreQuestion(question, text) {
+      if (text != null || questionInput.value) return;
+      questionInput.value = question;
+      updateCharCount();
+    }
+
+    function updateCharCount() {
+      const counter = document.getElementById("char-count");
+      const length = questionInput.value.length;
+      counter.hidden = length <= 400;
+      counter.textContent = `${length}/500 characters`;
+      counter.classList.toggle("full", length >= 500);
+    }
+
     async function sendQuestion(text) {
       const question = (text ?? questionInput.value).trim();
       if (busy) return;
@@ -877,6 +937,7 @@
       addMessage("user", `<div class="bubble">${escapeHtml(question)}</div>`);
       questionInput.value = "";
       questionInput.style.height = "auto";
+      updateCharCount();
       sendBtn.disabled = true;
       showLoading();
 
@@ -889,12 +950,13 @@
           },
           body: JSON.stringify({ question, history: chatHistory }),
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         removeLoading();
 
         if (!res.ok) {
-          const detail = data.detail || "Something went wrong.";
-          showError(typeof detail === "string" ? detail : JSON.stringify(detail));
+          const tooLong = res.status === 422 && question.length > 500;
+          showError(friendlyError(res.status, data.detail, question), tooLong ? null : question);
+          restoreQuestion(question, text);
           return;
         }
 
@@ -911,8 +973,10 @@
           addMessage(extra ? "answer" : "ai",
             `<div class="bubble">${escapeHtml(data.response)}</div>${quickReplies(data)}${extra}${feedbackButtons(data.log_id, data.vote_token)}`);
         }
+        announce("Answer ready");
       } catch {
-        showError("Could not reach the server. Make sure the backend is running.");
+        showError("We couldn't connect. Check your internet connection and try again.", question);
+        restoreQuestion(question, text);
       } finally {
         busy = false;
         sendBtn.disabled = false;
@@ -1081,6 +1145,8 @@
         if (action === "back") {
           location.hash = "";
         } else if (action === "remove") {
+          const name = card.querySelector("h3")?.textContent.trim() || "this school";
+          if (!confirm(`Remove ${name} from My Schools?`)) return;
           const id = Number(card.dataset.schoolId);
           await api(`/me/favorites/${id}`, { method: "DELETE" });
           favorites.delete(id);
@@ -1104,6 +1170,7 @@
         } else if (action === "cancel-note") {
           showSaved();
         } else if (action === "delete-note") {
+          if (!confirm("Delete this note? This can't be undone.")) return;
           await api(`/me/notes/${noteEl.dataset.noteId}`, { method: "DELETE" });
           noteEl.remove();
         }
@@ -1185,6 +1252,7 @@
     initAuth().finally(() => { if (sharedQuestion) sendQuestion(sharedQuestion); });
 
     questionInput.addEventListener("input", () => {
+      updateCharCount();
       questionInput.style.height = "auto";
       questionInput.style.height = Math.min(questionInput.scrollHeight, 120) + "px";
     });
