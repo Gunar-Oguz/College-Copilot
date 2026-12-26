@@ -8,16 +8,15 @@ framework, billing or account dependencies.
 
 import json
 import logging
-import os
 import re
 
 import anthropic
 from pydantic import BaseModel
 
-from database import execute_sql, get_data_sources, get_latest_year
+from database import MAX_ROWS, execute_sql, get_data_sources, get_latest_year
 from guardrails import (QUICK_REPLIES, VAGUE_MESSAGE, aid_note, check_answer, ranking_basis,
                         schools_named_in)
-from planner import MODEL, plan_answer
+from planner import MODEL, new_client, plan_answer
 from presentation import attribution_problems, build_blocks, deadline_passed, unsupported_numbers
 from school_profile import school_basics
 
@@ -87,11 +86,31 @@ _client = None
 def _get_client() -> anthropic.Anthropic:
     global _client
     if _client is None:
-        _client = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
+        _client = new_client()
     return _client
 
 
-def fallback_summary(rows: list[dict]) -> str:
+def capped_at(source: str | None, row_count: int) -> int | None:
+    """The row limit a query stopped at when it returned exactly that many rows, so more schools may match.
+
+    Found in QA: "Test-optional colleges in Ohio" ran with LIMIT 50, got 50 rows, and the summary said "Ohio has
+    50 test-optional colleges" (the data has 57)."""
+    limits = re.findall(r"\bLIMIT\s+(\d+)\b", source or "", re.IGNORECASE)
+    if row_count > 1 and limits and row_count == int(limits[-1]):
+        return row_count
+    return row_count if row_count >= MAX_ROWS else None
+
+
+def count_claim_problems(summary: str, question: str, capped: int | None) -> list[str]:
+    """A capped list's size stated as if it were the total ("50 colleges"), unless the question asked for it."""
+    if not capped or re.search(rf"\b{capped}\b", question):
+        return []
+    if re.search(rf"\b{capped}\b", summary):
+        return [f"the list stops at {capped} rows, so {capped} is not how many schools match: don't give a total"]
+    return []
+
+
+def fallback_summary(rows: list[dict], capped: int | None = None) -> str:
     reference = next((r for r in rows if r.get("role") == "reference"), None)
     if reference:
         return f"{len(rows) - 1} schools similar to {reference.get('name')}."
@@ -100,6 +119,8 @@ def fallback_summary(rows: list[dict]) -> str:
     names = [str(r["name"]) for r in rows if r.get("name")]
     if 2 <= len(names) == len(rows) <= 6:
         return f"Here is how {', '.join(names[:-1])} and {names[-1]} compare."
+    if capped:
+        return f"Here are the first {len(rows)} results."
     return f"Found {len(rows)} results."
 
 
@@ -134,7 +155,8 @@ def describe_sources(query: str) -> str:
     return "; ".join(sources)
 
 
-def write_summary(question: str, rows: list[dict], context: str, order: str | None = None) -> str:
+def write_summary(question: str, rows: list[dict], context: str, order: str | None = None,
+                  capped: int | None = None) -> str:
     """Claude's summary if every number in it is in the data and credited to the right school.
 
     A summary that fails is regenerated once with the problems listed; if that fails too, a plain
@@ -145,6 +167,9 @@ def write_summary(question: str, rows: list[dict], context: str, order: str | No
         f"for the top, best or a ranking, name row 1 as the top by {order} (there is no official ranking)."
         if order and len(rows) > 1 else ""
     )
+    if capped and not re.search(rf"\b{capped}\b", question):
+        order_line += (f"\n\nLIST CUT: the query stopped at {capped} rows, so more schools may match. Never say how "
+                       f"many schools match in total or call these \"{capped} schools\"; describe them as examples.")
     messages = [{
         "role": "user",
         "content": f'QUESTION: "{question}"{order_line}\n\nDATA ({len(rows)} rows):\n'
@@ -156,14 +181,15 @@ def write_summary(question: str, rows: list[dict], context: str, order: str | No
             model=MODEL, max_tokens=300, system=SUMMARY_SYSTEM_PROMPT, messages=messages)
         # Keep only the first paragraph: the data is shown below, so a table or list is redundant.
         summary = message.content[0].text.strip().split("\n\n")[0].strip()
-        problems = summary_problems(summary, rows, f"{question} {context}", aliases)
+        problems = count_claim_problems(summary, question, capped) or \
+            summary_problems(summary, rows, f"{question} {context}", aliases)
         if not problems:
             return summary
         logger.warning("Summary rejected (attempt %d): %s | %s", attempt + 1, problems, summary)
         messages += [{"role": "assistant", "content": summary},
                      {"role": "user", "content": "That summary has errors: " + "; ".join(problems)
                       + ". Rewrite it from the data, naming the school next to each number."}]
-    return fallback_summary(rows)
+    return fallback_summary(rows, capped)
 
 
 
@@ -244,6 +270,7 @@ def answer_question(question: str, history: list[dict] | None = None) -> tuple[A
 
     asked = answer.standalone_question or question  # what a follow-up means on its own
     rows, notes = check_answer(asked, answer.rows, answer.source)
+    capped = capped_at(answer.source, len(rows))
     rows = with_deadline_cycle(with_school_names(rows[:SUMMARY_ROW_LIMIT]))
     logger.info("Results: %d rows", len(rows))
     if not rows:
@@ -253,7 +280,7 @@ def answer_question(question: str, history: list[dict] | None = None) -> tuple[A
     # Only the question and the source line may supply numbers; the SQL (LIMIT 10, thresholds) may not.
     summary_rows = [{**r, "deadline_passed": deadline_passed(r["deadline_date"])} if r.get("deadline_date") else r
                     for r in rows]
-    summary = write_summary(asked, summary_rows, source, ranking_basis(answer.source))
+    summary = write_summary(asked, summary_rows, source, ranking_basis(answer.source), capped)
     if note := aid_note(asked, rows, summary):
         notes.append(note)
     response = AskResponse(

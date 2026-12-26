@@ -93,3 +93,16 @@ def test_similar_schools_returns_the_number_asked_for(monkeypatch):
     assert seen["limit"] == 5
     _Session("Schools like MIT").call("find_similar_schools", {"school_id": 166683, "limit": 12})
     assert seen["limit"] == 12  # no number asked: the model's limit stands
+
+
+def test_claude_calls_time_out_instead_of_holding_an_ai_slot_for_minutes(monkeypatch):
+    """QA: the SDK default (10 minutes, 2 retries) let one stuck connection hold an AI slot for up to 30 minutes."""
+    import answering
+    import planner
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    client = planner.new_client()
+    assert client.timeout == planner.AI_TIMEOUT_SEC == 60 and client.max_retries == 2
+    monkeypatch.setattr(answering, "_client", None)
+    monkeypatch.setattr(planner, "_client", None)
+    assert answering._get_client().timeout == 60 and planner._get_client().timeout == 60

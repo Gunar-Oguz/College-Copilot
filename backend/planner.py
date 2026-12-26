@@ -223,12 +223,19 @@ class Answer:
 
 
 _client = None
+# Seconds to wait for one Claude reply. The SDK default is 10 minutes (and 2 retries): a stuck connection
+# would hold one of the AI_CONCURRENCY slots, and the visitor's request, that long. Found in QA.
+AI_TIMEOUT_SEC = float(os.getenv("AI_TIMEOUT_SEC", "60"))
+
+
+def new_client() -> anthropic.Anthropic:
+    return anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"), timeout=AI_TIMEOUT_SEC, max_retries=2)
 
 
 def _get_client() -> anthropic.Anthropic:
     global _client
     if _client is None:
-        _client = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
+        _client = new_client()
     return _client
 
 

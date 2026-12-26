@@ -142,3 +142,35 @@ def test_write_summary_accepts_a_good_first_answer(fake_claude):
     client = fake_claude(CORRECT[1][1])
     assert answering.write_summary("Harvard vs Yale", [HARVARD, YALE], "") == CORRECT[1][1]
     assert len(client.calls) == 1
+
+
+# ---------- A list cut by LIMIT is not a total (found in QA) ----------
+
+OHIO_SQL = "SELECT s.id, s.name FROM schools s JOIN ipeds_admissions a ON a.school_id = s.id WHERE s.state = 'OH' " \
+           "AND a.test_score_policy = 'Considered but not required' ORDER BY s.name LIMIT 50"
+
+
+def test_capped_at_spots_a_full_limit():
+    assert answering.capped_at(OHIO_SQL, 50) == 50
+    assert answering.capped_at(OHIO_SQL, 37) is None  # fewer rows than the limit: that is every match
+    assert answering.capped_at("SELECT id FROM schools", 12) is None
+    assert answering.capped_at("SELECT id FROM schools", answering.MAX_ROWS) == answering.MAX_ROWS
+
+
+def test_a_capped_list_size_is_not_stated_as_the_total(fake_claude):
+    rows = [{"id": i, "name": f"College {i}"} for i in range(50)]
+    client = fake_claude("Ohio has 50 test-optional colleges, from College 0 to College 49.",
+                         "Ohio's test-optional colleges include College 0 and College 1.")
+    summary = answering.write_summary("Test-optional colleges in Ohio", rows, "", capped=50)
+    assert summary == "Ohio's test-optional colleges include College 0 and College 1."
+    assert "LIST CUT" in client.calls[0][0]["content"] and "don't give a total" in client.calls[1][-1]["content"]
+
+
+def test_asked_for_count_and_plain_fallback_for_capped_lists(fake_claude):
+    rows = [{"id": i, "name": f"College {i}"} for i in range(10)]
+    fake_claude("The top 10 are College 0 through College 9.")
+    assert answering.write_summary("Top 10 colleges in Ohio", rows, "", capped=10) == \
+        "The top 10 are College 0 through College 9."  # 10 was asked for
+    rows = [{"id": i, "name": f"College {i}"} for i in range(50)]
+    fake_claude("There are 50 colleges.", "All 50 colleges are listed.")
+    assert answering.write_summary("Colleges in Ohio", rows, "", capped=50) == "Here are the first 50 results."
