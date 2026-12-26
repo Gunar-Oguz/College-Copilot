@@ -44,6 +44,7 @@ Production keeps every year of `schools` and the latest 4 years of `programs`
 | `area_wages` | [BLS Occupational Employment and Wage Statistics (metro areas)](https://www.bls.gov/oes/tables.htm) | May 2025 | 5,141 | 4,838 |
 | `occupations` | [BLS Occupational Employment and Wage Statistics and Employment Projections; O*NET 31.0](https://www.bls.gov/oes/tables.htm) | May 2025 wages; 2025-35 projections | 831 | 0 |
 | `campus_crime` | [Campus Safety and Security (Clery Act), U.S. Department of Education](https://ope.ed.gov/campussafety/) | Calendar year 2024 | 5,585 | 5,561 |
+| `closed_schools` | [Closed School Search File, Federal Student Aid (FSA Partner Connect)](https://fsapartners.ed.gov/additional-resources/reports/weekly-closed-school-search-file) | cumulative, report date 2026-12-20 | 23,128 | 73 |
 | `copilot_scores` | [CollegeCopilot Score (computed from College Scorecard and IPEDS)](https://github.com/Gunar-Oguz/College-Copilot/blob/main/backend/compute_scores.py) | 2024-25 | 3,081 | 3,081 |
 | `school_deadlines` | [Common App 2026-27 deadline grid and official admissions pages](https://content.commonapp.org/Files/ReqGrid.pdf) | Fall 2027 entry | 213 | 0 |
 | `accreditation` | [DAPIP, U.S. Department of Education](https://ope.ed.gov/dapip/) | as of Oct 2026 | 6,116 | 5,331 |
@@ -51,6 +52,8 @@ Production keeps every year of `schools` and the latest 4 years of `programs`
 | `irs_990` | [Data from ProPublica Nonprofit Explorer (IRS Form 990)](https://projects.propublica.org/nonprofits/api) | mostly tax year 2023 (latest filing per school) | 1,562 | 1,521 |
 | `athletics` | [Equity in Athletics Data Analysis (EADA), U.S. Department of Education](https://ope.ed.gov/athletics/) | 2024-25 | 2,037 | 2,033 |
 | `athletics_sports` | [Equity in Athletics Data Analysis (EADA), U.S. Department of Education](https://ope.ed.gov/athletics/) | 2024-25 | 18,045 | 2,033 |
+| `financial_responsibility_scores` | [Financial Responsibility Composite Scores, Federal Student Aid](https://studentaid.gov/data-center/school/composite-scores) | award year 2022-23 (fiscal years ending 7/2022-6/2023), with 2021-22 and 2020-21 | 3,851 | 3,633 |
+| `heightened_cash_monitoring` | [Heightened Cash Monitoring list, Federal Student Aid](https://studentaid.gov/data-center/school/hcm) | as of 2026-09-01 (published quarterly) | 502 | 495 |
 | `ipeds_admissions` | [IPEDS, National Center for Education Statistics](https://nces.ed.gov/ipeds/datacenter/DataFiles.aspx) | 2023-24 | 1,972 | 1,928 |
 | `ipeds_costs` | [IPEDS, National Center for Education Statistics](https://nces.ed.gov/ipeds/datacenter/DataFiles.aspx) | 2023-24 | 3,759 | 3,651 |
 | `ipeds_enrollment` | [IPEDS, National Center for Education Statistics](https://nces.ed.gov/ipeds/datacenter/DataFiles.aspx) | 2023-24 | 5,914 | 5,678 |
@@ -63,6 +66,7 @@ Production keeps every year of `schools` and the latest 4 years of `programs`
 | `cohort_default_rates` | [Official Cohort Default Rates, Federal Student Aid](https://fsapartners.ed.gov/knowledge-center/topics/default-management/official-cohort-default-rates-schools) | FY2023 (with FY2022, FY2021) | 5,091 | 5,007 |
 | `mobility` | [Opportunity Insights](https://opportunityinsights.org/data/) | 1980-82 birth cohorts | 2,287 | 2,235 |
 | `mobility_admissions_by_income` | [Opportunity Insights](https://opportunityinsights.org/data/) | 2010-2015 entering classes | 2,002 | 142 |
+| `pseo_earnings` | [Post-Secondary Employment Outcomes (PSEO), U.S. Census Bureau](https://lehd.ces.census.gov/data/pseo_experimental.html) | R2026Q2 release: graduates of 2001-2021, earnings in 2023 dollars | 60,266 | 1,027 |
 | `area_demographics` | [U.S. Census Bureau, American Community Survey 2020-2024 5-year estimates](https://www.census.gov/programs-surveys/acs/data/summary-file.html) | 2020-2024 | 6,100 | 6,100 |
 | `gi_bill` | [VA GI Bill Comparison Tool](https://www.va.gov/education/gi-bill-comparison-tool/) | CY 2025 counts and payments; flags as of Oct 2026 | 7,949 | 5,165 |
 
@@ -162,6 +166,26 @@ Loaded 2026-10-20.
 | `residence_hall_offenses_total` | integer | Criminal offenses in on-campus student housing in 2024 (a subset of criminal_offenses_total) |
 | `residence_hall_sex_offenses_total` | integer | Sex offenses (rape, fondling, incest, statutory rape) in on-campus student housing in 2024 |
 | `residence_hall_burglary_count` | integer | Burglaries in on-campus student housing in 2024 |
+
+## `closed_schools`
+
+Federal Student Aid cumulative list of closed school locations (OPEID level) with closure dates, report of 2026-12-20. A main-campus closure has is_main_campus = true; branch closures do not mean the institution closed. school_id is set only for an exact OPEID match to an IPEDS campus.
+
+Loaded 2026-12-26.
+
+| Column | Type | Description |
+|---|---|---|
+| `school_id` | integer | IPEDS UNITID when the closed location's 8-digit OPEID matches one exactly (joins to schools.id); NULL for most rows |
+| `opeid` | text | 8-digit OPEID of the closed location (last 2 digits: 00 = main campus, others = additional locations) |
+| `is_main_campus` | boolean | True when the OPEID ends in 00 (the institution's main location closed); false for a branch or additional location |
+| `closed_date` | date | Date FSA records for the closure |
+| `school_name` | text | School name on the FSA list |
+| `location_name` | text | Location name on the FSA list |
+| `address` | text | Street address of the closed location |
+| `city` | text | City |
+| `state` | text | Two-letter state (blank for foreign schools) |
+| `zip` | text | ZIP code |
+| `country` | text | Country for foreign schools; NULL for U.S. schools |
 
 ## `copilot_scores`
 
@@ -323,6 +347,42 @@ Loaded 2026-10-20.
 | `men_expenses_amount` | bigint | Expenses of the men's (and coed men's) team, dollars |
 | `women_expenses_amount` | bigint | Expenses of the women's (and coed women's) team, dollars |
 | `expenses_amount` | bigint | Total expenses of the sport, dollars |
+
+## `financial_responsibility_scores`
+
+Federal Student Aid financial responsibility composite scores (-1.0 to 3.0) of private nonprofit and for-profit institutions, computed from audited financial statements: 1.5-3.0 financially responsible, 1.0-1.4 'zone', below 1.0 not financially responsible. Public colleges are not scored. Measures financial health, not educational quality.
+
+Loaded 2026-12-26.
+
+| Column | Type | Description |
+|---|---|---|
+| `school_id` | integer | IPEDS UNITID, joins to schools.id |
+| `opeid` | text | 8-digit OPEID on the FSA list |
+| `fsa_institution_name` | text | Institution name on the FSA list |
+| `shared_with_main_campus` | boolean | True for a branch campus: the score belongs to the whole institution (all campuses sharing the 6-digit OPEID) |
+| `institution_type` | text | 'Non Profit' or 'Proprietary' (for-profit); public institutions are not scored |
+| `composite_score` | numeric | Most recent composite score (-1.0 to 3.0), award year 2022-23 = fiscal year ending 7/1/2022-6/30/2023. NULL when the school was not in that year's list |
+| `fiscal_year_end` | date | End of the institution's fiscal year behind composite_score |
+| `financial_responsibility` | text | From composite_score: 'Financially responsible' (1.5-3.0), 'Zone' (1.0-1.4, responsible with extra oversight), 'Not financially responsible' (below 1.0) |
+| `composite_score_2021_22` | numeric | Composite score for fiscal years ending 7/1/2021-6/30/2022 |
+| `composite_score_2020_21` | numeric | Composite score for fiscal years ending 7/1/2020-6/30/2021 |
+
+## `heightened_cash_monitoring`
+
+Schools on Federal Student Aid Heightened Cash Monitoring (HCM1/HCM2) or Reimbursement on as_of_date: a federal oversight status for compliance or financial concerns. Only listed schools appear; a school not in this table was not on the list. HCM is not a closure or a loss of aid eligibility, and it says nothing about teaching quality.
+
+Loaded 2026-12-26.
+
+| Column | Type | Description |
+|---|---|---|
+| `school_id` | integer | IPEDS UNITID, joins to schools.id. A school absent from this table was not on the list on as_of_date |
+| `opeid` | text | 8-digit OPEID on the FSA list |
+| `fsa_institution_name` | text | Institution name on the FSA list |
+| `shared_with_main_campus` | boolean | True for a branch campus: the status belongs to the whole institution (all campuses sharing the 6-digit OPEID) |
+| `monitoring_level` | text | 'HCM1' (heightened cash monitoring 1), 'HCM2' (stricter: school pays students before drawing federal aid) or 'Reimbursement' |
+| `reason` | text | FSA's reason, e.g. 'Financial Responsibility', 'Compliance Audit Late or Missing', 'Audit, Severe Findings', 'Administrative Capability', 'Accreditation Issues' |
+| `institution_type` | text | Control per FSA: 'Public', 'Private Non-Profit', 'Proprietary' (for-profit), or foreign |
+| `as_of_date` | date | Date the list describes (FSA publishes it quarterly) |
 
 ## `ipeds_admissions`
 
@@ -668,6 +728,37 @@ Loaded 2026-10-20.
 | `relative_attend_same_sat` | numeric | Relative attendance rate among students with the same SAT/ACT score |
 | `relative_admit_attend_same_sat` | numeric | Attendance rate among applicants with the same test score, relative to average (captures admission preferences) |
 | `college_group` | text | Opportunity Insights college group, e.g. 'Ivy Plus', 'Other Top 100 Private' |
+
+## `pseo_earnings`
+
+Census Post-Secondary Employment Outcomes (PSEO, release R2026Q2): annual earnings of graduates 1, 5 and 10 years after graduation by institution, degree level and field (all fields, 2-digit or 4-digit CIP), in 2023 dollars. Only about 1,100 participating institutions (mostly public, in partner states); a school missing here means it does not participate, not zero earnings. Each horizon uses the most recent graduation cohort with published data (see *_cohort). Filter field_level = 'all' for a school's overall figure by degree level.
+
+Loaded 2026-12-26.
+
+| Column | Type | Description |
+|---|---|---|
+| `school_id` | integer | IPEDS UNITID, joins to schools.id (NULL when the PSEO institution has no IPEDS match) |
+| `opeid` | text | 8-digit OPEID used by PSEO for the institution |
+| `institution_name` | text | Institution name in PSEO |
+| `degree_level` | text | Degree level: Certificate < 1 year, Certificate 1-2 years, Associate's, Certificate 2-4 years, Bachelor's, Post-baccalaureate certificate, Master's, Post-master's certificate, Doctoral - research/scholarship, Doctoral - professional practice |
+| `field_level` | text | 'all' = all fields of study combined, '2' = 2-digit CIP family, '4' = 4-digit CIP (same format as programs.cip_code, e.g. '52.02') |
+| `cip_code` | text | CIP code: '00' for all fields, 'NN' for a 2-digit family, 'NN.NN' for 4 digits (joins to programs.cip_code) |
+| `field_name` | text | Field of study name (CIP 2020 title) |
+| `y1_cohort` | text | Graduation years of the cohort behind the 1 year figures, e.g. '2016-2018' (most recent cohort with published data) |
+| `y1_earnings_p25` | integer | 25th percentile annual earnings 1 year after graduation, 2023 dollars |
+| `y1_earnings_median` | integer | Median annual earnings 1 year after graduation, 2023 dollars |
+| `y1_earnings_p75` | integer | 75th percentile annual earnings 1 year after graduation, 2023 dollars |
+| `y1_graduates_employed` | integer | Graduates with earnings counted 1 year after graduation (the sample size) |
+| `y5_cohort` | text | Graduation years of the cohort behind the 5 years figures, e.g. '2016-2018' (most recent cohort with published data) |
+| `y5_earnings_p25` | integer | 25th percentile annual earnings 5 years after graduation, 2023 dollars |
+| `y5_earnings_median` | integer | Median annual earnings 5 years after graduation, 2023 dollars |
+| `y5_earnings_p75` | integer | 75th percentile annual earnings 5 years after graduation, 2023 dollars |
+| `y5_graduates_employed` | integer | Graduates with earnings counted 5 years after graduation (the sample size) |
+| `y10_cohort` | text | Graduation years of the cohort behind the 10 years figures, e.g. '2016-2018' (most recent cohort with published data) |
+| `y10_earnings_p25` | integer | 25th percentile annual earnings 10 years after graduation, 2023 dollars |
+| `y10_earnings_median` | integer | Median annual earnings 10 years after graduation, 2023 dollars |
+| `y10_earnings_p75` | integer | 75th percentile annual earnings 10 years after graduation, 2023 dollars |
+| `y10_graduates_employed` | integer | Graduates with earnings counted 10 years after graduation (the sample size) |
 
 ## `area_demographics`
 
