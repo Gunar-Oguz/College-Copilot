@@ -153,7 +153,7 @@ body.page > main { flex: 1 0 auto; }
 .school-head a { font-family: var(--font-serif); font-size: var(--fs-lg); font-weight: 600; line-height: 1.25; color: var(--text-strong); text-decoration: none; overflow-wrap: anywhere; }
 .school-head a:hover { color: var(--text-link); text-decoration: underline; }
 .school-head .place { font-size: var(--fs-xs); font-weight: 400; color: var(--text-muted); padding-left: 32px; }
-.school-head .save-btn { margin: 0 0 0 auto; }
+.school-head .save-btn { display: inline-grid; place-items: center; min-width: 36px; min-height: 36px; margin: -6px -8px 0 auto; border-radius: var(--r-pill); font-size: 1.125rem; }
 
 /* Sticky first column */
 .compare-table tbody th, .compare-table thead th:first-child { position: sticky; left: 0; }
