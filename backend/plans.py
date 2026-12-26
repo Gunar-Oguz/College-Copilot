@@ -19,14 +19,22 @@ from datetime import datetime, timedelta, timezone
 from database import execute_sql, get_db_connection
 
 FREE_DAILY_QUESTIONS = int(os.getenv("FREE_DAILY_QUESTIONS", "10"))
-# Budget guard: all free (non-Pro) AI questions together, per UTC day. Unset or 0 = no cap.
-# Keeps the Claude bill predictable on a small budget; Pro questions are never capped.
-FREE_QUESTIONS_DAILY_CAP = int(os.getenv("FREE_QUESTIONS_DAILY_CAP", "0") or 0)
+# THE BUDGET DIAL (for the financial analyst): all free (non-Pro) AI questions together, per UTC day.
+# Override with the FREE_QUESTIONS_DAILY_CAP env var (0 = no cap). Pro questions are never capped.
+# Launch default 100: a question costs about $0.01 in Claude tokens (planner ~$0.008, measured on the
+# 76-question eval, plus the short summary), so at most ~$1 a day, ~$30 a month, from free users.
+# Past the cap, free users see "come back at midnight UTC" and Pro keeps working.
+LAUNCH_FREE_QUESTIONS_DAILY_CAP = 100
+FREE_QUESTIONS_DAILY_CAP = int(os.getenv("FREE_QUESTIONS_DAILY_CAP", str(LAUNCH_FREE_QUESTIONS_DAILY_CAP)) or 0)
 GLOBAL_FREE_KEY = "global:free"
 # Signed-out visitors also share this smaller site-wide pool per UTC day; past it they are asked to sign
 # in (free). Stops one person rotating IP addresses from using up everyone's free questions. 0 = no cap.
 ANON_QUESTIONS_DAILY_CAP = int(os.getenv("ANON_QUESTIONS_DAILY_CAP", "10") or 0)
 GLOBAL_ANON_KEY = "anon:global"
+# Reach / match / safety lists (POST /me/school-list): schools shown in each of the three groups.
+FREE_LIST_PER_CATEGORY = 2      # free: a short list of 6
+PRO_LIST_PER_CATEGORY = 5       # Pro default: 15
+PRO_LIST_PER_CATEGORY_MAX = 10  # Pro can ask for up to 30
 FREE_SAVED_SCHOOLS = 3
 FREE_COMPARE_SCHOOLS = 3
 PRO_COMPARE_SCHOOLS = 10
@@ -116,6 +124,7 @@ def limits_for(user_id: str | None) -> dict:
         "daily_questions": None if pro else FREE_DAILY_QUESTIONS,
         "saved_schools": None if pro else FREE_SAVED_SCHOOLS,
         "compare_schools": PRO_COMPARE_SCHOOLS if pro else FREE_COMPARE_SCHOOLS,
+        "school_list_per_category": PRO_LIST_PER_CATEGORY_MAX if pro else FREE_LIST_PER_CATEGORY,
     }
 
 

@@ -14,6 +14,7 @@ import pytest
 # test turns them on (tests/test_security.py).
 os.environ.setdefault("ANON_QUESTIONS_DAILY_CAP", "0")
 os.environ.setdefault("RATE_LIMIT_PER_MINUTE", "0")
+os.environ.setdefault("FREE_QUESTIONS_DAILY_CAP", "0")  # the launch default (100/day) would count across runs
 
 BACKEND_DIR = Path(__file__).resolve().parents[1] / "backend"
 sys.path.insert(0, str(BACKEND_DIR))

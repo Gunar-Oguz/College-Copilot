@@ -17,8 +17,9 @@ Plan on 1-2 hours. Do the steps in order.
 | Domain (optional) | Any registrar, e.g. Cloudflare or Porkbun | ~$1 ($10-15/year) |
 
 **Keeping the AI bill under control.** Measured cost is about $0.009 per question (and ~$0.03 for the first
-question after an hour with none). `FREE_QUESTIONS_DAILY_CAP=25` (set in `render.yaml`) limits *free* AI
-questions for all visitors together to 25 a day, about $8 a month at most. Pro questions are never capped,
+question after an hour with none). `FREE_QUESTIONS_DAILY_CAP` limits *free* AI
+questions for all visitors together; its launch default is 100 a day (in `backend/plans.py`), about $30 a month at
+most. Set the variable in Render → Environment to change it (0 = no cap). Pro questions are never capped,
 since each $9 subscription pays for ~900 questions. When the cap is reached, visitors see a friendly
 "come back tomorrow, or go Pro" message. Raise the cap in Render → Environment as revenue comes in.
 Signed-out visitors together get at most `ANON_QUESTIONS_DAILY_CAP=10` of those a day, after which they are asked
@@ -78,7 +79,10 @@ too. If you like, also turn the Data API off: Project Settings → Data API. Sig
    | `SENTRY_DSN` | see step 7, or leave empty |
 
    `ADMIN_TOKEN`, `USAGE_SALT` and `FEEDBACK_SECRET` are generated for you. `CLIENT_IP_HEADER`,
-   `FREE_QUESTIONS_DAILY_CAP` and `ANON_QUESTIONS_DAILY_CAP` and `RETENTION_CLEANUP` are already set.
+   `ANON_QUESTIONS_DAILY_CAP`, `RETENTION_CLEANUP` and the database pool sizes are already set;
+   `FREE_QUESTIONS_DAILY_CAP` uses its launch default (100/day) unless you add it. `REDIS_URL` is optional:
+   paste an Upstash Redis (free tier) `rediss://` URL so the per-minute rate limits are shared by every worker
+   and survive redeploys; without it each worker counts on its own.
 
    **About `SUPABASE_SERVICE_ROLE_KEY`:** it lets the server delete a user's sign-in account when they
    use "Delete my account". It can read and change everything in your Supabase project, so it goes
@@ -201,5 +205,8 @@ Redirect URLs, the Stripe webhook URL, and the Google consent screen links.
     the `query_logs` table for `/admin`.
   - Planner SQL runs as the `planner_ro` database role, created at startup, which can read only the college-data
     tables. If the logs say "Could not set up the planner_ro role", the database user lacks CREATEROLE.
-- **Growing:** raise `FREE_QUESTIONS_DAILY_CAP` as Pro revenue comes in. If the database passes ~400 MB,
+- **Growing:** raise `FREE_QUESTIONS_DAILY_CAP` as Pro revenue comes in. For ~1,000 users switch the web service to
+  **Standard** (2 GB): the server starts 3 worker processes by itself (`backend/serve.py`; `WEB_CONCURRENCY`
+  overrides), each with up to `DB_POOL_MAX` (4) database connections, so 12 in total, under the 15 that
+  Supabase's session pooler allows. If the database passes ~400 MB,
   lower `PROGRAM_YEARS` to 2 when copying, or move to Supabase Pro.

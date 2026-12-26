@@ -17,6 +17,7 @@ import os
 import re
 import threading
 import time
+from contextlib import contextmanager
 
 try:
     import psycopg2
@@ -107,17 +108,69 @@ def backend() -> str:
 # using get_db_connection() / conn.close() (or `with get_db_connection() as conn`) as before:
 # close() and leaving the `with` block hand the connection back to the pool.
 
+# Sizing (per server process; multiply by WEB_CONCURRENCY for the whole app):
+#   DB_POOL_SIZE   idle connections kept open for reuse (default 8)
+#   DB_POOL_MAX    connections open at once; more requests wait for one (default 10, 0 = no cap)
+#   DB_POOL_TIMEOUT seconds a request waits for a free connection before failing (default 10)
+# Keep WEB_CONCURRENCY x DB_POOL_MAX under the database's connection limit (Supabase's session pooler
+# allows 15 clients on the free and smallest paid plans, so 3 workers x 4 = 12 leaves room for scripts).
 POOL_SIZE = int(os.getenv("DB_POOL_SIZE", "8"))
+POOL_MAX = int(os.getenv("DB_POOL_MAX", "10"))
+POOL_TIMEOUT_S = float(os.getenv("DB_POOL_TIMEOUT", "10"))
 STALE_AFTER_S = 60  # an idle connection is checked with SELECT 1 before reuse
 
 
+class PoolExhausted(psycopg2.OperationalError):
+    """Every connection this process may open is in use, and none came back within DB_POOL_TIMEOUT."""
+
+
 class _Pool:
-    def __init__(self, size: int):
+    def __init__(self, size: int, max_open: int = 0, timeout: float = 10.0):
         self._size = size
         self._idle: list[tuple[object, float]] = []  # (connection, returned at)
         self._lock = threading.Lock()
+        self._permits = threading.BoundedSemaphore(max_open) if max_open > 0 else None
+        self._timeout = timeout
+        # Connections each thread holds. A thread that already holds one may open another without waiting
+        # (nested queries), so it can never wait on itself.
+        self._held: dict[int, int] = {}
+
+    def _acquire(self) -> tuple[int, bool] | None:
+        """A ticket (thread id, took a permit) for one connection; waits while the cap is reached."""
+        if self._permits is None:
+            return None
+        thread = threading.get_ident()
+        with self._lock:
+            nested = self._held.get(thread, 0) > 0
+        if not nested and not self._permits.acquire(timeout=self._timeout):
+            raise PoolExhausted("database busy: every connection is in use, please try again")
+        with self._lock:
+            self._held[thread] = self._held.get(thread, 0) + 1
+        return thread, not nested
+
+    def _release(self, ticket: tuple[int, bool] | None) -> None:
+        if ticket is None:
+            return
+        thread, permit = ticket
+        with self._lock:
+            left = self._held.get(thread, 0) - 1
+            if left > 0:
+                self._held[thread] = left
+            else:
+                self._held.pop(thread, None)
+        if permit:
+            self._permits.release()
 
     def take(self):
+        """(connection, ticket); give both back with give_back()."""
+        ticket = self._acquire()
+        try:
+            return self._take(), ticket
+        except BaseException:
+            self._release(ticket)
+            raise
+
+    def _take(self):
         while True:
             with self._lock:
                 conn, returned_at = self._idle.pop() if self._idle else (None, 0.0)
@@ -135,7 +188,13 @@ class _Pool:
             except psycopg2.Error:
                 _close_quietly(conn)
 
-    def give_back(self, conn) -> None:
+    def give_back(self, conn, ticket: tuple[int, bool] | None = None) -> None:
+        try:
+            self._keep(conn)
+        finally:
+            self._release(ticket)
+
+    def _keep(self, conn) -> None:
         if conn.closed:
             return
         try:
@@ -166,14 +225,15 @@ def _close_quietly(conn) -> None:
         pass
 
 
-_pool = _Pool(POOL_SIZE)
+_pool = _Pool(POOL_SIZE, POOL_MAX, POOL_TIMEOUT_S)
 
 
 class PooledConnection:
     """A psycopg2 connection that goes back to the pool on close() or at the end of a `with` block."""
 
-    def __init__(self, conn):
+    def __init__(self, conn, ticket: tuple[int, bool] | None = None):
         self._conn = conn
+        self._ticket = ticket
 
     def _raw(self):
         if self._conn is None:
@@ -201,7 +261,7 @@ class PooledConnection:
     def close(self) -> None:
         conn, self._conn = self._conn, None
         if conn is not None:
-            _pool.give_back(conn)
+            _pool.give_back(conn, self._ticket)
 
     def __del__(self):
         try:
@@ -210,8 +270,39 @@ class PooledConnection:
             pass
 
 
+@contextmanager
+def startup_lock(key: int = 4242001):
+    """Hold a PostgreSQL advisory lock, so several workers starting together set up tables one at a time.
+
+    Without it, parallel CREATE TABLE IF NOT EXISTS / CREATE POLICY from each uvicorn worker can fail with
+    duplicate-object errors. DuckDB (read-only) and an unreachable database just run without the lock.
+    """
+    conn = None
+    if backend() == "postgres":
+        try:
+            conn = _connect()
+            conn.autocommit = True
+            with conn.cursor() as cursor:
+                cursor.execute("SELECT pg_advisory_lock(%s)", (key,))
+        except psycopg2.Error as e:
+            logger.warning("Startup lock unavailable, continuing without it: %s", e)
+            if conn is not None:
+                _close_quietly(conn)
+            conn = None
+    try:
+        yield
+    finally:
+        if conn is not None:
+            try:
+                with conn.cursor() as cursor:
+                    cursor.execute("SELECT pg_advisory_unlock(%s)", (key,))
+            except psycopg2.Error:
+                pass
+            _close_quietly(conn)
+
+
 def get_db_connection() -> PooledConnection:
-    return PooledConnection(_pool.take())
+    return PooledConnection(*_pool.take())
 
 
 def _connect():
