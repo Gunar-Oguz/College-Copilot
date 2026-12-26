@@ -179,7 +179,9 @@ body.signed-in .sign-in-hint { display: none; }
 .support-list li { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; padding: 12px 14px; background: var(--bg-surface); border-radius: var(--r-md); }
 .support-list .support-what { display: flex; flex-direction: column; flex: 1 1 220px; line-height: 1.4; }
 .support-list .support-what span { font-size: var(--fs-sm); color: var(--text-muted); }
-.support-actions { display: flex; gap: var(--sp-2); }
+.support-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+/* Crisis actions are full-size targets on touch screens. */
+@media (pointer: coarse) { .support-actions .btn { min-height: var(--tap); padding-inline: var(--sp-4); } }
 
 /* Loading: typing dots with a status line, then a skeleton shaped like the answer */
 .loading-bubble { display: inline-flex; align-items: center; gap: var(--sp-3); align-self: flex-start; padding: 11px 16px; background: var(--bg-sunken); color: var(--text-body); border-radius: 16px 16px 16px 4px; font-size: var(--fs-sm); }
