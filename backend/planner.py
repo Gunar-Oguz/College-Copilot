@@ -268,6 +268,7 @@ RULES:
   those schools again, answer only the new QUESTION, and submit it as standalone_question.
 - If a named school can't be found or the data can't answer the question, submit cannot_answer.
   Subjective quality (best dorms, food, social life, prestige) is not in the data: cannot_answer.
+- Harmful, sexual, or personal-crisis questions must use cannot_answer, never clarify.
 
 Finish by calling submit_answer."""  # noqa: E501
 

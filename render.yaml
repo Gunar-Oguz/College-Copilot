@@ -20,6 +20,8 @@ services:
         sync: false
       - key: SUPABASE_ANON_KEY
         sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY   # server only: lets "Delete my account" remove the sign-in too
+        sync: false
       - key: APP_URL            # e.g. https://collegecopilot.onrender.com, or your own domain
         sync: false
       - key: SUPPORT_EMAIL      # shown on the Terms and Privacy pages
@@ -40,5 +42,7 @@ services:
         value: cf-connecting-ip
       - key: FREE_QUESTIONS_DAILY_CAP   # budget guard: free AI questions per day, all visitors together
         value: "25"                     # ~$0.01 each, so at most ~$8/month; raise it as Pro revenue comes in
+      - key: RETENTION_CLEANUP  # deletes old question logs, feedback and counts daily (see privacy policy)
+        value: "on"
       - key: DB_POOL_SIZE
         value: "8"

@@ -29,7 +29,7 @@ MEMORY_CHARS = 300  # an answer's summary is cut to about this length
 
 class AskResponse(BaseModel):
     question: str
-    kind: str  # "result", "clarify", "cannot_answer" or "no_results"
+    kind: str  # "result", "clarify", "cannot_answer", "no_results", "limit" or "support"
     response: str  # short text answer (summary, clarifying question, or "I don't know")
     blocks: list[dict] = []
     notes: list[str] = []  # guardrail notes, e.g. what a "ranking" is ordered by
@@ -215,7 +215,8 @@ def memory_of(response: AskResponse, rows: list[dict]) -> str:
 def answer_question(question: str, history: list[dict] | None = None) -> tuple[AskResponse, list[dict], str]:
     """The answer, the rows behind it, and the SQL or tool call that produced them."""
     answer = plan_answer(question, history)
-    logger.info("Plan: kind=%s trace=%s", answer.kind, answer.trace)
+    # Tool names only: the full trace (stored in query_logs) can quote the question.
+    logger.info("Plan: kind=%s tools=%s", answer.kind, [t.split("(", 1)[0] for t in answer.trace])
     trace = "\n".join(answer.trace)
     if answer.kind == "cannot_answer":
         school_ids = answer.school_ids or schools_named_in(question)

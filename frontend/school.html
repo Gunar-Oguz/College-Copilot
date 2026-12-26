@@ -84,6 +84,8 @@
     .review:first-child { border-top: none; }
     .review p { font-size: 0.9rem; line-height: 1.5; white-space: pre-wrap; word-break: break-word; margin-top: 4px; }
     .review .when { font-size: 0.75rem; color: var(--muted); margin-left: 6px; }
+    .review .report-review { font-size: 0.75rem; color: var(--muted); margin-left: 8px; }
+    .review-note { font-size: 0.8rem; color: var(--muted); line-height: 1.4; }
     .review-form { display: flex; flex-direction: column; gap: 10px; background: var(--surface-2); border-radius: 12px; padding: 14px; }
     .star-input { display: flex; flex-direction: row-reverse; justify-content: flex-end; gap: 4px; }
     .star-input input { position: absolute; opacity: 0; width: 1px; height: 1px; }
@@ -322,6 +324,7 @@
       const starsInput = [5, 4, 3, 2, 1].map(n => `<input type="radio" name="rating" id="star${n}" value="${n}" ${r.rating === n ? "checked" : ""}>
           <label for="star${n}" title="${n} star${n > 1 ? "s" : ""}">★</label>`).join("");
       return `<form class="review-form" id="review-form">
+        <p class="review-note">Reviews are public. Don't include names, contact details or anything personal.</p>
         <div class="row"><div class="star-input" role="radiogroup" aria-label="Your rating">${starsInput}</div></div>
         <textarea id="review-text" maxlength="2000" placeholder="What should other families know? (optional)" aria-label="Your review">${escapeHtml(r.review_text || "")}</textarea>
         <div class="row">
@@ -337,15 +340,20 @@
       const summary = r.count
         ? `<div class="rating-summary"><b>${Number(r.average).toFixed(1)}</b>${stars(r.average)}<span class="muted">${r.count} review${r.count === 1 ? "" : "s"}</span></div>`
         : `<p class="muted">No reviews yet. Be the first to share what it's like.</p>`;
-      const list = r.recent.map(x => `<div class="review">${stars(x.rating)}<span class="when">${escapeHtml(fmt.date(x.created_at))}</span>
+      const report = x => (session && x.id
+        ? `<button type="button" class="link-btn report-review" data-review-id="${Number(x.id)}">Report</button>` : "");
+      const list = r.recent.map(x => `<div class="review">${stars(x.rating)}<span class="when">${escapeHtml(fmt.date(x.created_at))}</span>${report(x)}
           ${x.review_text ? `<p>${escapeHtml(x.review_text)}</p>` : ""}</div>`).join("");
+      const mine = myReview && myReview.status && myReview.status !== "published"
+        ? `<p class="muted small">${myReview.status === "pending" ? "Your review will appear after a quick check." : "Your review isn't shown publicly right now."}</p>`
+        : "";
       const locked = r.locked
         ? `<div class="locked-feature"><span class="lock">🔒</span><span><b>${r.locked} more review${r.locked === 1 ? "" : "s"}</b> with Pro</span>
              <a href="/pricing">Upgrade</a></div>`
         : "";
       return `<section class="panel" id="reviews"><div class="panel-head"><h3>Reviews</h3>
           <button type="button" class="pill" id="write-review">${myReview ? "Edit your review" : "Write a review"}</button></div>
-        ${summary}<div id="review-form-slot"></div><div>${list}</div>${locked}
+        ${summary}${mine}<div id="review-form-slot"></div><div>${list}</div>${locked}
       </section>`;
     }
 
@@ -476,6 +484,17 @@
         document.querySelector("#review-form input:checked, #review-form input")?.focus();
       }
       if (event.target.closest("#cancel-review")) document.getElementById("review-form-slot").innerHTML = "";
+      const reportBtn = event.target.closest(".report-review");
+      if (reportBtn) {
+        if (!confirm("Report this review? We'll check it and remove it if it breaks our rules.")) return;
+        try {
+          await api(`/api/reviews/${reportBtn.dataset.reviewId}/report`, { method: "POST" });
+          reportBtn.replaceWith(Object.assign(document.createElement("span"), {
+            className: "when", textContent: "Thanks, we'll review it" }));
+          showToast("Thanks, we'll review it");
+        } catch (err) { if (err.message !== "signed out") showToast(err.message); }
+        return;
+      }
       if (event.target.closest("#delete-review")) {
         try {
           await api(`/me/reviews/${schoolId}`, { method: "DELETE" });
@@ -496,7 +515,7 @@
           method: "PUT", body: JSON.stringify({ rating, review_text: document.getElementById("review-text").value }),
         });
         myReview = saved.review;
-        showToast("Thanks for your review!");
+        showToast(myReview.status === "pending" ? "Thanks! Your review will appear after a quick check." : "Thanks for your review!");
         await loadProfile();
       } catch (err) { if (err.message !== "signed out") showToast(err.message); }
     });

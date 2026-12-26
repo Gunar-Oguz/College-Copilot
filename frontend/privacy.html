@@ -37,34 +37,42 @@
       <p class="updated">Last updated: December 2026</p>
 
       <p class="summary-box"><strong>The short version:</strong> We collect only what we need to run CollegeCopilot.
-        We never sell your data. You can ask us to delete your account and data at any time.</p>
+        We never sell your data. You can delete your account and everything in it yourself, any time, from the account
+        menu.</p>
 
       <h3>What we collect</h3>
       <ul>
-        <li><strong>Account information:</strong> your email address. If you sign in with Google, we also receive your
-          name and profile picture from Google.</li>
-        <li><strong>What you save:</strong> your saved schools, private notes, reviews and application checklists.</li>
+        <li><strong>Account information:</strong> your email address, and when you agreed to our terms and confirmed
+          your age. If you sign in with Google, we also receive your name and profile picture from Google.</li>
+        <li><strong>What you save:</strong> your saved schools, private notes and application checklists.</li>
+        <li><strong>Reviews:</strong> your star rating and review text, shown publicly without your name or email.
+          If other users report a review, we record who reported it (to allow one report per person) so we can
+          moderate it.</li>
         <li><strong>Your profile (Pro, optional):</strong> scores, GPA, family income, budget, intended major, home
           state and size preference, only if you enter them for the "Why this school?" fit analysis. You can change or
           clear them any time.</li>
         <li><strong>Subscription details:</strong> your plan, billing status and renewal date. Payments are handled by
           Stripe; we never see or store your card number.</li>
-        <li><strong>Daily question counts:</strong> how many questions you've asked today, to apply the free limit. For
-          visitors who aren't signed in, we count by a scrambled (hashed) version of the IP address, never the address
-          itself.</li>
+        <li><strong>Daily counts:</strong> how many questions you've asked (and reviews you've posted) today, to apply
+          the daily limits. For visitors who aren't signed in, we count by a scrambled (hashed) version of the IP
+          address, never the address itself.</li>
         <li><strong>Search questions:</strong> the questions you ask, the answers we give and how long they took. These
           are stored <em>without</em> your account or email, so they aren't linked to you. Please don't type personal
-          details (like your name, address or test scores) into questions.</li>
+          details (like your name, address or test scores) into questions. If a message sounds like someone may be
+          in crisis, we show support resources and store only the words "[support message]", not what was typed.</li>
         <li><strong>Feedback:</strong> your 👍 / 👎 on answers, saved with the question and answer, also without your
           account.</li>
+        <li><strong>Account deletion requests:</strong> if your sign-in account can't be removed automatically when you
+          delete your account, we keep your account's ID number (not your email) until we remove it by hand.</li>
       </ul>
-      <p>We don't use analytics or advertising trackers.</p>
+      <p>We don't use analytics or advertising trackers. Our server logs record errors and timings, not the questions
+        you ask.</p>
 
       <h3>How we use it</h3>
       <ul>
         <li>To run your account and show your saved schools, notes and reviews.</li>
         <li>To improve CollegeCopilot, for example by finding questions it answers badly and fixing them.</li>
-        <li>To keep the service safe and prevent abuse.</li>
+        <li>To keep the service safe and prevent abuse, including moderating reviews.</li>
       </ul>
 
       <h3>What we don't do</h3>
@@ -84,11 +92,14 @@
         <li><strong>Supabase</strong>: sign-in and account management (stores your email and login details), and
           the database that holds your saved schools, notes, reviews and settings.</li>
         <li><strong>Render</strong>: hosts the website.</li>
-        <li><strong>Anthropic</strong>: the AI that reads your question and writes answers. Your question text is sent
-          to Anthropic to generate the answer; your account details are not.</li>
+        <li><strong>Anthropic</strong>: the AI that reads your question and writes answers. The text of your question
+          (and, in a conversation, your recent earlier questions) is sent to Anthropic to generate the answer; your
+          account details are not. For the Pro "Why this school?" summary, Anthropic receives only the school's name
+          and the ratings of each check (for example "cost: good, admission: reach"), never your scores, GPA, family
+          income or budget.</li>
         <li><strong>Google</strong>: only if you choose "Continue with Google."</li>
         <li><strong>Sentry</strong>: receives technical error reports (what went wrong in our code) so we can fix bugs.
-          We don't send your account details or email with them.</li>
+          They don't include your account details, email, sign-in token, cookies or what you typed.</li>
         <li><strong>Stripe</strong>: processes Pro subscription payments and stores your payment details. See
           <a href="https://stripe.com/privacy" target="_blank" rel="noopener">Stripe's privacy policy</a>.</li>
         <li><strong>Wikimedia Commons</strong> and <strong>jsDelivr</strong>: your browser loads campus photos and our
@@ -97,19 +108,41 @@
 
       <h3>How long we keep it</h3>
       <ul>
-        <li>Account data (email, saved schools, notes, reviews, checklists, profile) is kept until you ask us to delete it.</li>
-        <li>Billing records are kept as long as required for tax and accounting.</li>
-        <li>Daily question counts are only needed for the current day.</li>
-        <li>Search questions and feedback, which aren't linked to your account, are kept to improve the service.</li>
+        <li>Account data (email, saved schools, notes, reviews, checklists, profile) is kept until you delete your
+          account.</li>
+        <li>Search questions and feedback are deleted automatically after <strong>90 days</strong>.</li>
+        <li>Daily question and review counts are deleted after <strong>2 days</strong>.</li>
+        <li>Review reports are deleted after 1 year.</li>
+        <li>Stripe keeps payment records as long as the law requires for tax and accounting.</li>
       </ul>
 
-      <h3>Your rights</h3>
-      <p>You can ask us to show you, correct, or delete your account data at any time. Email us from the address on your
-        account and we'll take care of it. Deleting your account removes your email, saved schools, notes and reviews.</p>
+      <h3>Deleting your account</h3>
+      <p>You can delete your account yourself: sign in, open the account menu (your picture or initial at the top
+        right) and choose <strong>Delete my account</strong>. It takes effect right away and deletes:</p>
+      <ul>
+        <li>your saved schools, notes, application checklists, reviews, reports you made and student profile;</li>
+        <li>your plan record and daily counts;</li>
+        <li>your Pro subscription, which is cancelled, and your customer record at Stripe, which is deleted (Stripe
+          may keep records of past payments as the law requires);</li>
+        <li>your sign-in account at Supabase (email, password or Google link).</li>
+      </ul>
+      <p>Search questions and feedback aren't linked to your account, so they can't be found by account; they are
+        deleted after 90 days.</p>
 
-      <h3>Children</h3>
-      <p>CollegeCopilot isn't meant for children under 13, and we don't knowingly collect their information. If you
-        think a child under 13 has created an account, contact us and we'll delete it.</p>
+      <h3>Your rights</h3>
+      <p>You can also ask us to show you, correct, or delete your data at any time. Email us from the address on your
+        account and we'll take care of it.</p>
+
+      <h3>Children and teens</h3>
+      <p>CollegeCopilot is made for high school students, parents and counselors. It isn't meant for children under
+        13, and we don't knowingly collect their information. When creating an account, users confirm they are 13
+        or older and, if under 18, that a parent or guardian knows they use CollegeCopilot. Buying Pro requires being
+        18 or older or having a parent's or guardian's permission. If you think a child under 13 has created an
+        account, contact us and we'll delete it.</p>
+      <p>To keep reviews safe, reviews with emails, phone numbers, links or social media handles, or with offensive
+        language, are refused; reviews that name a teacher, coach or other person are held until we check them.
+        Anyone signed in can report a review, and reported reviews are hidden after a few reports until we look at
+        them.</p>
 
       <h3>Changes</h3>
       <p>If we change this policy, we'll update the date at the top. If a change is significant, we'll let account

@@ -6,6 +6,7 @@ import secrets
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
+from urllib.parse import quote
 
 import anthropic
 import psycopg2
@@ -14,14 +15,16 @@ from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+import accounts
 import admin_page
 import app_logs
 import billing
+import moderation
 import photos
 import plans
 import pro_features
@@ -38,7 +41,7 @@ from answering import (  # noqa: F401 (re-exported: tests and evals use main.<na
     vague_response,
 )
 from database import execute_sql, get_latest_year, restrict_public_api
-from guardrails import VAGUE_MESSAGE, is_vague  # noqa: F401
+from guardrails import SUPPORT_MESSAGE, VAGUE_MESSAGE, is_crisis, is_vague  # noqa: F401
 from school_profile import compare_schools, school_basics, school_profile, search_schools
 
 logging.basicConfig(level=logging.INFO)
@@ -51,10 +54,24 @@ FRONTEND_DIR = ROOT_DIR / "frontend"
 load_dotenv(BASE_DIR / ".env")
 load_dotenv(ROOT_DIR / ".env")
 
+
+def scrub_sentry_event(event: dict, _hint=None) -> dict:
+    """Error reports carry the code location only: no request body, cookies, query string or sign-in token."""
+    request = event.get("request")
+    if isinstance(request, dict):
+        for key in ("data", "cookies", "query_string", "env"):
+            request.pop(key, None)
+        headers = request.get("headers")
+        if isinstance(headers, dict):
+            request["headers"] = {k: v for k, v in headers.items() if k.lower() not in ("authorization", "cookie")}
+    return event
+
+
 if os.getenv("SENTRY_DSN"):  # optional error alerts (Sentry's free plan is enough)
     import sentry_sdk
 
     sentry_sdk.init(dsn=os.environ["SENTRY_DSN"], send_default_pii=False, traces_sample_rate=0.0,
+                    include_local_variables=False, max_request_body_size="never", before_send=scrub_sentry_event,
                     environment=os.getenv("SENTRY_ENVIRONMENT", "production"))
 
 @asynccontextmanager
@@ -65,10 +82,14 @@ async def lifespan(_app: FastAPI):
         photos.ensure_photo_table()
         plans.ensure_plan_tables()
         pro_features.ensure_pro_tables()
+        accounts.ensure_account_tables()
         restrict_public_api()
     except psycopg2.Error as e:
         logger.error("Could not create user or log tables: %s", e)
+    stop_cleanup = accounts.start_cleanup_thread()  # retention: daily, from startup
     yield
+    if stop_cleanup:
+        stop_cleanup.set()
 
 
 app = FastAPI(title="CollegeCopilot", lifespan=lifespan)
@@ -176,13 +197,16 @@ def ask(request: AskRequest, http: Request, authorization: str | None = Header(d
     if not question:
         raise HTTPException(status_code=400, detail="Question cannot be empty")
 
-    logger.info("Question: %s", question)
+    # Questions are not written to the server log (they go to query_logs, kept 90 days).
     started = time.monotonic()
     if is_vague(question):  # answered without the AI, so it doesn't count toward the daily limit
         response = vague_response(question)
         response.log_id = _log(question, None, response.response, started, "clarify")
         response.memory = response.response
         return response
+    if is_crisis(question):  # crisis resources, without the AI or the daily limit; the text isn't stored
+        _log("[support message]", None, "[support message]", started, "support")
+        return AskResponse(question=question, kind="support", response=SUPPORT_MESSAGE)
     user_id = _optional_user_id(authorization)
     pro = plans.is_pro(user_id)
     limit = None if pro else plans.FREE_DAILY_QUESTIONS
@@ -232,16 +256,49 @@ def feedback(request: FeedbackRequest):
     return {"saved": True}
 
 
-@app.get("/admin", response_class=HTMLResponse)
-def admin(http: Request, token: str | None = Query(default=None)):
-    """Usage dashboard at /admin?token=ADMIN_TOKEN. Without ADMIN_TOKEN it only opens on this computer."""
+def _check_admin(http: Request, token: str | None) -> None:
     expected = os.getenv("ADMIN_TOKEN")
     if expected:
         if not token or not secrets.compare_digest(token, expected):
             raise HTTPException(status_code=401, detail="Admin token required")
     elif not _is_local_request(http):
         raise HTTPException(status_code=401, detail="Admin token required")
-    return admin_page.render(app_logs.admin_stats())
+
+
+@app.get("/admin", response_class=HTMLResponse)
+def admin(http: Request, token: str | None = Query(default=None)):
+    """Usage dashboard at /admin?token=ADMIN_TOKEN. Without ADMIN_TOKEN it only opens on this computer."""
+    _check_admin(http, token)
+    stats = app_logs.admin_stats()
+    try:
+        stats["reviews"] = user_data.reviews_for_moderation()
+        stats["deletion_requests"] = accounts.pending_deletion_requests()
+    except psycopg2.Error as e:
+        logger.error("Moderation lists unavailable: %s", e)
+    return admin_page.render(stats, token)
+
+
+def _back_to_admin(token: str | None) -> RedirectResponse:
+    return RedirectResponse("/admin" + (f"?token={quote(token)}" if token else ""), status_code=303)
+
+
+@app.post("/admin/reviews/{review_id}")
+def moderate_review(review_id: int, http: Request, status: str = Query(...), token: str | None = Query(default=None)):
+    """Approve (published) or hide a review from the admin page."""
+    _check_admin(http, token)
+    if status not in ("published", "hidden"):
+        raise HTTPException(status_code=400, detail="status must be published or hidden")
+    if not user_data.set_review_status(review_id, status):
+        raise HTTPException(status_code=404, detail="Review not found")
+    return _back_to_admin(token)
+
+
+@app.post("/admin/deletion-requests/{user_id}")
+def resolve_deletion_request(user_id: str, http: Request, token: str | None = Query(default=None)):
+    """Mark a manual account deletion as done (after deleting the user in Supabase)."""
+    _check_admin(http, token)
+    accounts.resolve_deletion_request(user_id)
+    return _back_to_admin(token)
 
 
 def _is_local_request(http: Request) -> bool:
@@ -384,6 +441,9 @@ def get_my_review(unitid: int, authorization: str | None = Header(default=None))
     return {"review": user_data.my_review(_user_id(authorization), unitid)}
 
 
+REVIEWS_PER_DAY = 10  # new or edited reviews per user
+
+
 @app.put("/me/reviews/{unitid}")
 def put_my_review(unitid: int, request: ReviewRequest, authorization: str | None = Header(default=None)):
     user_id = _user_id(authorization)
@@ -392,9 +452,24 @@ def put_my_review(unitid: int, request: ReviewRequest, authorization: str | None
     text = request.review_text.strip()
     if len(text) > user_data.REVIEW_TEXT_MAX:
         raise HTTPException(status_code=400, detail="Review is too long (2,000 characters max)")
+    error, status = moderation.check_review(text)
+    if error:
+        raise HTTPException(status_code=400, detail=error)
     if not school_basics([unitid]):
         raise HTTPException(status_code=404, detail="School not found")
-    return {"review": user_data.save_review(user_id, unitid, request.rating, text)}
+    allowed, _ = plans.consume_question(accounts.review_usage_key(user_id), REVIEWS_PER_DAY)
+    if not allowed:
+        raise HTTPException(status_code=429, detail=f"You can post or edit up to {REVIEWS_PER_DAY} reviews a day. "
+                                                    "Please try again tomorrow.")
+    return {"review": user_data.save_review(user_id, unitid, request.rating, text, status)}
+
+
+@app.post("/api/reviews/{review_id}/report")
+def report_review(review_id: int, authorization: str | None = Header(default=None)):
+    """Flag a review for the admin (one report per user); hidden automatically after 3 reports."""
+    if not user_data.report_review(_user_id(authorization), review_id):
+        raise HTTPException(status_code=404, detail="Review not found")
+    return {"reported": True}
 
 
 @app.delete("/me/reviews/{unitid}")
@@ -461,6 +536,21 @@ def create_checkout_session(http: Request, authorization: str | None = Header(de
 @app.post("/api/billing-portal")
 def billing_portal(http: Request, authorization: str | None = Header(default=None)):
     return {"url": _billing_call(billing.create_portal_session, _user_id(authorization), _origin(http))}
+
+
+@app.delete("/me/account")
+def delete_my_account(authorization: str | None = Header(default=None)):
+    """Delete the signed-in user's account: cancel Pro and the Stripe customer, all app data, the sign-in."""
+    user_id = _user_id(authorization)
+    if hasattr(billing, "delete_customer_billing"):
+        _billing_call(billing.delete_customer_billing, user_id)
+    elif plans.is_pro(user_id):
+        _billing_call(billing.cancel_subscription, user_id)
+    accounts.delete_app_data(user_id)
+    auth_deleted = accounts.delete_auth_user(user_id)
+    user_data.forget_user(user_id)
+    logger.info("Account deleted (sign-in removed: %s)", auth_deleted)
+    return {"deleted": True, "sign_in_deleted": auth_deleted}
 
 
 @app.post("/api/cancel-subscription")
