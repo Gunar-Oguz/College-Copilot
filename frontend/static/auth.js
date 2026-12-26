@@ -369,7 +369,7 @@ function updatePlanUI() {
   const skip = ["/", "/pricing"].includes(location.pathname);
   if (account && !skip && !document.getElementById("upgrade-btn")) {
     account.insertAdjacentHTML("afterbegin",
-      `<a class="header-btn upgrade-btn" id="upgrade-btn" href="/pricing" aria-label="Upgrade to Pro"><span aria-hidden="true">⚡</span><span class="btn-label"> Upgrade</span></a>`);
+      `<a class="header-btn upgrade-btn" id="upgrade-btn" href="/pricing" aria-label="Upgrade to Pro"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/></svg><span class="btn-label">Upgrade</span></a>`);
   }
   const upgrade = document.getElementById("upgrade-btn");
   if (upgrade) upgrade.hidden = isPro();
@@ -916,16 +916,58 @@ function currentTab() {
   return null;  // school profiles: no tab is current
 }
 
+// Icons for the mobile menu (24px grid, 1.75 stroke: see docs/design/DESIGN_SYSTEM.md, Iconography).
+const NAV_ICONS = {
+  ask: '<path d="M20 11.5a7.5 7.5 0 0 1-11 6.6L4 19.5l1.4-4.6A7.5 7.5 0 1 1 20 11.5z"/>',
+  lists: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
+  compare: '<path d="M12 4v16M6 8l-3 6a3 3 0 0 0 6 0zM18 8l-3 6a3 3 0 0 0 6 0zM6 8h12"/>',
+  saved: '<path d="M12 20s-7-4.4-8.6-8.7C2.2 8 4 5 7.2 5c2 0 3.4 1.1 4.8 2.7C13.4 6.1 14.8 5 16.8 5 20 5 21.8 8 20.6 11.3 19 15.6 12 20 12 20z"/>',
+  pricing: '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><path d="M8 8h.01"/>',
+};
+const navIcon = key => NAV_ICONS[key]
+  ? `<svg class="nav-icon icon" viewBox="0 0 24 24" aria-hidden="true">${NAV_ICONS[key]}</svg>` : "";
+
 function renderAppNav() {
   const inner = document.querySelector("header .header-inner");
   const appPage = ["/chat", "/lists", "/compare", "/pricing"].includes(location.pathname) || location.pathname.startsWith("/school/");
   if (!inner || !appPage || document.getElementById("app-nav")) return;
-  const tabs = NAV_TABS.map(tab => `<a href="${tab.href}" data-tab="${tab.key}">${tab.label}${
+  const tabs = NAV_TABS.map(tab => `<a href="${tab.href}" data-tab="${tab.key}">${navIcon(tab.key)}<span>${tab.label}</span>${
     tab.key === "saved" ? `<span class="saved-count" id="saved-count" hidden>0</span>` : ""}</a>`).join("");
   const brand = inner.querySelector(".brand") || inner.querySelector("div");
   brand.insertAdjacentHTML("afterend", `<nav class="app-nav" id="app-nav" aria-label="Main">${tabs}</nav>`);
   document.body.classList.add("has-app-nav");
   updateNavActive();
+}
+
+// Phones and small tablets: the main navigation opens from a menu button as a sheet under the header.
+function renderNavToggle() {
+  const inner = document.querySelector("header .header-inner");
+  const nav = inner?.querySelector(".app-nav, .site-nav");
+  if (!nav || document.getElementById("nav-toggle")) return;
+  if (!nav.id) nav.id = "site-nav";
+  inner.insertAdjacentHTML("beforeend", `<button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false"
+      aria-controls="${nav.id}" aria-label="Menu">
+      <svg class="icon when-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      <svg class="icon when-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>`);
+  const toggle = document.getElementById("nav-toggle");
+  const setOpen = open => {
+    document.body.classList.toggle("nav-open", open);
+    toggle.setAttribute("aria-expanded", String(open));
+  };
+  toggle.addEventListener("click", () => {
+    const open = !document.body.classList.contains("nav-open");
+    setOpen(open);
+    if (open) nav.querySelector("a")?.focus();
+  });
+  nav.addEventListener("click", event => { if (event.target.closest("a")) setOpen(false); });
+  document.addEventListener("click", event => {
+    if (document.body.classList.contains("nav-open") && !event.target.closest("header")) setOpen(false);
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && document.body.classList.contains("nav-open")) { setOpen(false); toggle.focus(); }
+  });
+  window.matchMedia("(min-width: 861px)").addEventListener("change", event => { if (event.matches) setOpen(false); });
 }
 
 function updateNavActive() {
@@ -947,6 +989,7 @@ document.addEventListener("click", event => {
 });
 window.addEventListener("hashchange", updateNavActive);
 renderAppNav();
+renderNavToggle();
 
 document.getElementById("upgrade-close").addEventListener("click", () => document.getElementById("upgrade-dialog").close());
 document.getElementById("upgrade-later").addEventListener("click", () => document.getElementById("upgrade-dialog").close());
