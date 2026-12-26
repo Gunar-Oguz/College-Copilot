@@ -1097,6 +1097,8 @@ dialog.upgrade .upgrade-list li::before {
 }
 .skip-link:focus { top: 12px; outline: 3px solid var(--focus-ring); outline-offset: 2px; }
 main:focus { outline: none; }
+/* In-page links land below the sticky header. */
+[id] { scroll-margin-top: calc(var(--header-h) + 16px); }
 /* A clear focus ring for every control used from the keyboard (WCAG 2.4.7 / 2.4.11 / 2.4.13). */
 a:focus-visible, button:focus-visible, summary:focus-visible, select:focus-visible, textarea:focus-visible,
 input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible, [tabindex]:focus-visible {
