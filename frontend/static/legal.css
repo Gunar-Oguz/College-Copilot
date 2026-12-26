@@ -28,7 +28,7 @@ body.page > main { flex: 1 0 auto; }
 }
 .toc ol a:hover { color: var(--text-strong); border-left-color: var(--border-strong); }
 .toc ol a[aria-current="true"] { color: var(--primary-text); border-left-color: var(--primary); font-weight: 600; }
-.toc-other { font-size: var(--fs-sm); font-weight: 600; }
+.toc-other { font-size: var(--fs-sm); font-weight: 600; display: inline-flex; align-items: center; min-height: var(--tap-min); }
 
 /* Reading column */
 .legal { max-width: 760px; font-size: 1.0625rem; line-height: 1.7; color: var(--text-body); display: flex; flex-direction: column; gap: var(--sp-5); }
