@@ -14,6 +14,9 @@ data/*
 !data/school_deadlines.csv
 !data/school_deadlines_changes.csv
 !data/state_aid_programs.csv
+!data/cds_admissions.csv
+!data/cds_aid.csv
+!data/cds_review.csv
 
 # Environment
 .env

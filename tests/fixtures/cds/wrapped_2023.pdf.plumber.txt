@@ -1,0 +1,19 @@
+C1 First-time, first-year students
+Men Women Another Gender
+Total first-time, first-year students who
+4,819.0 6,220.0
+applied in Fall 2023
+Total first-time, first-year students admitted
+1,403.0 2,238.0
+in Fall 2023
+In-State Out-of-State International Total
+Total first-time, first-year (degree seeking) who
+703.0 6,696.0 3,640.0 11,039.0
+applied
+Total first-time, first-year (degree seeking) who
+195.0 3,083.0 363.0 3,641.0
+were admitted
+Total first-time, first-year (degree seeking)
+779.0
+enrolled 44.0 669.0 66.0
+C2. Applications: First-time, First-year Wait-Listed Students

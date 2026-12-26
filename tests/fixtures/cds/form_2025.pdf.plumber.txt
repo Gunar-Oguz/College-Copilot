@@ -1,0 +1,85 @@
+Common Data Set 2025-2026
+C1 First-time, first-year students: Provide the number of degree-seeking, first-time, first-year students who applied, were admitted, and enrolled
+(full- or part-time) in Fall 2025.
+First-Time, First-Year Student Applicants Total
+Total first-time, first-year males who applied 33,554
+Total first-time, first-year females who applied 36,042
+Total first-time, first-year students of unknown sex who applied 21
+First-Time, First-Year Student Admits Total
+Total first-time, first-year males who were admitted 29,517
+Total first-time, first-year females who were admitted 31,997
+Total first-time, first-year students of unknown sex who were admitted 19
+Total first-time, first-year males who enrolled 6,633
+Total first-time, first-year females who enrolled 7,028
+Total first-time, first-year students of unknown sex who enrolled 4
+Total full-time, first-time, first-year males who enrolled 6,584
+First-Time, First-Year Student Applicants In-State Out-of-State International Unknown Total
+Total first-time, first-year who applied 20,323 40,388 8,906 69,617
+Total first-time, first-year who were admitted 18,291 35,233 8,009 61,533
+Total first-time, first-year who enrolled 9,239 3,634 792 13,665
+C2 First-time, first-year wait-listed students
+Number of qualified applicants offered a place on waiting list: 4,571
+Number accepting a place on the waiting list: 2,100
+Number of wait-listed students admitted: 310
+C3-C5: Admission Requirements
+C10 Percent of all degree-seeking, first-time, first-year students who had high school class rank within each of the following ranges
+Percent in top tenth of high school graduating class 29.9%
+Percent in top quarter of high school graduating class 60.3%
+Percent in top half of high school graduating class 87.1% Top half +
+Percent in bottom half of high school graduating class 12.9% bottom half = 100%
+Percent in bottom quarter of high school graduating class 2.0%
+Percent of total first-time, first-year students who submitted high school class 52.0%
+C11 Percentage of all enrolled, degree-seeking, first-time, first-year students who had high school grade-point averages
+Percent who had GPA of 4.0 10.7% 7.9% 9.0%
+Percent who had GPA between 3.75 and 3.99 30.8% 25.2% 27.5%
+Percent who had GPA between 3.50 and 3.74 21.8% 22.6% 22.3%
+Percent who had GPA between 3.25 and 3.49 15.0% 19.4% 17.6%
+Percent who had GPA between 3.00 and 3.24 11.3% 14.9% 13.4%
+Percent who had GPA between 2.50 and 2.99 8.9% 9.2% 9.1%
+Percent who had GPA between 2.0 and 2.49 1.2% 0.7% 1.0%
+Percent who had GPA between 1.0 and 1.99 0.2% 0.1% 0.1%
+Percent who had GPA below 1.0 0.0% 0.0% 0.0%
+C12 Average high school GPA of all degree-seeking, first-time,
+first-year students who submitted GPA: 3.52
+Percent of total first-time, first-year students who submitted
+97.8%
+high school GPA:
+C13-C20: Admission Policies
+C21 Early Decision
+Number of early decision applications received by your institution 5,939
+Number of applicants admitted under early decision plan 1,102
+C22 Early action
+Number of early action applications received by your institution 12,000
+Number of applicants admitted under early action plan 4,000
+D1 Does your institution enroll transfer students?
+D2 Provide the number of students who applied, were admitted, and enrolled as degree-seeking transfer
+Transfer Admission Applicants Admitted Enrolled
+Males 4,069 3,662 1,864
+Females 3,576 3,280 1,811
+Total 7,648 6,945 3,677
+D3-D11: Application for Admission
+H2 Number of Enrolled Students Awarded Aid: List the number of degree-seeking full-time and less-than-full-time
+A Number of degree-seeking undergraduate students
+(CDS Item B1 if reporting on Fall 2024 cohort) 13,981 60,276 4,396
+B Number of students in line a who applied for need-
+11,339 41,163 2,260
+C Number of students in line b who were determined to
+7,712 29,331 1,870
+D Number of students in line c who were awarded any
+7,712 29,331 1,870
+E Number of students in line d who were awarded any
+7,505 27,776 1,617
+H Number of students in line d whose need was fully met
+(exclude PLUS loans, unsubsidized loans, and private 1,185 4,366 171
+I On average, the percentage of need that was met of
+62% 59% 42%
+J The average financial aid package of those in line d.
+$ 19,469 $ 17,957 $ 10,239
+Average need-based scholarship and grant award of
+K $16,089 $14,286 $7,006
+H2A Number of Enrolled Students Awarded Non-need-based Scholarships and Grants
+N Number of students in line a who had no financial need
+scholarship or grant aid (exclude those who were 5,284 20,663 207
+O Average dollar amount of institutional non-need-based
+scholarship and grant aid awarded to students in line n $10,188 $9,393 $8,284
+H4 Provide the percentage of the class

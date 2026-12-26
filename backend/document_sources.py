@@ -47,6 +47,10 @@ REFRESH_NOTES = [
     "IPEDS admissions survey (ADM). `schools.sat_average` and `schools.act_median` are the College",
     "Scorecard averages for every year.",
     "",
+    "Common Data Set details (`cds_admissions`, `cds_aid`) come from each college's own CDS file, read by two",
+    "methods and checked against IPEDS; `python scripts/cds/check_cds_urls.py` re-checks the links each year",
+    "(docs/data/COMMON_DATA_SET.md).",
+    "",
     "Production keeps every year of `schools` and the latest 4 years of `programs`",
     "(`PROGRAM_YEARS` in `scripts/copy_to_production.sh`), about 270 MB of Supabase's free 500 MB.",
 ]
