@@ -41,8 +41,10 @@ def _sign(message: str) -> str:
 
 
 def token_matches(candidate: str | None) -> bool:
+    # Pasting from a notes app often brings a trailing space or line break; the token itself has none.
     expected = admin_token()
-    return bool(expected and candidate) and secrets.compare_digest(candidate.encode(), expected.encode())
+    candidate = candidate.strip() if candidate else candidate
+    return bool(expected and candidate) and secrets.compare_digest(candidate.encode(), expected.strip().encode())
 
 
 def new_session(now: float | None = None) -> str:
