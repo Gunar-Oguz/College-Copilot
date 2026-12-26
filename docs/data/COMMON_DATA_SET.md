@@ -25,7 +25,8 @@ Both are registered in `data_sources` (data year = "2023-24 to 2026-27 (each sch
 | A CDS file found on the college's own .edu site | 323 |
 | File downloaded and readable, with section C1 | 290 |
 | Latest file is 2023-24 or newer | 258 |
-| **Passed every check and loaded** | **147** |
+| **Passed every check and loaded (December 2026 build)** | **147** |
+| **Loaded after the release-v2 fixes (see below)** | **167** (aid rows: 150) |
 
 Why the other 111 recent files were not loaded (nothing is loaded without passing):
 
@@ -39,6 +40,34 @@ Loaded CDS years: 2025-26: 98, 2024-25: 33, 2023-24: 11, 2026-27: 5. Table size 
 How full the columns are (of 147): applicants/admits 147, transfer counts 135, C7 factors 104-113, class rank 97-107,
 GPA distribution 45-67, average GPA 98, waitlist 65-74, early decision 33-46, early action 6. Aid fields: see
 `SELECT count(col) FROM cds_aid`. Empty means "not reported or not confirmed", never zero.
+
+## Release v2 changes (lead backend engineer, 2026-12-26)
+
+Rebuilt from the same downloads and the same AI extraction outputs (no new API calls, $0):
+
+- **Section-by-section postings cite the right file.** `cds_admissions.source_url` is the file that holds C1,
+  `transfer_source_url` the file that holds D2, `cds_aid.source_url` the file that holds H2 (Carnegie Mellon now cites
+  its C file, Reed and Richmond their H files). Schools with no confirmed H2 value get no `cds_aid` row (17).
+- **Internal consistency check.** The C1 residency-total row is now read even with no space after "first-year"; when
+  the gender rows and the total row of the same file differ by more than 5 students or 0.5%, applicants/admits are
+  dropped (so the school is not loaded: FAU, gender rows 43,701 vs total row 41,299). Also dropped as values: ED/EA
+  counts larger than all applicants/admits, enrolled > admitted, H2 rows that exceed the row they are part of
+  (Harvard's "need fully met" 936 > 932 aided). Every drop is listed in `data/cds_review.csv` with its reason.
+- **C1 fall must match the label.** If C1 says "enrolled ... in Fall YYYY" and YYYY is not the CDS year, the file is
+  refused (Temple: a file labelled 2026-27 whose C1 is Fall 2025).
+- **GPA: only the all-students column.** On the three-column C11 form (test submitters / non-submitters / all
+  enrolled), a single filled column is taken only when the totals row or the column positions show it is the
+  "all enrolled students" column. Dropped as submitters-only or not placeable: FIU, Georgia, Emory, NC A&T,
+  CCNY, Quinnipiac, West Chester and a few others (their GPA shows "Not reported").
+- **Newer-year-only files (the 41).** Loaded only when all of the audit conditions hold: (a) two-method agreement,
+  (b) admit rate within 8 points of IPEDS fall 2024 and applicants within 35% of IPEDS fall 2023, (c) C1 names the
+  matching fall, (d) the IPEDS name is in the file, (e) a person checked the three C1 numbers against the file
+  (`scripts/cds/hand_checked_c1.csv`, sums of gender rows and residency totals), (f) `federal_check` starts with
+  "wider tolerance". 18 of 41 added. Not added: 16 outside the tolerance or without fall 2024 data, 3 name not found,
+  1 C1 fall mismatch (Washington State), 1 methods disagree (Western Kentucky), Texas A&M-Corpus Christi (its two
+  posted versions print different C1 numbers), Wright State (the set mixes in the Lake campus file).
+- The corrected C1 reader also let 3 schools pass the strict year-aligned federal check (Iowa, Western Washington,
+  Morehead State); their C1 numbers were hand-checked too.
 
 ## Method
 

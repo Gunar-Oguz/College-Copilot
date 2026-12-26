@@ -72,6 +72,7 @@ ADM = (
         "transfer_admits",
         "transfer_enrolled",
         "federal_check",
+        "transfer_source_url",
         "source_url",
         "source_page",
         "retrieved_on",
@@ -110,7 +111,11 @@ def fmt(v):
     if v is None:
         return ""
     if isinstance(v, float):
-        return str(int(v)) if v.is_integer() else (f"{v:.4g}" if abs(v) < 1 else f"{round(v, 2):.2f}".rstrip("0").rstrip("."))
+        return (
+            str(int(v))
+            if v.is_integer()
+            else (f"{v:.4g}" if abs(v) < 1 else f"{round(v, 2):.2f}".rstrip("0").rstrip("."))
+        )
     return str(v)
 
 
@@ -139,8 +144,11 @@ for r in sorted(rows, key=lambda r: int(r["school_id"])):
     if a.get("gpa_pct_375_plus") is None and a.get("gpa_pct_4_0") is not None and a.get("gpa_pct_375_399") is not None:
         a["gpa_pct_375_plus"] = round(a["gpa_pct_4_0"] + a["gpa_pct_375_399"], 2)
     a["federal_check"] = r.get("federal_note") or ""
+    a["transfer_source_url"] = r.get("transfer_source_url") or r["source_url"]
     adm_rows.append(a)
     d = dict(base)
+    # section-by-section postings: cite the file that holds section H, not the first file of the set
+    d["source_url"] = r.get("aid_source_url") or r["source_url"]
     for out, src in AIDMAP:
         d[out] = r.get(src)
     if d.get("need_aid_awarded_ftfy") is not None and d.get("degree_seeking_ftfy"):
@@ -150,7 +158,8 @@ for r in sorted(rows, key=lambda r: int(r["school_id"])):
     for k in ("pct_ftfy_need_aid", "pct_ftfy_merit_aid_no_need"):
         if d.get(k) is not None and d[k] > 100:
             d[k] = None
-    aid_rows.append(d)
+    if any(d.get(out) is not None for out, _ in AIDMAP):
+        aid_rows.append(d)  # no row (rather than an empty one) when the file had no confirmed section H values
     for k, f in sorted(r.get("flags", {}).items()):
         review.append(
             {

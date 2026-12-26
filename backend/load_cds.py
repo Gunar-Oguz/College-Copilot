@@ -26,7 +26,7 @@ from source_data import DATA_DIR, ROOT_DIR, replace_table
 
 load_dotenv(ROOT_DIR / ".env")
 
-# A refresh that yields far fewer rows than the 147 loaded in December 2026 means the build went wrong:
+# A refresh that yields far fewer rows than the 167 (admissions) loaded in December 2026 means the build went wrong:
 # refuse to replace the tables rather than silently shrink them.
 MIN_ROWS = 100
 
@@ -64,7 +64,11 @@ COMMON_HEAD = [
     ),
 ]
 COMMON_TAIL = [
-    ("source_url", "TEXT NOT NULL", "The college's own CDS file (.edu) the values were read from"),
+    (
+        "source_url",
+        "TEXT NOT NULL",
+        "The college's own CDS file (.edu) holding the values: section C1 for cds_admissions, section H for cds_aid",
+    ),
     ("source_page", "TEXT", "The college's web page that links to the CDS file"),
     ("retrieved_on", "DATE", "Date the CDS file was downloaded and read"),
 ]
@@ -136,7 +140,13 @@ ADMISSIONS_COLUMNS = (
         (
             "federal_check",
             "TEXT",
-            "How the school's CDS admissions counts were checked against IPEDS for a matching year",
+            "How the school's CDS admissions counts were checked against IPEDS: a matching year, or 'wider tolerance' "
+            "(newest file only: admit rate within 8 points of fall 2024, applicants within 35% of fall 2023, plus a hand check of C1)",
+        ),
+        (
+            "transfer_source_url",
+            "TEXT",
+            "The CDS file holding section D2 (transfers); differs from source_url when the college posts sections separately",
         ),
     ]
     + COMMON_TAIL
@@ -248,6 +258,8 @@ def check_row(row: dict, where: str) -> None:
         raise ValueError(f"{where}: school {sid} has no source URL")
     if not (urlparse(row["source_url"]).hostname or "").endswith(".edu"):
         raise ValueError(f"{where}: school {sid} source is not a .edu site")
+    if row.get("transfer_source_url") and not (urlparse(row["transfer_source_url"]).hostname or "").endswith(".edu"):
+        raise ValueError(f"{where}: school {sid} transfer source is not a .edu site")
     for name, value in row.items():
         if value is None or isinstance(value, (str, date)):
             continue

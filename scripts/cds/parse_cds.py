@@ -122,7 +122,7 @@ def parse_c1(lines):
         totals, gender, colsum = [], {}, []
         for ln in lines:
             m = re.search(
-                r"total\s+(?:number\s+of\s+)?first-time,?\s*first-year\s+(.*?)\s*(?:who\s+)?(?:" + verb + r")\b",
+                r"total\s+(?:number\s+of\s+)?first-time,?\s*first-year\s*(.*?)\s*(?:who\s+)?(?:" + verb + r")\b",
                 ln,
                 re.I,
             )
@@ -160,8 +160,16 @@ def parse_c1(lines):
         total = None
         if totals and len(set(totals)) == 1:
             total = totals[0]
-            if gsum is not None and abs(gsum - total) > 1:
+            if gsum is not None and abs(gsum - total) > max(5, 0.005 * total):
+                # internal consistency: the gender rows and the residency/total row of the same file disagree
+                out["_c1_inconsistent_" + key] = f"gender rows sum to {gsum:.0f}, total row says {total:.0f}"
                 total = None
+            elif gsum is not None and abs(gsum - total) > 1:
+                total = gsum  # a rounding-size gap (at most 5 students or 0.5%): the gender rows are the primary item
+        elif len(set(totals)) > 1:
+            out["_c1_inconsistent_" + key] = "total rows disagree: " + ", ".join(
+                f"{t:.0f}" for t in sorted(set(totals))
+            )
         elif not totals:
             total = gsum if gsum is not None else (colsum[0] if len(set(colsum)) == 1 else None)
         if total is not None:
@@ -241,7 +249,72 @@ GPA_ROWS = [
 ]
 
 
-def parse_c11(lines, xlsx):
+THREE_COL = re.compile(r"did\s+not\s+submit|not\s+submit(ting)?\s+scores|non-?submitters?", re.I)
+
+
+def _totals_row(lines):
+    for ln in lines:
+        if re.search(r"totals?\s+should", ln, re.I):
+            return trailing(re.sub(r"=\s*100\s*%?", " ", ln))
+    return []
+
+
+def _single_column_index_from_words(files):
+    """For a one-column GPA table on the three-column form: which column (0, 1, 2) the values sit under,
+    from the x positions of the column headings and of the numbers. None when it cannot be told."""
+    for p in files:
+        pages = None
+        if os.path.exists(p + ".words.json"):
+            pages = json.load(open(p + ".words.json"))
+        elif p.endswith(".pdf"):
+            try:
+                import pdfplumber
+
+                with pdfplumber.open(p) as pdf:
+                    pages = []
+                    for page in pdf.pages[:120]:
+                        txt = page.extract_text() or ""
+                        if re.search(r"C11", txt) and re.search(r"3\.50", txt):
+                            pages.append(
+                                [
+                                    {"text": w["text"], "x0": w["x0"], "x1": w["x1"], "top": w["top"]}
+                                    for w in page.extract_words()
+                                ]
+                            )
+                        else:
+                            pages.append([])
+            except Exception:
+                pages = None
+        for words in pages or []:
+            txt = " ".join(w["text"] for w in words)
+            if "C11" not in txt or "3.50" not in txt:
+                continue
+            heads = sorted([w for w in words if re.fullmatch(r"\(?(Students|All)", w["text"])], key=lambda w: w["x0"])
+            if len(heads) < 3:
+                continue
+            heads = heads[-3:]
+            if not re.match(r"\(?All", heads[2]["text"]):
+                continue
+            centers = [(h["x0"] + h["x1"]) / 2 for h in heads]
+            label = next((w for w in words if w["text"] == "3.50"), None)
+            if not label:
+                continue
+            vals = [
+                w
+                for w in words
+                if abs(w["top"] - label["top"]) <= 4
+                and w["x0"] > label["x1"] + 20
+                and re.fullmatch(r"\d+(\.\d+)?%?", w["text"])
+            ]
+            vals = [w for w in vals if w["text"] not in ("3.74",)]
+            if len(vals) != 1:
+                continue
+            mx = (vals[0]["x0"] + vals[0]["x1"]) / 2
+            return min(range(3), key=lambda j: abs(centers[j] - mx))
+    return None
+
+
+def parse_c11(lines, xlsx, files=()):
     rows = {}
     for k, rx in GPA_ROWS:
         for ln in lines:
@@ -257,6 +330,19 @@ def parse_c11(lines, xlsx):
         return out
     widths = {len(v) for v in rows.values()}
     if widths == {1}:
+        # On the three-column form (test submitters / non-submitters / all enrolled) a lone column is only
+        # taken when it is the "all enrolled students" column; otherwise the GPA stays empty.
+        if THREE_COL.search("\n".join(lines)):
+            tot = [t for t in _totals_row(lines) if t is not None]
+            if xlsx and tot and max(tot) <= 1.01:
+                tot = [round(t * 100, 2) for t in tot]
+            is_all = len(tot) == 3 and tot[0] == 0 and tot[1] == 0 and 95 <= tot[2] <= 105
+            if not is_all and len(tot) == 3 and tot[2] == 0 and (tot[0] or tot[1]):
+                is_all = False
+            elif not is_all and not xlsx:
+                is_all = _single_column_index_from_words(files) == 2
+            if not is_all:
+                return out
         for k, v in rows.items():
             out[k] = pct_fix(v[0], xlsx)
     elif widths == {3}:
@@ -538,7 +624,7 @@ def parse(files, with_c7=True):
     c10 = region(lines, r"^\s*C10\b", r"^\s*C11\b")
     out.update(parse_c10(c10, xlsx))
     c11 = region(lines, r"^\s*C11\b", r"^\s*C12\b")
-    out.update(parse_c11(c11, xlsx))
+    out.update(parse_c11(c11, xlsx, files))
     c12 = "\n".join(region(lines, r"^\s*C12\b", r"^\s*C13\b|C13-C20|CDS-C"))
     c12v = parse_c12(c12 or text, xlsx)
     if c12v["gpa_average"] is None or c12v["gpa_submitted_pct"] is None:

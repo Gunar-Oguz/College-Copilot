@@ -31,6 +31,7 @@ def parse(name):
 
 # ---------- parser ----------
 
+
 def test_parser_reads_a_2025_26_form():
     d = parse("form_2025.pdf")
     assert (d["applicants_total"], d["admits_total"], d["enrolled_total"]) == (69617, 61533, 13665)
@@ -82,24 +83,107 @@ def test_parser_reads_spreadsheets_and_c7_columns():
 def test_c7_reader_uses_column_positions():
     def word(text, x, top):
         return {"text": text, "x0": x, "x1": x + 6 * len(text), "top": top}
-    words = [word("C7", 20, 80), word("Very", 175, 100), word("Important", 199, 100), word("Important", 260, 100),
-             word("Considered", 330, 100), word("Not", 400, 100), word("Considered", 422, 100),
-             word("Rigor", 64, 110), word("of", 96, 110), word("secondary", 110, 110), word("record", 120, 110),
-             word("X", 205, 110),
-             word("Class", 64, 117), word("rank", 98, 117), word("X", 450, 117),
-             word("Interview", 64, 124), word("X", 345, 124)]
+
+    words = [
+        word("C7", 20, 80),
+        word("Very", 175, 100),
+        word("Important", 199, 100),
+        word("Important", 260, 100),
+        word("Considered", 330, 100),
+        word("Not", 400, 100),
+        word("Considered", 422, 100),
+        word("Rigor", 64, 110),
+        word("of", 96, 110),
+        word("secondary", 110, 110),
+        word("record", 120, 110),
+        word("X", 205, 110),
+        word("Class", 64, 117),
+        word("rank", 98, 117),
+        word("X", 450, 117),
+        word("Interview", 64, 124),
+        word("X", 345, 124),
+    ]
     r = parse_cds.c7_from_words(words)
     assert r["rigor"] == "very_important" and r["class_rank"] == "not_considered" and r["interview"] == "considered"
 
 
+def test_c1_gender_rows_that_contradict_the_total_row_are_flagged():
+    # FAU 2025-26: the gender rows add up to 43,701 but the residency total row says 41,299.
+    lines = [
+        "Total first-time, first-year men who applied 16189",
+        "Total first-time, first-year women who applied 27512",
+        "Total first-time, first-year(degree-seeking) whoapplied 25020 15063 1216 41299",
+        "Total first-time, first-year men who were admitted 8686",
+        "Total first-time, first-year women who were admitted 15337",
+        "Total first-time, first-year (degree-seeking)whowere admitted 16345 6956 722 24023",
+    ]
+    d = parse_cds.parse_c1(lines)
+    assert d.get("applicants_total") is None and "_c1_inconsistent_applicants" in d
+    assert d["admits_total"] == 24023 and "_c1_inconsistent_admits" not in d
+
+
+def test_c1_rounding_size_gap_keeps_the_gender_sum():
+    lines = [
+        "Total first-time, first-year men who applied 19128",
+        "Total first-time, first-year women who applied 22122",
+        "Total first-time, first-year(degree-seeking) whoapplied 36749 2245 2253 41247",
+    ]
+    d = parse_cds.parse_c1(lines)
+    assert d["applicants_total"] == 41250 and not any(k.startswith("_c1") for k in d)
+
+
+GPA_HEAD = [
+    "C11 Percentage of all enrolled, degree-seeking, first-time, first-year students who had high school GPA",
+    "Score Range (Students who (Students who did (All enrolled",
+    "submitted scores) not submit scores) students)",
+]
+GPA_ROWS_TEXT = [
+    "Percent who had GPA of 4.0 65",
+    "Percent who had GPA between 3.75 and 3.99 14",
+    "Percent who had GPA between 3.50 and 3.74 14",
+    "Percent who had GPA between 3.25 and 3.49 5",
+    "Percent who had GPA between 3.00 and 3.24 2",
+]
+
+
+def test_single_gpa_column_from_test_submitters_is_not_taken():
+    # FIU: only the 'submitted scores' column is filled; the totals row shows it.
+    d = parse_cds.parse_c11(GPA_HEAD + GPA_ROWS_TEXT + ["Totals should = 100% 100 0 0"], False, ())
+    assert all(v is None for v in d.values())
+
+
+def test_single_gpa_column_under_all_enrolled_is_taken():
+    d = parse_cds.parse_c11(GPA_HEAD + GPA_ROWS_TEXT + ["Totals should = 100% 0 0 100"], False, ())
+    assert d["gpa_pct_4_0"] == 65 and d["gpa_pct_300_324"] == 2
+
+
+def test_single_gpa_column_that_cannot_be_placed_is_not_taken():
+    d = parse_cds.parse_c11(GPA_HEAD + GPA_ROWS_TEXT + ["Totals should = 100%"], False, ())
+    assert all(v is None for v in d.values())
+
+
+def test_hand_checked_newer_year_files_are_loaded_with_the_wider_tolerance_note():
+    with open(ROOT / "scripts" / "cds" / "hand_checked_c1.csv", newline="") as f:
+        hand = {r["school_id"]: r for r in csv.DictReader(f)}
+    with open(load_cds.ADMISSIONS_CSV, newline="", encoding="utf-8") as f:
+        rows = {r["school_id"]: r for r in csv.DictReader(f)}
+    wider = {sid for sid, r in rows.items() if r["federal_check"].startswith("wider tolerance")}
+    assert wider and wider <= set(hand)
+    for sid in wider:
+        assert int(float(rows[sid]["applicants_total"])) == int(hand[sid]["applicants_total"])
+        assert int(float(rows[sid]["admits_total"])) == int(hand[sid]["admits_total"])
+
+
 # ---------- loader ----------
+
 
 def test_shipped_csvs_pass_the_loader_checks():
     admissions = load_cds.read_rows(load_cds.ADMISSIONS_CSV, load_cds.ADMISSIONS_COLUMNS)
     aid = load_cds.read_rows(load_cds.AID_CSV, load_cds.AID_COLUMNS)
-    assert len(admissions) >= 100 and len(aid) == len(admissions)
+    assert len(admissions) >= 100 and 100 <= len(aid) <= len(admissions)
     ids = [r[0] for r in admissions]
     assert len(ids) == len(set(ids))
+    assert {r[0] for r in aid} <= set(ids)  # no aid row without its admissions row
     years = {r[1] for r in admissions}
     assert years <= {"2023-24", "2024-25", "2025-26", "2026-27"}
 
@@ -114,22 +198,31 @@ def test_every_row_keeps_an_official_source():
 
 def good_row(**changes):
     row = {name: None for name, _, _ in load_cds.ADMISSIONS_COLUMNS}
-    row.update(school_id=1, cds_year="2025-26", applicants_total=100, admits_total=50,
-               source_url="https://ir.example.edu/cds.pdf", factor_gpa="important")
+    row.update(
+        school_id=1,
+        cds_year="2025-26",
+        applicants_total=100,
+        admits_total=50,
+        source_url="https://ir.example.edu/cds.pdf",
+        factor_gpa="important",
+    )
     row.update(changes)
     return row
 
 
-@pytest.mark.parametrize("changes", [
-    {"source_url": "https://www.collegeboard.org/cds.pdf"},
-    {"source_url": "https://edu.example.com/cds.pdf"},
-    {"source_url": "https://ir.example.edu.example.com/cds.pdf"},
-    {"admits_total": 101},
-    {"rank_top_tenth_pct": 120.0},
-    {"gpa_average": 6.0},
-    {"factor_gpa": "very important"},
-    {"waitlist_offered": -1},
-])
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"source_url": "https://www.collegeboard.org/cds.pdf"},
+        {"source_url": "https://edu.example.com/cds.pdf"},
+        {"source_url": "https://ir.example.edu.example.com/cds.pdf"},
+        {"admits_total": 101},
+        {"rank_top_tenth_pct": 120.0},
+        {"gpa_average": 6.0},
+        {"factor_gpa": "very important"},
+        {"waitlist_offered": -1},
+    ],
+)
 def test_check_row_rejects_bad_values(changes):
     load_cds.check_row(good_row(), "test")
     with pytest.raises(ValueError):
@@ -150,13 +243,18 @@ def test_cds_loader_is_in_the_refresh_pipeline():
 
 # ---------- URL re-check ----------
 
+
 def test_start_year_and_newer_links():
     assert check_urls.start_year("CDS 2025-2026") == 2025
     assert check_urls.start_year("cds_2024-25.pdf") == 2024
     assert check_urls.start_year("2019 and 2021") is None
-    html = ('<a href="/ir/CDS_2025-26.pdf">2025-26</a><a href="/ir/CDS_2026-27.pdf">2026-2027 CDS</a>'
-            '<a href="/ir/CDS_2026-27_definitions.pdf">definitions</a>')
-    assert check_urls.newer_links(html, "https://ir.example.edu/cds/", 2025) == ["https://ir.example.edu/ir/CDS_2026-27.pdf"]
+    html = (
+        '<a href="/ir/CDS_2025-26.pdf">2025-26</a><a href="/ir/CDS_2026-27.pdf">2026-2027 CDS</a>'
+        '<a href="/ir/CDS_2026-27_definitions.pdf">definitions</a>'
+    )
+    assert check_urls.newer_links(html, "https://ir.example.edu/cds/", 2025) == [
+        "https://ir.example.edu/ir/CDS_2026-27.pdf"
+    ]
 
 
 def test_is_document():
