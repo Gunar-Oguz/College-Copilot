@@ -5,6 +5,39 @@ from the College Scorecard API (see the README). Every table below has one row p
 unless noted, keyed by `school_id` = IPEDS UNITID = `schools.id`. Rates are decimals
 (0.25 = 25%).
 
+## Data refresh
+
+`python scripts/refresh_data.py` runs every loader below in order (schools and programs first,
+`load_ipeds.py` before the sources that use it, `compute_scores.py` and this file last), logs each
+step to `logs/refresh_<time>.log` and stops at the first error (`--from <step>` resumes,
+`--list` shows the steps). It needs `COLLEGE_SCORECARD_API_KEY` and a database (`DATABASE_URL` or
+the local `DB_*` settings). The schools and programs steps drop and reload those tables, so run it
+against your local database, never straight against production.
+
+The GitHub Actions workflow `.github/workflows/data-refresh.yml` runs the same script on the 3rd of
+every month and on demand (Actions -> Data refresh -> Run workflow), in a throwaway PostgreSQL
+inside the runner, then uploads the database dump, this regenerated file and the log as a
+14-day artifact. It uses two optional repository secrets:
+
+- `COLLEGE_SCORECARD_API_KEY`: free key from https://api.data.gov/signup/. Without it the
+  workflow skips the refresh with a warning.
+- `PRODUCTION_DATABASE_URL`: the Supabase session-pooler URL. Read only when a manual run ticks
+  "Copy to production", which then runs `scripts/copy_to_production.sh`. Scheduled runs never touch
+  production.
+
+Some loaders pin a data vintage in their file names (for example `ADM2023` in `load_ipeds.py`,
+`EADA_2024-2025.zip` in `load_athletics.py`, `LAST_YEAR` in `load_programs.py`). The monthly run
+refreshes the College Scorecard API data and the files published under a fixed name; moving to a
+new yearly release means updating those names and the descriptions that mention the year.
+
+Admissions test scores (SAT reading/math and ACT composite 25th and 75th percentiles, submit rates)
+and the test policy (required, test-optional or test-blind) are in `ipeds_admissions`, from the
+IPEDS admissions survey (ADM). `schools.sat_average` and `schools.act_median` are the College
+Scorecard averages for every year.
+
+Production keeps every year of `schools` and the latest 4 years of `programs`
+(`PROGRAM_YEARS` in `scripts/copy_to_production.sh`), about 270 MB of Supabase's free 500 MB.
+
 | Table | Source | Data year | Rows | Matched schools |
 |---|---|---|---:|---:|
 | `school_designations` | [AACSB, Phi Beta Kappa, CTCL, QuestBridge and Posse Foundation websites](https://www.aacsb.edu/accredited) | 2026 | 1,012 | 690 |

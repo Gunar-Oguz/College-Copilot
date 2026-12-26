@@ -296,6 +296,11 @@ pip install -r requirements.txt
 
 ### 3. Load data (from `backend/`)
 
+One command runs every step below in order, logs it and stops at the first error
+(`pip install -r requirements-data.txt` first): `python ../scripts/refresh_data.py` (`--list` shows the
+steps, `--from <step>` resumes). GitHub Actions runs it monthly too; see "Data refresh" in
+[docs/DATA_SOURCES.md](docs/DATA_SOURCES.md). Or run the loaders one by one:
+
 ```bash
 python load_all_years.py --recreate --start-year 2015 --end-year 2024
 python load_programs.py --recreate
