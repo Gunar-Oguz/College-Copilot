@@ -64,6 +64,11 @@ def test_crosswalk_exact_institution_and_campus(crosswalk):
     assert crosswalk.campus("00123401") == 100002
     assert crosswalk.campus("00123402") is None  # unknown branch: never falls back to the main campus
     assert crosswalk.campus("00999900") is None  # two UNITIDs share it: ambiguous
+    # an IPEDS system office (SECTOR 0) sharing the flagship's OPEID does not make it ambiguous
+    with_office = Crosswalk.from_hd_rows(HD + [{"UNITID": "500001", "OPEID": "00777700", "SECTOR": "1"},
+                                               {"UNITID": "500002", "OPEID": "00777700", "SECTOR": "0"}])
+    assert with_office.campus("00777700") == 500001
+    assert with_office.institution("00777700") == [(500001, False)]
     assert federal_ids.HD_URL.startswith("https://nces.ed.gov/")
 
 

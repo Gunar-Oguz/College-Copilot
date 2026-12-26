@@ -10,6 +10,9 @@ OPEID per UNITID in the HD (directory) file. Rules used here:
   OPEID: the main campus gets shared=False, other campuses shared=True.
 - a closure of one location (OPEID ending in something other than 00) is matched exactly only, so a
   closed branch never marks its main campus as closed.
+- IPEDS administrative units (SECTOR 0: system offices such as "Texas A&M University-System Office")
+  are left out. They often share the flagship's OPEID, which made the flagship ambiguous and left
+  e.g. Texas A&M, CU Boulder, UT Knoxville, Texas Tech and North Texas without PSEO earnings.
 """
 
 from collections import defaultdict
@@ -49,6 +52,8 @@ class Crosswalk:
             opeid = clean_opeid(row.get("OPEID"))
             unitid = str(row.get("UNITID", "")).strip()
             if not opeid or not unitid.isdigit():
+                continue
+            if str(row.get("SECTOR", "")).strip() == "0":  # administrative unit (system office), not a campus
                 continue
             by8[opeid].append(int(unitid))
             (main if opeid.endswith("00") else branches)[opeid[:6]].append(int(unitid))
