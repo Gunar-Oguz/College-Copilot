@@ -116,7 +116,7 @@ def build_query(profile: dict) -> tuple[str, list]:
         "c.tuition_fees_in_state", "c.tuition_fees_out_of_state",
         "p.open_admission",
     ]
-    where = ["s.year = (SELECT max(year) FROM schools)", "s.highest_degree >= 3"]
+    where = ["s.year = (SELECT max(year) FROM schools)"]
 
     words = major_words(profile.get("intended_major"))
     if words:
@@ -132,6 +132,12 @@ def build_query(profile: dict) -> tuple[str, list]:
         select.append("miles_between(s.latitude, s.longitude, %s, %s) AS distance_miles")
         params += [home["latitude"], home["longitude"]]
 
+    ids = [int(i) for i in profile.get("_ids") or []]
+    if ids:  # given schools (saved schools, a shared report): any degree level, no other filter
+        where.append(f"s.id IN ({', '.join(['%s'] * len(ids))})")
+        params += ids
+    else:
+        where.append("s.highest_degree >= 3")
     if profile.get("ownership") in OWNERSHIP:
         codes = OWNERSHIP[profile["ownership"]]
         where.append(f"s.ownership IN ({', '.join(['%s'] * len(codes))})")
@@ -372,7 +378,31 @@ def build_school_list(profile: dict, per_category: int) -> dict:
     available = {c: len(groups[c]) for c in CATEGORIES}
     result = {c: groups[c][:per_category] for c in CATEGORIES}
     notes = list_notes(profile, available, left_out, per_category)
-    return {**result, "available": available, "per_category": per_category, "notes": notes, "rules": RULES}
+    return {**result, "available": available, "per_category": per_category, "notes": notes, "rules": RULES,
+            "home_state_used": profile.get("home_state")}
+
+
+def schools_for_ids(ids: list[int], profile: dict) -> list[dict]:
+    """The same school items as a built list, for given schools (saved schools, a shared report).
+
+    Placement uses the same rules as build_school_list; a school that can't be placed (no acceptance rate)
+    gets category None. Only the student profile fields are used (scores, income, home state); the list
+    filters (distance, type, size, budget, major) are not applied to schools someone chose themselves.
+    """
+    ids = [int(i) for i in dict.fromkeys(ids)]
+    if not ids:
+        return []
+    keep = ("sat", "act", "family_income", "budget", "home_state")
+    profile = {k: profile.get(k) for k in keep if profile.get(k) is not None}
+    _, bracket = income_column(profile.get("family_income"))
+    sql, params = build_query({**profile, "_ids": ids})
+    by_id = {}
+    for row in execute_sql(sql, tuple(params)):
+        category, basis, position = classify(profile, row)
+        price, estimate, price_basis = price_for(profile, row)
+        by_id[row["id"]] = school_item(profile, row, category, basis, position, price, estimate, bracket,
+                                       price_basis)
+    return [by_id[i] for i in ids if i in by_id]
 
 
 def list_notes(profile: dict, available: dict, left_out: dict, per_category: int) -> list[str]:

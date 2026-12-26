@@ -13,6 +13,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="/static/common.css">
   <link rel="stylesheet" href="/static/school.css">
+  <link rel="stylesheet" href="/static/product.css">
 </head>
 <body class="page theme-auto">
   <a class="skip-link" href="#profile">Skip to main content</a>
@@ -140,7 +141,8 @@
         : "";
       const saved = favorites.has(p.id);
       const tags = [p.hbcu ? "HBCU" : null, p.religious_affiliation, ...(p.designations || [])].filter(Boolean)
-        .map(t => '<span class="badge primary">' + escapeHtml(t) + "</span>").join("");
+        .map(t => '<span class="badge primary">' + escapeHtml(t) + "</span>").join("")
+        + (p.oversight || []).map(b => '<a class="badge oversight-badge" href="#sec-oversight">' + escapeHtml(b.label) + "</a>").join("");
       const score = p.score ? '<span class="hero-score"><b>' + Number(p.score.score).toFixed(1) + "</b> CollegeCopilot Score · #"
         + Number(p.score.rank).toLocaleString() + " of " + Number(p.score.out_of).toLocaleString() + "</span>" : "";
       return '<section class="hero-wrap container" aria-labelledby="school-name">'
@@ -183,6 +185,19 @@
     }
 
     // ---------- Sections ----------
+
+    // Federal Student Aid oversight (cash monitoring, financial responsibility score, closure): only when listed.
+    function renderOversight(p) {
+      const items = p.oversight || [];
+      if (!items.length) return "";
+      const alert = svg('<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/>');
+      return section("sec-oversight", sectionHead("sec-oversight", "Federal financial oversight", "From Federal Student Aid, part of the U.S. Department of Education.")
+        + '<div class="oversight">' + items.map(b => '<div class="oversight-item level-' + escapeHtml(b.level) + '">' + alert
+          + "<div><p><b>" + escapeHtml(b.label) + ".</b> " + escapeHtml(b.text) + "</p>"
+          + '<p class="source-note">' + ICON.db + "<span>Source: " + escapeHtml(b.source) + (b.year ? ", " + escapeHtml(b.year) : "")
+          + ' · <a href="' + escapeHtml(b.url) + '" target="_blank" rel="noopener">Official page<span class="sr-only"> (opens in a new tab)</span></a></span></p></div></div>').join("")
+        + "</div>");
+    }
 
     function renderOverview(p) {
       const s = p.stats, st = p.students || {};
@@ -409,6 +424,7 @@
       return section("sec-sources", sectionHead("sec-sources", "Sources", "Every number on this page comes from public data.")
         + '<ul class="sources-list">' + (years.length ? years : [{ source: "College Scorecard", year: "", covers: "" }]).map(d =>
           "<li>" + ICON.db + "<div><b>" + escapeHtml(d.source) + " " + escapeHtml(d.year || "") + "</b>" + (d.covers ? "<span>" + escapeHtml(d.covers) + "</span>" : "") + "</div></li>").join("")
+        + (p.oversight_checked || []).map(d => "<li>" + ICON.db + "<div><b>" + escapeHtml(d.source) + " " + escapeHtml(d.year || "") + "</b><span>federal oversight status</span></div></li>").join("")
         + "<li>" + ICON.chat + "<div><b>User reviews</b><span>written by CollegeCopilot members</span></div></li></ul>"
         + '<p class="sources-ask"><a class="btn btn-secondary btn-sm" href="/chat?q=' + encodeURIComponent("Tell me about " + p.name) + '">' + ICON.chat + "Ask a question about this school</a></p>");
     }
@@ -513,7 +529,7 @@ let fitCache = null;  // one AI analysis per page view, until the profile change
       document.title = profile.name + " · CollegeCopilot";
       root.innerHTML = renderHero(profile) + renderGlance(profile) + renderNav()
         + '<div class="container profile-layout"><div class="profile-main">'
-        + renderOverview(profile) + renderCost(profile) + renderAdmissions(profile) + renderOutcomes(profile)
+        + renderOversight(profile) + renderOverview(profile) + renderCost(profile) + renderAdmissions(profile) + renderOutcomes(profile)
         + renderMajors(profile) + renderSafety(profile) + renderAthletics(profile) + renderDeadlines(profile)
         + renderReviews(profile) + renderSources(profile)
         + '</div><aside class="profile-side" aria-label="Score and your plan">' + renderScore(profile) + renderFitPanel() + renderChecklistPanel() + "</aside></div>";

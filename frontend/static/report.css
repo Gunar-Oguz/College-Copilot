@@ -1,0 +1,60 @@
+/* Shared family report (/report/<link>): a clean reading page that prints well (Print or Save as PDF).
+   Tokens and components from common.css only. */
+.report-main { max-width: 960px; padding-block: var(--sp-8) var(--sp-16); display: flex; flex-direction: column; gap: var(--sp-8); }
+.report-tag { margin-left: auto; font-size: var(--fs-xs); font-weight: 600; color: var(--text-muted); letter-spacing: 0.02em; }
+.report-head { display: flex; flex-direction: column; gap: var(--sp-3); }
+.report-head .lead { color: var(--text-body); max-width: 62ch; }
+.report-muted { font-size: var(--fs-sm); color: var(--text-muted); line-height: 1.55; }
+.report-actions { margin-top: var(--sp-2); }
+.report-health, .report-sources { display: flex; flex-direction: column; gap: var(--sp-3); }
+.report-health h2, .report-sources h2 { font-size: var(--fs-2xl); font-weight: 650; }
+.report-health .health-flags { list-style: none; padding: 0; }
+.report-health .health-flag { display: block; }
+.report-health .health-flag p + p { margin-top: 4px; font-size: var(--fs-sm); color: var(--text-body); }
+.health-ok { padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md); background: var(--positive-soft); color: var(--positive); font-weight: 600; }
+.report-source { font-size: var(--fs-xs); color: var(--text-muted); }
+.report-source a, .report-sources a { color: var(--text-link); }
+.report-school { padding: var(--sp-6); border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--bg-surface);
+                 display: flex; flex-direction: column; gap: var(--sp-4); margin-bottom: var(--sp-5); break-inside: avoid; }
+.report-school-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--sp-3); }
+.report-school h3 { font-family: var(--font-serif); font-size: var(--fs-2xl); font-weight: 600; line-height: 1.2; }
+.report-school .stat-grid { margin: 0; }
+.report-school .stat-tile dd { margin: 0; }
+.report-school .stat-context { font-size: var(--fs-xs); }
+.badge.cat { gap: 6px; text-transform: none; }
+.cat-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; background: var(--viz-1); }
+.cat-reach .cat-dot { background: var(--viz-4); }
+.cat-match .cat-dot { background: var(--viz-1); }
+.cat-safety .cat-dot { background: var(--viz-2); }
+.report-reasons { margin: 0; padding-left: 1.2rem; font-size: var(--fs-sm); color: var(--text-body); display: grid; gap: 2px; }
+.report-deadlines h4 { font-size: var(--fs-sm); font-weight: 650; margin-bottom: var(--sp-2); }
+.report-deadlines ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: var(--fs-sm); }
+.report-deadlines li { display: flex; justify-content: space-between; gap: var(--sp-3); padding: 6px var(--sp-3); background: var(--bg-sunken); border-radius: var(--r-sm); }
+.report-deadlines li.passed { color: var(--text-muted); }
+.oversight-note { font-size: var(--fs-sm); color: var(--text-body); padding: var(--sp-3) var(--sp-4); border-left: 4px solid var(--accent);
+                  background: var(--accent-soft); border-radius: var(--r-sm); line-height: 1.55; }
+.oversight-note.level-info { border-left-color: var(--info); background: var(--info-soft); }
+.oversight-note b { color: var(--text-strong); }
+.report-sources ul { margin: 0; padding-left: 1.2rem; display: grid; gap: 6px; font-size: var(--fs-sm); color: var(--text-body); }
+@media (max-width: 640px) {
+  .report-school { padding: var(--sp-4); }
+  .report-school-head { flex-direction: column; }
+  .report-tag { display: none; }
+  .report-actions .btn { width: 100%; }
+}
+
+/* Print / Save as PDF: system ink on paper colors (no new palette values), no navigation, no buttons, links shown as text. */
+@media print {
+  :root { color-scheme: light; }
+  body, .report-school, .stat-tile { background: Canvas !important; color: CanvasText !important; box-shadow: none !important; }
+  header, .site-footer, .skip-link, .no-print, dialog, .toast { display: none !important; }
+  .report-main { padding: 0; max-width: none; gap: 12pt; }
+  .report-school { border: 1px solid GrayText; break-inside: avoid; page-break-inside: avoid; margin-bottom: 10pt; padding: 10pt; }
+  .report-health .health-flag, .report-deadlines li, .oversight-note { background: Canvas !important; border: 1px solid GrayText; }
+  .stat-grid { grid-template-columns: repeat(4, 1fr) !important; }
+  .report-muted, .report-source, .stat-context, .stat-label { color: CanvasText !important; }
+  a { color: CanvasText !important; text-decoration: underline; }
+  .report-sources a::after { content: " (" attr(href) ")"; font-size: 8pt; }
+  h1, h2, h3 { break-after: avoid; }
+  @page { margin: 14mm; }
+}

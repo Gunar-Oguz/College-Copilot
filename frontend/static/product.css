@@ -1,0 +1,103 @@
+/* Feedback dialog, "did this help you decide?", list health check, shared reports and federal oversight badges.
+   Tokens and components from common.css only (docs/design/DESIGN_SYSTEM.md); light and dark through the tokens. */
+
+/* ---------- Feedback ---------- */
+/* Footer and chat composer: the Feedback button looks like the links next to it. */
+button.footer-feedback { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; min-height: 28px;
+                         cursor: pointer; color: inherit; font: inherit; border-radius: var(--r-xs); }
+button.footer-feedback:hover { text-decoration: underline; }
+button.footer-feedback:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.site-footer button.footer-feedback { color: var(--text-on-inverse); }
+.site-footer button.footer-feedback:focus-visible { outline-color: var(--accent); }
+.footer-links button.footer-feedback { min-height: var(--tap-min); }
+.footer-links button.footer-feedback:hover { color: var(--text-strong); }
+.feedback-dialog textarea.textarea { min-height: 72px; resize: vertical; font-size: 16px; }
+.feedback-dialog .optional { font-weight: 400; color: var(--text-muted); }
+.feedback-dialog .fb-fields { display: flex; flex-direction: column; gap: var(--sp-4); }
+.feedback-dialog .fb-fields[hidden], .feedback-dialog .age-question[hidden] { display: none; }
+.fb-rating { border: 0; margin: 0; padding: 0; min-width: 0; }
+.fb-rating legend { font-size: var(--fs-sm); font-weight: 600; color: var(--text-strong); padding: 0; margin-bottom: var(--sp-2); }
+.fb-rates { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.auth label.fb-rate { flex-direction: row; align-items: center; gap: 0; position: relative; font-weight: 500; }
+.fb-rate input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.fb-rate span {
+  display: inline-flex; align-items: center; min-height: 36px; padding: 0 var(--sp-3);
+  border: 1px solid var(--border-strong); border-radius: var(--r-pill); background: var(--bg-surface);
+  color: var(--text-body); font-size: var(--fs-sm); cursor: pointer; transition: background var(--dur-1), border-color var(--dur-1);
+}
+.fb-rate span:hover { background: var(--bg-sunken); }
+.fb-rate input:checked + span { background: var(--primary-soft); border-color: var(--primary); color: var(--primary-text); font-weight: 650; }
+.fb-rate input:focus-visible + span { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.fb-hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.fb-under13 { align-items: flex-start; }
+.fb-under13[hidden] { display: none; }
+.fb-done { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-3); }
+.fb-done[hidden] { display: none; }
+.fb-done h3 { font-family: var(--font-serif); font-size: var(--fs-2xl); font-weight: 600; }
+.fb-done p { color: var(--text-body); }
+.feedback-link { display: inline-flex; align-items: center; gap: 6px; }
+
+/* "Did this answer help you decide?" (after chat answers) */
+.decide { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); font-size: var(--fs-sm); color: var(--text-muted);
+          padding-top: var(--sp-3); border-top: 1px dashed var(--border); }
+.decide > span:first-child { margin-right: var(--sp-1); }
+.decide .chip { min-height: 36px; }
+.decide .thanks { display: inline-flex; align-items: center; gap: 6px; color: var(--positive); font-weight: 600; }
+.decide .thanks .icon { width: 16px; height: 16px; }
+.decide .link-btn { min-height: 36px; }
+
+/* ---------- List health check ---------- */
+.health-check { display: flex; flex-direction: column; gap: var(--sp-4); border-left: 4px solid var(--accent); }
+.health-check.is-ok { border-left-color: var(--positive); }
+.health-head { display: flex; gap: var(--sp-3); align-items: flex-start; }
+.health-head .icon-tile { flex-shrink: 0; }
+.health-check.is-ok .icon-tile { background: var(--positive-soft); color: var(--positive); }
+.health-summary { color: var(--text-body); font-size: var(--fs-sm); margin-top: 2px; }
+.health-flags { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-3); }
+.health-flag { display: grid; grid-template-columns: auto 1fr; gap: var(--sp-3); align-items: start; padding: var(--sp-3) var(--sp-4);
+               background: var(--bg-sunken); border-radius: var(--r-md); }
+.health-flag .badge { margin-top: 2px; white-space: nowrap; }
+.health-title { font-weight: 650; color: var(--text-strong); line-height: 1.4; }
+.health-detail { color: var(--text-body); font-size: var(--fs-sm); margin-top: 2px; line-height: 1.55; }
+.health-flag .source-note { margin-top: var(--sp-2); }
+.health-checked summary { cursor: pointer; font-size: var(--fs-sm); font-weight: 600; color: var(--text-link); min-height: var(--tap-min);
+                          display: inline-flex; align-items: center; }
+.health-checked ul { list-style: none; margin: var(--sp-2) 0 0; padding: 0; display: grid; gap: 4px; font-size: var(--fs-sm); color: var(--text-body); }
+.health-checked li { display: flex; gap: 8px; align-items: center; }
+.health-checked li .icon { width: 16px; height: 16px; color: var(--positive); flex-shrink: 0; }
+.health-skipped { font-size: var(--fs-xs); color: var(--text-muted); margin-top: var(--sp-2); line-height: 1.5; }
+@media (max-width: 640px) {
+  .health-flag { grid-template-columns: 1fr; gap: var(--sp-2); }
+  .health-flag .badge { justify-self: start; }
+}
+
+/* ---------- Share a family report ---------- */
+.share-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3);
+             padding: var(--sp-4) var(--sp-5); }
+.share-bar p { font-size: var(--fs-sm); color: var(--text-body); max-width: 52ch; }
+.share-bar p b { color: var(--text-strong); }
+.share-row { display: flex; gap: var(--sp-2); }
+.share-row .input { flex: 1; min-width: 0; font-family: var(--font-mono); font-size: var(--fs-sm) !important; }
+.share-row .btn { flex-shrink: 0; }
+.shared-links summary { cursor: pointer; font-size: var(--fs-sm); font-weight: 600; color: var(--text-link); min-height: var(--tap-min);
+                        display: inline-flex; align-items: center; gap: var(--sp-2); }
+.shared-links ul { list-style: none; margin: var(--sp-2) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.shared-links li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2);
+                   font-size: var(--fs-sm); color: var(--text-body); padding: var(--sp-2) var(--sp-3); background: var(--bg-sunken); border-radius: var(--r-sm); }
+@media (max-width: 640px) {
+  .share-row { flex-direction: column; }
+  .share-bar .btn { width: 100%; }
+}
+
+/* ---------- Federal oversight badges (school profile, compare) ---------- */
+.oversight { display: flex; flex-direction: column; gap: var(--sp-3); }
+.oversight-item { display: grid; grid-template-columns: auto 1fr; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4);
+                  border: 1px solid var(--border-strong); border-radius: var(--r-md); background: var(--bg-surface); }
+.oversight-item.level-warning { border-left: 4px solid var(--accent); }
+.oversight-item .icon { width: 20px; height: 20px; color: var(--accent-text); margin-top: 2px; }
+.oversight-item p { font-size: var(--fs-sm); color: var(--text-body); line-height: 1.55; }
+.oversight-item p b { color: var(--text-strong); }
+.oversight-item .source-note { margin-top: var(--sp-1); }
+.badge.oversight-badge { background: var(--accent-soft); color: var(--accent-text); border-color: transparent; text-transform: none;
+  font-family: var(--font-sans); font-size: var(--fs-xs); font-weight: 600; line-height: 1.4; letter-spacing: 0; width: fit-content; }
+.oversight-clear { font-size: var(--fs-sm); color: var(--text-muted); }

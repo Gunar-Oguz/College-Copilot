@@ -45,6 +45,12 @@ PAGE = """<!DOCTYPE html>
   .stars {{ color: var(--accent-text); letter-spacing: 1px; margin-right: 4px; }}
   form.inline {{ display: inline-block; margin: 0 4px 4px 0; }}
   .badge.kind {{ text-transform: none; }}
+  .fb-filters {{ display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-3); }}
+  .fb-filters .field {{ min-width: 150px; }}
+  .fb-filters .actions {{ display: flex; gap: var(--sp-2); flex-wrap: wrap; }}
+  .fb-text {{ white-space: pre-wrap; max-width: 52ch; }}
+  .fb-text b {{ display: block; font-size: var(--fs-xs); color: var(--text-muted); font-weight: 600; }}
+  .usage-pages {{ display: flex; flex-wrap: wrap; gap: var(--sp-2); list-style: none; }}
 </style>
 </head>
 <body class="theme-auto">
@@ -61,6 +67,8 @@ PAGE = """<!DOCTYPE html>
   <div class="admin-head">
     <div><h1>Dashboard</h1><p>Usage and answer quality. Times are database server time (UTC on Render).</p></div>
     <ul class="admin-jump" aria-label="Sections">
+      <li><a class="chip" href="#feedback">Feedback {feedback_count}</a></li>
+      <li><a class="chip" href="#usage">Usage</a></li>
       <li><a class="chip" href="#reviews">Reviews {review_count}</a></li>
       <li><a class="chip" href="#deletions">Deletions {deletion_count}</a></li>
       <li><a class="chip" href="#thumbs-down">Not helpful</a></li>
@@ -69,6 +77,8 @@ PAGE = """<!DOCTYPE html>
     </ul>
   </div>
   <div class="stat-grid" aria-label="Totals">{tiles}</div>
+  <section class="surface-card admin-section" id="feedback" aria-labelledby="feedback-title"><div class="admin-section-head"><h2 class="title-3" id="feedback-title">Product feedback</h2>{feedback_count}</div>{feedback}</section>
+  <section class="surface-card admin-section" id="usage" aria-labelledby="usage-title"><div class="admin-section-head"><h2 class="title-3" id="usage-title">Usage, last 14 days</h2></div>{usage}</section>
   <section class="surface-card admin-section" id="reviews" aria-labelledby="reviews-title"><div class="admin-section-head"><h2 class="title-3" id="reviews-title">Reviews to moderate</h2>{review_count}</div>{reviews}</section>
   <section class="surface-card admin-section" id="deletions" aria-labelledby="deletions-title"><div class="admin-section-head"><h2 class="title-3" id="deletions-title">Account deletions to finish</h2>{deletion_count}</div>{deletions}</section>
   <section class="surface-card admin-section" id="thumbs-down" aria-labelledby="down-title"><div class="admin-section-head"><h2 class="title-3" id="down-title">Recent 👎 answers to review</h2></div>{thumbs_down}</section>
@@ -190,9 +200,82 @@ def render(stats: dict, csrf: str = "", signed_in: bool = False) -> str:
                 if signed_in else "")
     reviews = stats.get("reviews", [])
     deletions = stats.get("deletion_requests", [])
+    feedback = stats.get("site_feedback", [])
     return PAGE.format(sign_out=sign_out, tiles=tiles, thumbs_down=thumbs_down, common=common, recent=recent,
                        reviews=_reviews(reviews, token), deletions=_deletions(deletions, token),
-                       review_count=_count(len(reviews)), deletion_count=_count(len(deletions)))
+                       review_count=_count(len(reviews)), deletion_count=_count(len(deletions)),
+                       feedback=_feedback(stats), feedback_count=_count(len(feedback)), usage=_usage(stats.get("usage")))  # noqa: E501
+
+
+RATING_WORDS = {1: "Very poor", 2: "Poor", 3: "Okay", 4: "Good", 5: "Great"}
+
+
+def _feedback_filters(stats: dict) -> str:
+    f = stats.get("feedback_filters") or {}
+    pages = sorted(set(stats.get("feedback_pages") or []) | ({f["page"]} if f.get("page") else set()))
+    options = '<option value="">All pages</option>' + "".join(
+        f'<option value="{escape(p)}"{" selected" if p == f.get("page") else ""}>{escape(p)}</option>' for p in pages)
+    kinds = '<option value="">All kinds</option>' + "".join(
+        f'<option value="{k}"{" selected" if k == f.get("kind") else ""}>{label}</option>'
+        for k, label in (("general", "Feedback form"), ("decide", "Helped decide?")))
+    day = lambda d: d.isoformat() if d else ""  # noqa: E731
+    query = "&".join(f"{k}={quote(v)}" for k, v in (("fb_page", f.get("page") or ""), ("fb_kind", f.get("kind") or ""),
+                                                     ("fb_from", day(f.get("from"))), ("fb_to", day(f.get("to")))) if v)
+    return (f'<form class="fb-filters" method="get" action="/admin#feedback" aria-label="Filter feedback">'
+            f'<div class="field"><label for="fb_page">Page</label><select class="select" id="fb_page" name="fb_page">{options}</select></div>'  # noqa: E501
+            f'<div class="field"><label for="fb_kind">Kind</label><select class="select" id="fb_kind" name="fb_kind">{kinds}</select></div>'  # noqa: E501
+            f'<div class="field"><label for="fb_from">From</label><input class="input" type="date" id="fb_from" name="fb_from" value="{day(f.get("from"))}"></div>'  # noqa: E501
+            f'<div class="field"><label for="fb_to">To</label><input class="input" type="date" id="fb_to" name="fb_to" value="{day(f.get("to"))}"></div>'  # noqa: E501
+            f'<div class="actions"><button type="submit" class="btn btn-secondary btn-sm">Filter</button>'
+            f'<a class="btn btn-ghost btn-sm" href="/admin#feedback">Clear</a>'
+            f'<a class="btn btn-secondary btn-sm" href="/admin/feedback.csv{"?" + escape(query) if query else ""}">'
+            'Download CSV</a></div></form>')
+
+
+def _feedback(stats: dict) -> str:
+    if "site_feedback" not in stats:
+        return '<p class="empty">Feedback isn\'t available (database table missing).</p>'
+    s = stats.get("site_feedback_stats") or {}
+    decided = (s.get("decided_yes") or 0) + (s.get("decided_no") or 0)
+    summary = (f'<p class="help">{s.get("general") or 0:,} form replies'
+               + (f', average rating {s["avg_rating"]} of 5' if s.get("avg_rating") is not None else "")
+               + (f'. "Did this help you decide?": {s.get("decided_yes") or 0:,} yes, {s.get("decided_no") or 0:,} not yet'  # noqa: E501
+                  f' ({(s.get("decided_yes") or 0) / decided:.0%} yes)' if decided else "")
+               + '. Kept 90 days, with no account id or IP address.</p>')
+
+    def text(r: dict) -> str:
+        if r["kind"] == "decide":
+            return "Helped decide: " + ("yes" if r.get("helped") else "not yet")
+        parts = [f"<b>Trying to do</b>{escape(r['trying'])}" if r.get("trying") else "",
+                 f"<b>What happened</b>{escape(r['happened'])}" if r.get("happened") else ""]
+        return "".join(f"<div>{p}</div>" for p in parts if p)
+
+    rows = [
+        f'<tr><td class="when">{_when(r["created_at"])}</td>'
+        f'<td>{escape(r["page"] or "")}{" #" + str(r["school_id"]) if r.get("school_id") else ""}</td>'
+        f'<td class="fb-text">{text(r)}</td>'
+        f'<td>{escape(RATING_WORDS.get(r.get("rating"), "")) or "—"}</td>'
+        f'<td>{escape(r.get("email") or "")}{"" if r.get("email") else "—"}'
+        f'{"<div class=help>signed in</div>" if r.get("signed_in") else ""}</td></tr>'
+        for r in stats["site_feedback"]]
+    return _feedback_filters(stats) + summary + _table(["When", "Page", "Feedback", "Rating", "Reply to"], rows)
+
+
+def _usage(usage: dict | None) -> str:
+    if not usage:
+        return '<p class="empty">No usage counts yet.</p>'
+    labels = usage["labels"]
+    events = list(labels)
+    head = ["Day", *[labels[e] for e in events]]
+    rows = [f'<tr><td class="when">{d["day"]:%a %b %d}</td>'
+            + "".join(f'<td class="num">{d[e]:,}</td>' for e in events) + "</tr>" for d in usage["days"]]
+    rows.append('<tr><th scope="row">14 days</th>' + "".join(f'<td class="num"><b>{usage["totals"][e]:,}</b></td>'
+                                                            for e in events) + "</tr>")
+    pages = "".join(f'<li><span class="badge outline">{escape(p)} · {n:,}</span></li>' for p, n in usage["pages"])
+    return ('<p class="help">Counts per day only: no cookies, user ids or IP addresses. Page views come from the '
+            'pages themselves (people with scripts off or blockers aren\'t counted).</p>'
+            + _table(head, rows, num=tuple(range(1, len(head))))
+            + (f'<h3 class="title-3">Page views by page</h3><ul class="usage-pages">{pages}</ul>' if pages else ""))
 
 
 LOGIN_PAGE = """<!DOCTYPE html>

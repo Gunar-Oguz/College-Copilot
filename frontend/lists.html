@@ -15,6 +15,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="/static/common.css">
   <link rel="stylesheet" href="/static/lists.css">
+  <link rel="stylesheet" href="/static/product.css">
 </head>
 <body class="page theme-auto">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -611,10 +612,25 @@
           <div class="balance"><div class="balance-bar" aria-hidden="true">${bar}</div>
             <ul class="balance-key" aria-label="Schools in each group">${key}</ul></div>
         </div>
+        ${window.renderHealthCheck ? renderHealthCheck(data.health) : ""}
+        <div class="surface-card share-bar"><p><b>Share this list.</b> Make a printable family report with costs for your
+          income, deadlines, the health check and a source for every number. Private link, expires in 30 days.</p>
+          <button type="button" class="btn btn-primary btn-sm" id="share-list">Share family report</button></div>
         ${notes}${groups}${data.upgrade ? upgradeBox(data) : ""}${rules}
         <p class="source-note"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></svg>
           Sources: U.S. Department of Education, College Scorecard and IPEDS.</p>`;
       setUpgradeCta(document.getElementById("list-upgrade-cta"), "See what Pro includes");
+    }
+
+    // The shown schools and their groups, plus the answers that set the prices (never the ZIP or major).
+    function listReportPayload() {
+      const ids = [], categories = {};
+      GROUPS.forEach(g => (lastList[g.key] || []).forEach(s => { ids.push(s.id); categories[s.id] = g.key; }));
+      const body = lastBody || {};
+      const payload = { source: "list", school_ids: ids, categories };
+      ["family_income", "budget", "home_state", "sat", "act"].forEach(k => { if (body[k] != null) payload[k] = body[k]; });
+      if (!payload.home_state && lastList.home_state_used) payload.home_state = lastList.home_state_used;  // from the ZIP code
+      return payload;
     }
 
     // ---------- Page state ----------
@@ -655,6 +671,8 @@
     });
     results.addEventListener("click", event => {
       if (event.target.closest("[data-retry]")) { form.requestSubmit(); return; }
+      const shareBtn = event.target.closest("#share-list");
+      if (shareBtn && lastList) { window.shareReport?.(listReportPayload(), shareBtn); return; }
       const heart = event.target.closest(".save-btn");
       if (heart) toggleSave(Number(heart.dataset.schoolId));
     });
