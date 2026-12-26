@@ -53,7 +53,9 @@ APP_TABLES=(user_favorites user_notes user_reviews user_plans user_profiles user
             usage_tracking stripe_events query_logs feedback review_reports user_activity
             account_deletion_requests site_feedback daily_metrics shared_reports)
 EXCLUDE=()
-for t in "${APP_TABLES[@]}"; do EXCLUDE+=(--exclude-table="public.$t"); done
+# Their id sequences too: pg_dump would otherwise copy them and the restore would try to drop a sequence
+# the live app table still uses.
+for t in "${APP_TABLES[@]}"; do EXCLUDE+=(--exclude-table="public.$t" --exclude-table="public.${t}_*seq"); done
 
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
@@ -71,8 +73,13 @@ echo "2/4 Restoring into production..."
 
 YEARS=$("$PSQL" "$SOURCE" -Atc "SELECT string_agg(quote_literal(year), ',') FROM (SELECT DISTINCT year FROM programs ORDER BY year DESC LIMIT $PROGRAM_YEARS) y")
 echo "3/4 Copying programs for years $YEARS..."
-"$PSQL" "$SOURCE" -v ON_ERROR_STOP=1 -c "\\copy (SELECT * FROM programs WHERE year IN ($YEARS)) TO STDOUT" \
-  | "$PSQL" "$TARGET" -v ON_ERROR_STOP=1 -c "\\copy programs FROM STDIN"
+# One year at a time, with the statement timeout off in the same session: Supabase's default timeout
+# cancelled a single 842k-row COPY halfway (26 Dec 2026), and the pooler ignores PGOPTIONS.
+for y in $("$PSQL" "$SOURCE" -Atc "SELECT DISTINCT year FROM programs WHERE year IN ($YEARS) ORDER BY year DESC"); do
+  "$PSQL" "$SOURCE" -v ON_ERROR_STOP=1 -c "\\copy (SELECT * FROM programs WHERE year = '$y') TO STDOUT" \
+    | "$PSQL" "$TARGET" -v ON_ERROR_STOP=1 -c "SET statement_timeout = 0" -c "\\copy programs FROM STDIN"
+  echo "   programs $y copied"
+done
 
 echo "4/4 Locking tables away from Supabase's public API and updating statistics..."
 # Same as the app does at startup (database.restrict_public_api), so the data is never exposed in between.
@@ -89,6 +96,7 @@ BEGIN
   END IF;
 END
 $lock$;
+SET statement_timeout = 0;
 ANALYZE;
 SQL
 "$PSQL" "$TARGET" -Atc "SELECT 'Done. Schools: ' || (SELECT count(*) FROM schools) || ', programs: ' || (SELECT count(*) FROM programs) || ', database size: ' || pg_size_pretty(pg_database_size(current_database()))"
