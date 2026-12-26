@@ -49,10 +49,11 @@ PAGE = """<!DOCTYPE html>
   form.inline button {{ font: inherit; font-size: 0.78rem; padding: 3px 10px; border-radius: 999px; cursor: pointer;
                         border: 1px solid var(--border); background: #fff; margin: 0 4px 4px 0; }}
   .help {{ font-size: 0.8rem; color: var(--muted); margin-bottom: 8px; }}
+  form.signout button {{ margin-top: 8px; }}
 </style>
 </head>
 <body>
-<header><div><h1>CollegeCopilot Admin</h1><p>Usage and answer quality. Times are database server time (UTC on Render).</p></div></header>
+<header><div><h1>CollegeCopilot Admin</h1><p>Usage and answer quality. Times are database server time (UTC on Render).</p>{sign_out}</div></header>
 <main>
   <div class="tiles">{tiles}</div>
   <section><h2>Reviews to moderate</h2>{reviews}</section>
@@ -89,13 +90,15 @@ def _table(headers: list[str], rows: list[str]) -> str:
     return f'<div class="wrap"><table><thead><tr>{head}</tr></thead><tbody>{"".join(rows)}</tbody></table></div>'
 
 
-def _action(path: str, token: str | None, label: str, **params) -> str:
-    query = "&".join(f"{k}={quote(str(v))}" for k, v in {**params, **({"token": token} if token else {})}.items())
+def _action(path: str, csrf: str, label: str, **params) -> str:
+    """A POST button. The CSRF token goes in the form body; no secret is ever put in the URL."""
+    query = "&".join(f"{k}={quote(str(v))}" for k, v in params.items())
     return (f'<form class="inline" method="post" action="{escape(path)}{"?" + escape(query) if query else ""}">'
+            f'<input type="hidden" name="csrf" value="{escape(csrf)}">'
             f'<button type="submit">{escape(label)}</button></form>')
 
 
-def _review_row(r: dict, token: str | None) -> str:
+def _review_row(r: dict, token: str) -> str:
     path = f"/admin/reviews/{r['id']}"
     reports = f"{r['report_count']} report{'' if r['report_count'] == 1 else 's'}"
     return (f'<tr><td class="when">{_when(r["created_at"])}</td><td>{escape(r["school"] or str(r["unitid"]))}</td>'
@@ -105,11 +108,11 @@ def _review_row(r: dict, token: str | None) -> str:
             "</td></tr>")
 
 
-def _reviews(rows: list[dict], token: str | None) -> str:
+def _reviews(rows: list[dict], token: str) -> str:
     return _table(["When", "School", "Review", "Status", ""], [_review_row(r, token) for r in rows])
 
 
-def _deletions(rows: list[dict], token: str | None) -> str:
+def _deletions(rows: list[dict], token: str) -> str:
     if not rows:
         return '<p class="empty">Nothing to do.</p>'
     help_text = ('<p class="help">These users deleted their account, and all their app data is gone, but the sign-in '
@@ -122,7 +125,9 @@ def _deletions(rows: list[dict], token: str | None) -> str:
     ])
 
 
-def render(stats: dict, token: str | None = None) -> str:
+def render(stats: dict, csrf: str = "", signed_in: bool = False) -> str:
+    """The dashboard. csrf: admin_auth.csrf_token() for this session; signed_in shows the Sign out button."""
+    token = csrf
     t, v = stats["totals"], stats["votes"]
     rated = (v["up"] or 0) + (v["down"] or 0)
     tiles = "".join([
@@ -151,6 +156,49 @@ def render(stats: dict, token: str | None = None) -> str:
         f'<td>{_kind(r["kind"])}</td><td class="num">{_ms(r["response_time_ms"])}</td></tr>'
         for r in stats["recent"]
     ])
-    return PAGE.format(tiles=tiles, thumbs_down=thumbs_down, common=common, recent=recent,
+    sign_out = (f'<form method="post" action="/admin/logout" class="inline signout">'
+                f'<input type="hidden" name="csrf" value="{escape(csrf)}">'
+                '<button type="submit">Sign out</button></form>'
+                if signed_in else "")
+    return PAGE.format(sign_out=sign_out, tiles=tiles, thumbs_down=thumbs_down, common=common, recent=recent,
                        reviews=_reviews(stats.get("reviews", []), token),
                        deletions=_deletions(stats.get("deletion_requests", []), token))
+
+
+LOGIN_PAGE = """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>CollegeCopilot Admin sign-in</title>
+<style>
+  body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f5f6fb;
+         color: #111827; display: grid; place-items: center; min-height: 100vh; margin: 0; }}
+  form {{ background: #fff; border: 1px solid #e3e6ef; border-radius: 14px; padding: 24px; width: min(360px, 90vw); }}
+  h1 {{ font-size: 1.1rem; margin: 0 0 12px; }}
+  label {{ display: block; font-size: 0.85rem; margin-bottom: 6px; }}
+  input {{ width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid #c9cedb; border-radius: 8px;
+          font: inherit; }}
+  button {{ margin-top: 14px; width: 100%; padding: 10px; border: 0; border-radius: 8px; background: #3b3fd8;
+           color: #fff; font: inherit; cursor: pointer; }}
+  .error {{ color: #be123c; font-size: 0.85rem; margin: 0 0 10px; }}
+  .help {{ color: #616a7d; font-size: 0.78rem; margin-top: 12px; }}
+</style>
+</head>
+<body>
+<form method="post" action="/admin/login" autocomplete="off">
+  <h1>CollegeCopilot Admin</h1>
+  {error}
+  <label for="token">Admin token</label>
+  <input type="password" id="token" name="token" required autofocus>
+  <button type="submit">Sign in</button>
+  <p class="help">The token is ADMIN_TOKEN in the server's environment. You stay signed in for 8 hours on this
+    browser.</p>
+</form>
+</body>
+</html>"""
+
+
+def login_page(error: str = "") -> str:
+    return LOGIN_PAGE.format(error=f'<p class="error" role="alert">{escape(error)}</p>' if error else "")

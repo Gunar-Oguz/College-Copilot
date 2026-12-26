@@ -73,7 +73,8 @@ def client(monkeypatch):
     def fake_get_user(token):
         if token not in USERS:
             raise user_data.AuthError("Session expired, please sign in again")
-        return USERS[token]
+        age = {"age_confirmed_at": "2026-12-01T00:00:00Z", "age_group": "18_plus"}  # answered the age question
+        return {"user_metadata": age, **USERS[token]}
 
     def fake_answer(question, history=None):
         return main.AskResponse(question=question, kind="result", response="ok"), [], "SELECT 1"

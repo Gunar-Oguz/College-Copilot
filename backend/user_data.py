@@ -13,6 +13,7 @@ row-level security, so the explicit filters are what count on a local database.
 import base64
 import hashlib
 import json
+import logging
 import os
 import time
 
@@ -20,6 +21,8 @@ import requests
 from psycopg2.extras import RealDictCursor
 
 from database import execute_sql, get_db_connection
+
+logger = logging.getLogger(__name__)
 
 TOKEN_CACHE_SEC = 300
 _token_cache: dict[str, tuple[float, dict]] = {}  # sha256(token) -> (expires at, user); never the raw token
@@ -117,8 +120,30 @@ def ensure_user_tables() -> None:
         cursor.execute(SCHEMA_SQL)
 
 
+def is_secret_key(key: str | None) -> bool:
+    """True for a Supabase key that must never reach a browser: a service_role JWT or an sb_secret_ key."""
+    if not key:
+        return False
+    if key.startswith("sb_secret_"):
+        return True
+    try:
+        payload = key.split(".")[1]
+        claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+        return claims.get("role") == "service_role"
+    except (IndexError, ValueError, AttributeError):
+        return False
+
+
 def supabase_config() -> dict:
-    return {"url": os.getenv("SUPABASE_URL"), "anon_key": os.getenv("SUPABASE_ANON_KEY")}
+    """Public settings for the browser and for checking tokens: the URL and the anon (publishable) key only.
+
+    If SUPABASE_ANON_KEY is set to the service-role key by mistake it is not used, so it can't be sent to
+    browsers by /config; sign-in then reports "not configured" until the env var is fixed."""
+    anon = os.getenv("SUPABASE_ANON_KEY")
+    if is_secret_key(anon):
+        logger.error("SUPABASE_ANON_KEY holds a secret (service-role) key; it is not used. Set the anon key.")
+        anon = None
+    return {"url": os.getenv("SUPABASE_URL"), "anon_key": anon}
 
 
 def get_user(token: str | None) -> dict:

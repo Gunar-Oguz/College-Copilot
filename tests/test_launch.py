@@ -90,8 +90,9 @@ def test_admin_needs_a_token_when_reached_through_a_proxy(client, monkeypatch):
     monkeypatch.delenv("ADMIN_TOKEN", raising=False)
     assert client.get("/admin", headers={"x-forwarded-for": "8.8.8.8"}).status_code == 401
     monkeypatch.setenv("ADMIN_TOKEN", "secret")
-    assert client.get("/admin?token=wrong").status_code == 401
-    assert client.get("/admin?token=secret", headers={"x-forwarded-for": "8.8.8.8"}).status_code == 200
+    assert client.get("/admin", headers={"Authorization": "Bearer wrong"}).status_code == 401
+    proxied = {"x-forwarded-for": "8.8.8.8", "Authorization": "Bearer secret"}
+    assert client.get("/admin", headers=proxied).status_code == 200
 
 
 def test_school_page_has_school_title_and_description(client):

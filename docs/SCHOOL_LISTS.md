@@ -114,3 +114,9 @@ price is estimated as net price + (IPEDS out-of-state tuition - in-state tuition
 **Known limits:** SAT composite ranges add the two section percentiles, which is close to but not exactly
 the composite percentile. Admission data is for all applicants, not by major or residency (public
 universities often admit in-state students at higher rates). No GPA data exists in these sources.
+
+## Privacy
+
+The request's scores, ZIP code, states, distance, income, budget and major are used for that one response only:
+the endpoint doesn't store them, log them (errors log the exception type only) or use them in rate-limit keys
+(`tests/test_security_privacy.py` checks all three). See docs/SECURITY.md.

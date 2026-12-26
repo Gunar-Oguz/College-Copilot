@@ -36,8 +36,10 @@ services:
         sync: false
       - key: SENTRY_DSN         # optional: error alerts by email
         sync: false
-      - key: ADMIN_TOKEN        # open /admin?token=<this value>
+      - key: ADMIN_TOKEN        # open /admin and paste this value into the sign-in form (never put it in a URL)
         generateValue: true
+      - key: PROFILE_ENCRYPTION_KEY   # encrypts GPA, scores, income, budget in user_profiles (docs/SECURITY.md).
+        sync: false                   # set it yourself (32+ random characters) and keep a copy in a password manager
       - key: USAGE_SALT
         generateValue: true
       - key: FEEDBACK_SECRET    # signs the vote token that lets a visitor rate an answer they got
@@ -51,8 +53,10 @@ services:
         sync: false
       - key: ANON_QUESTIONS_DAILY_CAP   # of those, questions from signed-out visitors (all together) per day;
         value: "10"                     # past it they're asked to sign in free to keep asking
-      - key: RETENTION_CLEANUP  # deletes old question logs, feedback and counts daily (see privacy policy)
+      - key: RETENTION_CLEANUP  # deletes old question logs, feedback, counts and inactive profiles daily (privacy policy)
         value: "on"
+      # PROFILE_RETENTION_DAYS (365) and INACTIVE_ACCOUNT_DAYS (730) use the defaults in backend/accounts.py, which
+      # match the privacy policy. Change both together.
       - key: DB_POOL_SIZE       # idle connections kept per worker
         value: "4"
       - key: DB_POOL_MAX        # connections open at once per worker; workers x this must stay under

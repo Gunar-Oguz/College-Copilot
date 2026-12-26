@@ -95,7 +95,8 @@ def test_admin_page_shows_stats_and_thumbs_down(client):
 def test_admin_token(client, monkeypatch):
     monkeypatch.setenv("ADMIN_TOKEN", "secret")
     assert client.get("/admin").status_code == 401
-    assert client.get("/admin?token=secret").status_code == 200
+    assert client.get("/admin?token=secret").status_code == 401  # tokens in URLs are never accepted
+    assert client.get("/admin", headers={"Authorization": "Bearer secret"}).status_code == 200
 
 
 def test_planner_sql_cannot_read_logs():

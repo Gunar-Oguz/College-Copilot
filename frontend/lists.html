@@ -438,6 +438,7 @@
           openAuth("signin", "Your session expired. Please sign in again, then build your list.");
           return;
         }
+        if (res.status === 403 && data.detail?.age_check) { results.hidden = true; checkConsent(true); return; }
         if (res.status === 422) { results.hidden = true; explain422(data.detail); return; }
         if (res.status === 400) {
           results.hidden = true;

@@ -9,14 +9,18 @@ row-level security on app.user_id as a second layer, like saved schools and note
 import csv
 import io
 import json
+import logging
 import os
 import re
 from datetime import date, datetime, timedelta, timezone  # noqa: F401
 
 from psycopg2.extras import RealDictCursor
 
+import field_crypto
 from database import execute_sql, get_db_connection
 from presentation import COLUMNS, DEADLINE_LABELS, mark_deadlines, unsupported_numbers
+
+logger = logging.getLogger(__name__)
 
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS user_checklist_items (
@@ -56,6 +60,14 @@ DROP POLICY IF EXISTS own_rows ON user_profiles;
 CREATE POLICY own_rows ON user_profiles
     USING (user_id = current_setting('app.user_id', true))
     WITH CHECK (user_id = current_setting('app.user_id', true));
+-- Encrypted GPA / SAT / ACT / income / budget (field_crypto); the plain columns stay NULL when it is set.
+ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS sensitive_enc TEXT;
+-- Server-side maintenance only (encryption migration, retention): the app sets app.maintenance in that one
+-- transaction. The planner's read-only role has no grant on this table and can't call set_config.
+DROP POLICY IF EXISTS maintenance ON user_profiles;
+CREATE POLICY maintenance ON user_profiles
+    USING (current_setting('app.maintenance', true) = 'on')
+    WITH CHECK (current_setting('app.maintenance', true) = 'on');
 """
 
 
@@ -180,19 +192,109 @@ def checklist_progress(user_id: str, unitids: list[int]) -> dict[int, dict]:
 PROFILE_FIELDS = ("gpa", "sat", "act", "family_income", "budget", "intended_major", "home_state", "preferred_size")
 
 
+# Encrypted together in user_profiles.sensitive_enc when PROFILE_ENCRYPTION_KEY is set (see field_crypto.py).
+SENSITIVE_FIELDS = ("gpa", "sat", "act", "family_income", "budget")
+SENSITIVE_COLUMN = "sensitive_enc"
+_SELECT_PROFILE = f"SELECT {', '.join(PROFILE_FIELDS)}, {SENSITIVE_COLUMN} FROM user_profiles"
+
+
+def _number(field: str, value):
+    if value is None:
+        return None
+    return float(value) if field == "gpa" else int(value)
+
+
+def _sensitive(profile: dict) -> dict:
+    return {f: _number(f, profile.get(f)) for f in SENSITIVE_FIELDS}
+
+
+def _open_row(user_id: str, row: dict) -> dict:
+    """A profile row with its sensitive fields decrypted (plain columns are read for rows not yet migrated)."""
+    profile = {f: row.get(f) for f in PROFILE_FIELDS}
+    sealed = row.get(SENSITIVE_COLUMN)
+    if sealed:
+        try:
+            opened = field_crypto.decrypt_json(sealed, user_id, SENSITIVE_COLUMN)
+            profile.update({f: _number(f, opened.get(f)) for f in SENSITIVE_FIELDS})
+        except (field_crypto.DecryptError, ValueError, AttributeError) as e:
+            # Wrong or missing key: show an empty profile rather than fail. Never log the values.
+            logger.error("Student profile could not be decrypted (%s)", type(e).__name__)
+            profile.update({f: None for f in SENSITIVE_FIELDS})
+    else:
+        profile.update(_sensitive(profile))
+    return profile
+
+
 def get_profile(user_id: str) -> dict:
-    rows = _run(user_id, f"SELECT {', '.join(PROFILE_FIELDS)} FROM user_profiles WHERE user_id = %s", (user_id,))
-    return rows[0] if rows else {field: None for field in PROFILE_FIELDS}
+    rows = _run(user_id, f"{_SELECT_PROFILE} WHERE user_id = %s", (user_id,))
+    return _open_row(user_id, rows[0]) if rows else {field: None for field in PROFILE_FIELDS}
+
+
+def _stored_values(user_id: str, profile: dict) -> tuple[list, str | None]:
+    """(values for PROFILE_FIELDS, sensitive_enc): encrypted when a key is set, plain otherwise."""
+    values = [profile.get(f) for f in PROFILE_FIELDS]
+    if not field_crypto.enabled():
+        return values, None
+    sealed = field_crypto.encrypt_json(_sensitive(profile), user_id, SENSITIVE_COLUMN)
+    return [None if f in SENSITIVE_FIELDS else v for f, v in zip(PROFILE_FIELDS, values)], sealed
 
 
 def save_profile(user_id: str, profile: dict) -> dict:
-    values = [profile.get(f) for f in PROFILE_FIELDS]
+    values, sealed = _stored_values(user_id, profile)
+    columns = (*PROFILE_FIELDS, SENSITIVE_COLUMN)
     _run(user_id, f"""
-        INSERT INTO user_profiles (user_id, {', '.join(PROFILE_FIELDS)}, updated_at)
-        VALUES (%s, {', '.join(['%s'] * len(PROFILE_FIELDS))}, NOW())
-        ON CONFLICT (user_id) DO UPDATE SET {', '.join(f'{f} = EXCLUDED.{f}' for f in PROFILE_FIELDS)}, updated_at = NOW()
-    """, (user_id, *values))  # noqa: E501
+        INSERT INTO user_profiles (user_id, {', '.join(columns)}, updated_at)
+        VALUES (%s, {', '.join(['%s'] * len(columns))}, NOW())
+        ON CONFLICT (user_id) DO UPDATE SET {', '.join(f'{f} = EXCLUDED.{f}' for f in columns)}, updated_at = NOW()
+    """, (user_id, *values, sealed))  # noqa: E501
     return get_profile(user_id)
+
+
+def _maintenance(sql: str, params: tuple = ()) -> list[dict]:
+    """Run SQL over every user's profile (the maintenance row-level security policy)."""
+    conn = get_db_connection()
+    try:
+        with conn, conn.cursor(cursor_factory=RealDictCursor) as cursor:
+            cursor.execute("SELECT set_config('app.maintenance', 'on', true)")
+            cursor.execute(sql, params)
+            return [dict(r) for r in cursor.fetchall()] if cursor.description else []
+    finally:
+        conn.close()
+
+
+def migrate_profile_encryption() -> int:
+    """With a key set: encrypt profiles still in plain columns and re-encrypt ones sealed with an old key.
+
+    Idempotent and safe to run at every startup; returns the number of profiles rewritten. Without a key it
+    does nothing (existing encrypted rows stay encrypted; they just can't be read until the key is back).
+    """
+    key_id = field_crypto.current_key_id()
+    if not key_id:
+        return 0
+    plain = " OR ".join(f"{f} IS NOT NULL" for f in SENSITIVE_FIELDS)
+    rows = _maintenance(f"{_SELECT_PROFILE.replace('SELECT ', 'SELECT user_id, ', 1)} "
+                        f"WHERE ({plain}) OR ({SENSITIVE_COLUMN} IS NOT NULL AND {SENSITIVE_COLUMN} NOT LIKE %s)",
+                        (f"{field_crypto.PREFIX}{key_id}:%",))
+    done = 0
+    for row in rows:
+        user_id = row["user_id"]
+        profile = row
+        if row.get(SENSITIVE_COLUMN):
+            try:
+                opened = field_crypto.decrypt_json(row[SENSITIVE_COLUMN], user_id, SENSITIVE_COLUMN)
+            except field_crypto.DecryptError as e:
+                logger.error("Profile left as is: it can't be decrypted with the configured keys (%s)", e)
+                continue
+            profile = {**row, **{f: row.get(f) if row.get(f) is not None else opened.get(f) for f in SENSITIVE_FIELDS}}
+        values, sealed = _stored_values(user_id, profile)
+        sets = ", ".join(f"{f} = %s" for f in SENSITIVE_FIELDS)
+        sensitive_values = [v for f, v in zip(PROFILE_FIELDS, values) if f in SENSITIVE_FIELDS]
+        _run(user_id, f"UPDATE user_profiles SET {sets}, {SENSITIVE_COLUMN} = %s WHERE user_id = %s",
+             (*sensitive_values, sealed, user_id))
+        done += 1
+    if done:
+        logger.info("Profile encryption: re-encrypted %s profile(s) with key %s", done, key_id)
+    return done
 
 
 # ---------- "Why this school?" fit analysis ----------

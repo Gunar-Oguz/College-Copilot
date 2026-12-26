@@ -252,7 +252,8 @@ def client(list_db, monkeypatch):
     def fake_get_user(token):
         if token not in users:
             raise user_data.AuthError("Please sign in")
-        return {"id": users[token], "email": "x@example.com"}
+        age = {"age_confirmed_at": "2026-12-01T00:00:00Z", "age_group": "18_plus"}  # answered the age question
+        return {"id": users[token], "email": "x@example.com", "user_metadata": age}
 
     monkeypatch.setattr(user_data, "get_user", fake_get_user)
     monkeypatch.setattr(plans, "is_pro", lambda user_id: user_id == "user-pro")

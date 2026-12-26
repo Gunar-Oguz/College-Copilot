@@ -1,0 +1,91 @@
+# Security and privacy
+
+Who uses CollegeCopilot: high-school students (many under 18), parents and counselors. It stores grades, test
+scores and family finances, and takes Stripe payments. This page is the threat model, the controls in the code,
+and what still needs a person.
+
+> **Needs a lawyer before launch.** Nothing here or in the app is a legal opinion, and the user-facing pages make no
+> compliance claims on purpose. Before launch, a lawyer should review: **COPPA** (the under-13 block and what
+> happens if a child gets through), **FERPA** (counselors entering student records; the privacy policy asks them
+> not to), **state student-privacy laws** (e.g. California SOPIPA/CCPA-CPRA and similar laws on minors' data and
+> on selling or advertising), the privacy policy and terms wording, and the Stripe/Anthropic/Supabase data terms.
+
+## Threat model (short)
+
+| Asset | Threat | Controls |
+|---|---|---|
+| Student profile (GPA, SAT/ACT, income, budget) | DB dump, leaked backup or read-only DB access; one user reading another's | AES-256-GCM in the app (`field_crypto.py`, key from `PROFILE_ENCRYPTION_KEY`), bound to user id + column; every query filters on the user id plus row-level security (RLS); planner role can't read `user_*` tables; deleted after 12 months without sign-in |
+| School-list inputs (SAT, ACT, ZIP, income, budget, major) | Kept or logged after the request | Used for one response only: no writes, no logging (errors log the exception type only), rate-limit keys are `group + hashed IP` (tests in `tests/test_security_privacy.py`) |
+| Accounts / sessions | Token theft, forged identity | Supabase Auth; server checks every token with Supabase (cached 5 min by hash, never the raw token); bearer tokens, not cookies, so no CSRF on `/me`; personal responses `Cache-Control: no-store` |
+| Children under 13 | Sign-up and data collection | Neutral age question first (Under 13 / 13-17 / 18+), no birth date; nothing else shown until 13+; under 13 blocked for the tab session; Google accounts made from the sign-in tab answer before any app data is written, and "Under 13" deletes the new account; server refuses `/me` routes (403 `age_check`) until the answer is recorded, and writes nothing (not even activity) before it |
+| Admin dashboard | Token in URLs/history/proxy logs; CSRF; brute force | Sign-in form → HttpOnly, SameSite=Strict, Secure, `Path=/admin` 8-hour HMAC session (`admin_auth.py`); CSRF token + Origin check on every admin POST; `?token=` ignored; 10 sign-in attempts/min per IP; Bearer header for scripts |
+| Supabase service-role key | Leak = full project access | Read in exactly one function (`accounts._service_role_key`), used for one call (see below); never sent to browsers; `/config` refuses to publish a service-role/`sb_secret_` key placed in `SUPABASE_ANON_KEY` |
+| Database | SQL injection via the AI planner | `validate_select` (single SELECT, blocklist of schemas/functions/app tables), read-only transaction, 5 s timeout, 500-row cap, and the `planner_ro` role that can only read college-data tables. School-list SQL is fully parameterised (the price column comes from a fixed list) |
+| Payments | Forged/replayed webhooks, double charges | Stripe signature check, live/test mode check, event-id claim table for idempotency (released if processing fails so Stripe retries), state re-read from Stripe; idempotency keys on customer and checkout creation; errors return "Webhook rejected" without details |
+| Availability / cost | Abuse of AI and endpoints | Per-IP rate limits (Redis when set), daily per-user and site-wide AI caps, Pro priority queue |
+| Logs / error reports | Leaking personal data | Uvicorn access logs off; questions only in `query_logs` without user id (90 days); Sentry scrubs body, cookies, query string, auth headers, no local variables |
+| Browser | XSS, clickjacking | CSP (`default-src 'self'`, scripts from self + jsDelivr), `frame-ancestors 'none'`, nosniff, COOP same-origin, HSTS on https; CORS limited to `APP_URL`, methods GET/POST/PUT/DELETE, headers Authorization/Content-Type |
+
+## Which code needs the Supabase service-role key
+
+Only `backend/accounts.py` → `delete_auth_user()` → `DELETE {SUPABASE_URL}/auth/v1/admin/users/{user_id}`, called
+from `DELETE /me/account` for the signed-in user's own id. Everything else uses least privilege:
+
+- Checking sign-in: the public anon key (`GET /auth/v1/user`).
+- Database: `DATABASE_URL` (the app's own Postgres role) with per-user RLS; AI SQL runs as `planner_ro`.
+- `restrict_public_api()` revokes all table privileges from Supabase's `anon` and `authenticated` roles, so the
+  public anon key can't read app tables through Supabase's REST API.
+
+If the key is unset, account deletion still removes all app data and lists the user on `/admin` to delete the
+sign-in by hand. Remaining risk: `DATABASE_URL` is the project's owner role (it creates tables and roles at
+startup). A follow-up could split a migration role from a runtime role without CREATE/BYPASSRLS.
+
+## Encryption at rest (profiles)
+
+- Fields: `gpa`, `sat`, `act`, `family_income`, `budget` are sealed together into `user_profiles.sensitive_enc`
+  (`enc:v1:<key id>:<nonce+ciphertext>`); their plain columns stay NULL. Major, home state and size preference stay
+  plain (less sensitive, and not wanted in queries either way).
+- Why in the app and not Postgres `pgcrypto`: the key never travels to the database (no key in SQL text, logs or
+  `pg_stat_statements`), and a database or backup leak alone doesn't reveal the values. Supabase already encrypts
+  disks; this protects against dumps, backups and stray read access.
+- **No key (local dev):** plain columns, as before. In production a missing key logs an error at startup. A key
+  shorter than 32 characters stops startup.
+- **Migration:** at startup (under the startup lock) `migrate_profile_encryption()` encrypts rows still in plain
+  columns and re-encrypts rows sealed with an old key. It's idempotent.
+- **Rotation:** new value in `PROFILE_ENCRYPTION_KEY`, old one in `PROFILE_ENCRYPTION_OLD_KEYS`; deploy; after the log
+  says "re-encrypted", remove the old key.
+- **Lost key:** encrypted values can't be read; the app shows those fields as empty (users re-enter them). Keep the
+  key in the password manager, separate from database backups.
+
+## Retention (matches frontend/privacy.html)
+
+Run daily by `accounts.run_cleanup()` (on when `APP_URL` is set, or `RETENTION_CLEANUP=on`):
+
+| Data | Kept |
+|---|---|
+| Student profile | deleted after `PROFILE_RETENTION_DAYS` (365) without a sign-in (`user_activity.last_seen`, else the profile's last update) |
+| Saved schools, notes, checklists, reviews, profile, counts | deleted after `INACTIVE_ACCOUNT_DAYS` (730) without a sign-in, unless a live Pro subscription |
+| Questions, feedback | 90 days (not linked to accounts) |
+| Daily counts | 2 days; rate-limit counters about 1 minute |
+| Review reports | 1 year |
+| Everything for an account | removed on "Delete my account" (app rows, `user_activity`, Stripe customer, Supabase sign-in) |
+| Backups | manual dumps: delete after 30 days (docs/LAUNCH.md) |
+
+Not automatic: deleting the Supabase sign-in (email) of long-inactive accounts. Decide with legal review whether to
+add it (it needs the service-role key).
+
+## Known gaps and follow-ups
+
+- Subresource Integrity for supabase-js from jsDelivr is still a TODO (docs/LAUNCH.md has the command).
+- No parent-verified consent flow; 13-17 users self-attest that a parent knows. Legal review decides if more is
+  needed (and for counselors using it with students).
+- Supabase user metadata (age answer) can be edited by the user; it records their answer, it doesn't prove age.
+- `pip-audit` wasn't available in the review environment; dependencies are pinned recent releases. Run
+  `pip-audit -r backend/requirements.txt` in CI or before launch.
+- `/me` write routes rely on auth + daily limits, not per-IP rate limits.
+
+## Env vars (security-related)
+
+`PROFILE_ENCRYPTION_KEY` (required at launch), `PROFILE_ENCRYPTION_OLD_KEYS`, `ADMIN_TOKEN`, `SUPABASE_SERVICE_ROLE_KEY`
+(server only), `USAGE_SALT`, `FEEDBACK_SECRET`, `STRIPE_WEBHOOK_SECRET`, `CLIENT_IP_HEADER`, `PROFILE_RETENTION_DAYS`,
+`INACTIVE_ACCOUNT_DAYS`, `RETENTION_CLEANUP`.

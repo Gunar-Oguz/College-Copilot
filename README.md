@@ -452,8 +452,9 @@ Setup:
 - Every question is logged in `query_logs` (question, SQL or tool call, answer, response time, outcome).
 - 👍 / 👎 under each answer saves to `feedback` with the question and answer (one vote per answer).
 - **`/admin`**: questions today / all time, average response time, recent 👎 answers with their SQL,
-  most common questions, latest questions. Open it at `/admin?token=ADMIN_TOKEN`; without `ADMIN_TOKEN` set,
-  it only opens from this computer (local development).
+  most common questions, latest questions. Open `/admin` and sign in with `ADMIN_TOKEN` (a form; the browser
+  keeps an 8-hour HttpOnly session cookie). Scripts can send `Authorization: Bearer ADMIN_TOKEN`. Tokens in URLs
+  (`?token=`) are not accepted. Without `ADMIN_TOKEN` set, it only opens from this computer (local development).
 - The planner's SQL validator blocks `query_logs` and `feedback`, so answers can't expose other people's
   questions.
 
@@ -496,7 +497,10 @@ Production settings (all optional locally):
 | Variable | Purpose |
 |---|---|
 | `APP_URL` | Public URL: CORS, Stripe redirects, sitemap and share-image links |
-| `ADMIN_TOKEN` | Required for `/admin` in production (send it as `Authorization: Bearer ...`, or `?token=`) |
+| `ADMIN_TOKEN` | Required for `/admin` in production: sign in with it on the `/admin` form, or send `Authorization: Bearer ...` (never in the URL) |
+| `PROFILE_ENCRYPTION_KEY` | **Set before launch.** 32+ random characters; encrypts GPA, SAT/ACT, family income and budget in `user_profiles` (`backend/field_crypto.py`). Keep a copy in a password manager: without it, saved profiles can't be read. `PROFILE_ENCRYPTION_OLD_KEYS` (comma-separated) is for rotation. See [docs/SECURITY.md](docs/SECURITY.md) |
+| `PROFILE_RETENTION_DAYS` / `INACTIVE_ACCOUNT_DAYS` | Retention: delete student profiles after 365 days, and all saved data after 730 days, without a sign-in (defaults match the privacy policy) |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server only, used for one call: deleting the user's own sign-in on "Delete my account" (`accounts.py`). See [docs/SECURITY.md](docs/SECURITY.md) |
 | `CLIENT_IP_HEADER` | Header the host's edge proxy sets with the visitor IP (`cf-connecting-ip` on Render) |
 | `FREE_QUESTIONS_DAILY_CAP` | **The budget dial**: free AI questions per day for all visitors together (launch default 100, about $30/month at most; 0 = no cap). Defined in `backend/plans.py` |
 | `ANON_QUESTIONS_DAILY_CAP` | Of those, questions from signed-out visitors together per day (default 10; past it they're asked to sign in free; 0 = no cap) |
@@ -512,6 +516,8 @@ Production settings (all optional locally):
 | `REDIS_URL` | Optional Redis (Upstash free tier works) so rate limits are shared by all workers and survive redeploys; without it each worker counts in memory |
 | `AI_CONCURRENCY` | AI requests answered at once per worker (default 4; Pro first when busy) |
 | `PROMPT_CACHE_TTL` | How long Claude caches the planner instructions (default `1h`) |
+
+Security and privacy design, threat model and what still needs a human: **[docs/SECURITY.md](docs/SECURITY.md)**.
 
 Also in production: security headers, `/robots.txt`, `/sitemap.xml` (every ranked school page),
 per-school page titles and descriptions, a 404 page, and `/health` answering 503 when the database is down.

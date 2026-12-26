@@ -77,6 +77,7 @@ too. If you like, also turn the Data API off: Project Settings → Data API. Sig
    | `SUPPORT_EMAIL` | the email address users should write to (shown on Terms and Privacy) |
    | `STRIPE_*` | leave empty to launch free; see step 6 |
    | `SENTRY_DSN` | see step 7, or leave empty |
+   | `PROFILE_ENCRYPTION_KEY` | **required**: run `python3 -c "import secrets; print(secrets.token_urlsafe(48))"`, paste the output here **and** save it in your password manager (see below) |
 
    `ADMIN_TOKEN`, `USAGE_SALT` and `FEEDBACK_SECRET` are generated for you. `CLIENT_IP_HEADER`,
    `ANON_QUESTIONS_DAILY_CAP`, `RETENTION_CLEANUP` and the database pool sizes are already set;
@@ -90,6 +91,11 @@ too. If you like, also turn the Data API off: Project Settings → Data API. Sig
    git. Without it, deleting an account still removes all app data and cancels Pro, and the user id is
    listed on `/admin` under "Account deletions to finish" so you can delete the sign-in by hand
    (Supabase → Authentication → Users).
+
+   **About `PROFILE_ENCRYPTION_KEY`:** students' GPA, SAT/ACT, family income and budget are encrypted in the
+   database with this key, and the privacy policy says so, so set it before the first real user. If the key is
+   lost, those saved values can't be recovered (users would re-enter them); if it leaks, rotate it (see
+   docs/SECURITY.md). Without it the server logs an error at startup and stores those fields unencrypted.
 4. After the first deploy, copy the service URL (e.g. `https://collegecopilot.onrender.com`), set
    `APP_URL` to it, and save (Render redeploys).
 5. Open `https://<your-app>/health`. It should say `"status": "healthy"` with about 6,000 schools.
@@ -114,7 +120,10 @@ On your phone and your computer:
 - [ ] Sign up with Google, save a school, add a note, sign out and back in: it's still there.
 - [ ] Open a school page, compare two schools, open `/pricing`, `/terms`, `/privacy`.
 - [ ] Open a broken link like `/nope` and see the friendly "couldn't find that page" page.
-- [ ] Open `<APP_URL>/admin?token=<ADMIN_TOKEN>` (Render → Environment shows the token) and see your test questions.
+- [ ] Open `<APP_URL>/admin`, paste `ADMIN_TOKEN` (Render → Environment shows it) into the sign-in form, and see your test questions.
+- [ ] Create an account choosing "Under 13": the form stops and no account is made. Close the tab, open the site
+      again, and sign up as 13-17: the parent/guardian box is required.
+- [ ] Render logs after deploy say `Profile encryption: on` (not "PROFILE_ENCRYPTION_KEY is not set").
 - [ ] Paste the URL into a message to yourself: the preview shows the CollegeCopilot image.
 
 ## 6. Payments: Stripe (optional at launch)
@@ -177,14 +186,19 @@ Redirect URLs, the Stripe webhook URL, and the Google consent screen links.
 
 ## Running it
 
-- **Usage and bad answers:** `/admin?token=...` shows questions per day, response times and 👎 answers with their SQL.
+- **Usage and bad answers:** `/admin` (sign in with `ADMIN_TOKEN`) shows questions per day, response times and 👎 answers with their SQL.
 - **Backups:** Supabase Free has no automatic backups. Once a week, save your users' data (takes seconds):
 
   ```bash
   pg_dump "<DATABASE_URL>" --data-only --format=custom --file=backup-$(date +%F).dump \
-    -t user_favorites -t user_notes -t user_reviews -t user_plans -t user_profiles -t user_checklist_items
+    -t user_favorites -t user_notes -t user_reviews -t user_plans -t user_profiles -t user_checklist_items \
+    -t user_activity
   ```
 
+  These files contain students' data: keep them only on an encrypted disk (FileVault on a Mac is enough), never
+  email or upload them, and **delete backups older than 30 days** (the privacy policy promises deleted data is
+  gone from backups within 30 days). `user_profiles` values stay encrypted in the dump when
+  `PROFILE_ENCRYPTION_KEY` is set; never store the key next to the backups.
   The college data itself can always be rebuilt with `scripts/copy_to_production.sh`. When revenue allows,
   Supabase Pro ($25/month) adds daily backups.
 - **Data refresh:** `python scripts/refresh_data.py` reloads everything locally in the right order and stops
