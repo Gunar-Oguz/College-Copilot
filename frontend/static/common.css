@@ -311,6 +311,20 @@ dialog.auth::backdrop { background: rgba(17, 24, 39, 0.45); }
 .auth .terms-check { flex-direction: row; }
 .auth .terms-check input { padding: 0; border: none; box-shadow: none; }
 
+/* Sign-up age question: asked first; under 13 can't continue */
+.age-question { border: 1px solid var(--border, #e3e6ef); border-radius: 12px; padding: 10px 14px 12px; margin: 0;
+  display: flex; flex-direction: column; gap: 8px; }
+.age-question legend { font-size: 0.9rem; font-weight: 600; padding: 0 4px; }
+.age-question[hidden], .age-blocked[hidden], .auth-fields[hidden], .auth-alt[hidden] { display: none; }
+.auth .age-option { display: flex; flex-direction: row; gap: 8px; align-items: center; font-size: 0.9rem; font-weight: 500;
+  cursor: pointer; }
+.auth .age-option input { width: 18px; height: 18px; padding: 0; border: none; box-shadow: none; accent-color: var(--brand); }
+.age-blocked { background: #fff7ed; border: 1px solid #fed7aa; border-radius: 12px; padding: 12px 14px; font-size: 0.9rem;
+  line-height: 1.45; }
+.age-blocked p { margin: 6px 0 0; }
+.auth-fields { display: flex; flex-direction: column; gap: 10px; }
+.auth-alt, #consent-body { display: flex; flex-direction: column; gap: 12px; }
+
 /* Plans: Upgrade button, Pro badge, upgrade dialog, locked features */
 .header-btn.upgrade-btn { background: #fcd34d; border-color: #fcd34d; color: var(--brand-dark); font-weight: 700; }
 .header-btn.upgrade-btn:hover:not(:disabled) { background: #fde68a; }

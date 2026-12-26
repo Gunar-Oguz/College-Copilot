@@ -17,20 +17,34 @@ document.body.insertAdjacentHTML("beforeend", `
         <button type="button" role="tab" id="tab-signup" aria-selected="false">Create account</button>
       </div>
       <form id="auth-form" novalidate>
+        <!-- New accounts answer this first: nothing else is shown (or sent) until they pick 13 or older. -->
+        <fieldset class="age-question" id="age-question">
+          <legend>How old are you?</legend>
+          <label class="age-option"><input type="radio" name="age-group" value="under_13"> Under 13</label>
+          <label class="age-option"><input type="radio" name="age-group" value="13_17"> 13 to 17</label>
+          <label class="age-option"><input type="radio" name="age-group" value="18_plus"> 18 or older</label>
+        </fieldset>
+        <div class="age-blocked" id="age-blocked" role="alert" hidden>
+          <strong>Sorry, you need to be 13 or older to create a CollegeCopilot account.</strong>
+          <p>You can still search colleges, ask questions and compare schools without an account.</p>
+        </div>
+        <div class="auth-fields" id="auth-fields">
         <label>Email <input type="email" id="auth-email" autocomplete="email" required></label>
         <label>Password <input type="password" id="auth-password" autocomplete="current-password" minlength="6" required></label>
         <p class="auth-forgot" id="auth-forgot"><button type="button" class="link-btn" id="forgot-btn">Forgot password?</button></p>
+        <label class="terms-check" id="guardian-check" hidden>
+          <input type="checkbox" id="guardian-agree">
+          <span>A parent or guardian knows I'm using CollegeCopilot</span>
+        </label>
         <label class="terms-check" id="terms-check" hidden>
           <input type="checkbox" id="terms-agree">
           <span>I agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Service</a>
             and <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a></span>
         </label>
-        <label class="terms-check" id="age-check" hidden>
-          <input type="checkbox" id="age-agree">
-          <span>I'm 13 or older, and if I'm under 18 my parent or guardian knows I use CollegeCopilot</span>
-        </label>
         <button type="submit" id="auth-submit">Sign in</button>
+        </div>
       </form>
+      <div class="auth-alt" id="auth-alt">
       <div class="auth-divider">or</div>
       <button type="button" class="google-btn" id="google-btn">
         <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
@@ -39,6 +53,7 @@ document.body.insertAdjacentHTML("beforeend", `
       <p class="auth-consent" id="auth-consent">By continuing, you agree to our
         <a href="/terms" target="_blank" rel="noopener">Terms of Service</a> and
         <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</p>
+      </div>
       <div class="auth-message" id="auth-message" role="alert" hidden></div>
     </div>
   </dialog>
@@ -66,17 +81,26 @@ document.body.insertAdjacentHTML("beforeend", `
   </dialog>
 `);
 
-// Accounts made with Google skip the sign-up checkboxes, so they confirm here once.
+// Accounts made with Google from the sign-in tab skip the sign-up questions, so they answer here once.
+// Answering "Under 13" deletes the account that Google sign-in just created.
 document.body.insertAdjacentHTML("beforeend", `
   <dialog class="auth" id="consent-dialog" aria-labelledby="consent-title">
     <div class="auth-body">
       <div class="auth-head"><h2 id="consent-title">One quick thing</h2></div>
-      <p class="auth-reason">Before you continue, please confirm:</p>
+      <div id="consent-body">
+      <p class="auth-reason">Before you continue:</p>
+      <fieldset class="age-question" id="consent-age-question">
+          <legend>How old are you?</legend>
+          <label class="age-option"><input type="radio" name="consent-age-group" value="under_13"> Under 13</label>
+          <label class="age-option"><input type="radio" name="consent-age-group" value="13_17"> 13 to 17</label>
+          <label class="age-option"><input type="radio" name="consent-age-group" value="18_plus"> 18 or older</label>
+        </fieldset>
+      <label class="terms-check" id="consent-guardian-check" hidden><input type="checkbox" id="consent-guardian">
+        <span>A parent or guardian knows I'm using CollegeCopilot</span></label>
       <label class="terms-check"><input type="checkbox" id="consent-terms">
         <span>I agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Service</a>
           and <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a></span></label>
-      <label class="terms-check"><input type="checkbox" id="consent-age">
-        <span>I'm 13 or older, and if I'm under 18 my parent or guardian knows I use CollegeCopilot</span></label>
+      </div>
       <div class="auth-message" id="consent-message" role="alert" hidden></div>
       <button type="button" id="consent-save">Continue</button>
       <button type="button" class="link-btn" id="consent-sign-out">Sign out instead</button>
@@ -182,6 +206,10 @@ async function api(path, options = {}) {
   const data = await res.json().catch(() => ({}));
   if (res.status === 401) {
     openAuth("signin", "Your session expired. Please sign in again.");
+    throw new Error("signed out");
+  }
+  if (res.status === 403 && data.detail?.age_check) {  // the account hasn't answered the age question yet
+    checkConsent(true);
     throw new Error("signed out");
   }
   if (!res.ok) {
@@ -365,10 +393,46 @@ function setAuthMode(mode) {
   document.getElementById("auth-password").autocomplete = signup ? "new-password" : "current-password";
   // New accounts tick the box; the sign-in tab notes that continuing with Google means agreeing.
   document.getElementById("terms-check").hidden = !signup;
-  document.getElementById("age-check").hidden = !signup;
   document.getElementById("auth-consent").hidden = signup;
   document.getElementById("auth-forgot").hidden = signup;
   setAuthMessage("");
+  updateAgeGate();
+}
+
+// ---------- Age question (sign-up) ----------
+// Nothing about the person is asked for, or sent anywhere, until they say they are 13 or older. No birth date
+// is asked or stored: only the age group ("13_17" or "18_plus") and when they answered, in their account.
+// After "Under 13", this browser tab won't offer sign-up again (sessionStorage), so the answer can't just be
+// changed on the spot.
+const AGE_BLOCK_KEY = "cc-age-blocked";
+
+function ageBlocked() {
+  try { return sessionStorage.getItem(AGE_BLOCK_KEY) === "1"; } catch { return false; }
+}
+
+function blockAge() {
+  try { sessionStorage.setItem(AGE_BLOCK_KEY, "1"); } catch { /* private mode: the form still blocks */ }
+}
+
+function chosenAge(prefix = "") {
+  return document.querySelector(`input[name="${prefix}age-group"]:checked`)?.value || null;
+}
+
+function updateAgeGate() {
+  const signup = authMode === "signup";
+  const group = chosenAge();
+  if (signup && group === "under_13") blockAge();
+  const blocked = signup && (ageBlocked() || group === "under_13");
+  const open = !signup || (!blocked && Boolean(group));
+  document.getElementById("age-question").hidden = !signup || blocked;
+  document.getElementById("age-blocked").hidden = !blocked;
+  document.getElementById("auth-fields").hidden = !open;
+  document.getElementById("auth-alt").hidden = !open;
+  document.getElementById("guardian-check").hidden = !(signup && group === "13_17");
+  if (blocked) {
+    document.getElementById("auth-email").value = "";
+    document.getElementById("auth-password").value = "";
+  }
 }
 
 function setAuthMessage(text, kind = "error") {
@@ -382,7 +446,8 @@ function openAuth(mode = "signin", reason = "Sign in to save schools and keep no
   setAuthMode(mode);
   document.getElementById("auth-reason").textContent = reason;
   if (!authDialog.open) authDialog.showModal();
-  document.getElementById("auth-email").focus();
+  const first = mode === "signup" ? document.querySelector('input[name="age-group"]') : null;
+  (first && !document.getElementById("age-question").hidden ? first : document.getElementById("auth-email")).focus();
 }
 
 // Account button in the header: the user's Google photo (or their initial) opens a small menu.
@@ -509,7 +574,7 @@ async function submitAuth(event) {
         password,
         options: {
           emailRedirectTo: location.origin + location.pathname,
-          data: consentData(),
+          data: consentData(chosenAge()),
         },
       });
       if (error) throw error;
@@ -588,23 +653,29 @@ async function submitRecovery(event) {
 }
 
 function termsAccepted() {
+  const group = chosenAge();
+  if (!group || group === "under_13" || ageBlocked()) {
+    updateAgeGate();
+    setAuthMessage(group ? "" : "Please tell us how old you are.");
+    return false;
+  }
+  if (group === "13_17" && !document.getElementById("guardian-agree").checked) {
+    setAuthMessage("Please confirm that a parent or guardian knows you're using CollegeCopilot.");
+    document.getElementById("guardian-agree").focus();
+    return false;
+  }
   if (!document.getElementById("terms-agree").checked) {
     setAuthMessage("Please agree to the Terms of Service and Privacy Policy to create an account.");
     document.getElementById("terms-agree").focus();
     return false;
   }
-  if (!document.getElementById("age-agree").checked) {
-    setAuthMessage("Please confirm you're 13 or older (and, if you're under 18, that a parent or guardian knows).");
-    document.getElementById("age-agree").focus();
-    return false;
-  }
   return true;
 }
 
-// Stored in the Supabase user's metadata when they agree.
-function consentData() {
+// Stored in the Supabase user's metadata when they agree (the server checks age_confirmed_at and age_group).
+function consentData(group) {
   const now = new Date().toISOString();
-  return { terms_accepted_at: now, terms_version: TERMS_VERSION, age_confirmed_at: now };
+  return { terms_accepted_at: now, terms_version: TERMS_VERSION, age_confirmed_at: now, age_group: group };
 }
 
 // ---------- Consent for accounts made without the sign-up form (Google) ----------
@@ -613,28 +684,68 @@ const consentDialog = document.getElementById("consent-dialog");
 
 function needsConsent(user) {
   const meta = user?.user_metadata || {};
-  return Boolean(user) && (!meta.terms_accepted_at || !meta.age_confirmed_at);
+  return Boolean(user) && (!meta.terms_accepted_at || !meta.age_confirmed_at || meta.age_group === "under_13");
 }
 
-function checkConsent() {
-  if (!needsConsent(session?.user)) {
+function checkConsent(force = false) {
+  if (!force && !needsConsent(session?.user)) {
     if (consentDialog.open) consentDialog.close();
     return;
   }
   if (!consentDialog.open) consentDialog.showModal();
 }
 
-async function saveConsent() {
+function consentError(text) {
   const message = document.getElementById("consent-message");
-  if (!document.getElementById("consent-terms").checked || !document.getElementById("consent-age").checked) {
-    message.hidden = false;
-    message.className = "auth-message error";
-    message.textContent = "Please tick both boxes to continue.";
-    return;
-  }
+  message.hidden = !text;
+  message.className = "auth-message error";
+  message.textContent = text;
+}
+
+// Under 13: the account Google sign-in just made is deleted at once (app data and the sign-in itself).
+async function removeUnderageAccount() {
+  blockAge();
   const button = document.getElementById("consent-save");
   button.disabled = true;
-  const { data, error } = await sb.auth.updateUser({ data: consentData() });
+  try {
+    await api("/me/account", { method: "DELETE" });
+  } catch { /* signed out already, or a server problem: sign out below either way */ }
+  await sb?.auth.signOut().catch(() => {});
+  document.getElementById("consent-body").innerHTML = `
+    <p class="auth-reason"><strong>Sorry, you need to be 13 or older to have a CollegeCopilot account.</strong>
+      We've deleted the account that was just created. You can still search colleges, ask questions and compare
+      schools without an account.</p>`;
+  consentError("");
+  button.textContent = "OK";
+  button.disabled = false;
+  button.onclick = () => { consentDialog.close(); location.href = "/"; };
+  document.getElementById("consent-sign-out").hidden = true;
+}
+
+document.addEventListener("change", event => {
+  if (event.target.name === "age-group") { setAuthMessage(""); updateAgeGate(); }
+  if (event.target.name === "consent-age-group") {
+    document.getElementById("consent-guardian-check").hidden = event.target.value !== "13_17";
+  }
+});
+
+async function saveConsent() {
+  if (document.getElementById("consent-save").textContent === "OK") return;  // after an under-13 answer
+  const group = chosenAge("consent-");
+  if (!group) { consentError("Please tell us how old you are."); return; }
+  if (group === "under_13" || ageBlocked()) { await removeUnderageAccount(); return; }
+  if (group === "13_17" && !document.getElementById("consent-guardian").checked) {
+    consentError("Please confirm that a parent or guardian knows you're using CollegeCopilot.");
+    return;
+  }
+  if (!document.getElementById("consent-terms").checked) {
+    consentError("Please agree to the Terms of Service and Privacy Policy to continue.");
+    return;
+  }
+  const message = document.getElementById("consent-message");
+  const button = document.getElementById("consent-save");
+  button.disabled = true;
+  const { data, error } = await sb.auth.updateUser({ data: consentData(group) });
   button.disabled = false;
   if (error) {
     message.hidden = false;
