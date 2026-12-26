@@ -264,7 +264,7 @@
     });
     document.getElementById("manage-billing").addEventListener("click", openBillingPortal);
     document.getElementById("cancel-sub").addEventListener("click", async () => {
-      if (!confirm("Cancel Pro? You'll keep Pro until the end of your current billing period.")) return;
+      if (!await confirmDialog({ title: "Cancel Pro?", message: "You'll keep Pro until the end of your current billing period.", confirmLabel: "Cancel Pro", cancelLabel: "Keep Pro", danger: true })) return;
       try {
         plan = { ...plan, ...(await api("/api/cancel-subscription", { method: "POST" })) };
         showToast("Your subscription will end at the end of this billing period.");

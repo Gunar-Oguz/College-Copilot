@@ -5,11 +5,12 @@
  */
 
 document.body.insertAdjacentHTML("beforeend", `
-  <dialog class="auth" id="auth-dialog" aria-labelledby="auth-title">
+  <dialog class="auth" id="auth-dialog" aria-labelledby="auth-title" aria-describedby="auth-reason">
     <div class="auth-body">
       <div class="auth-head">
+        <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect class="logo-bg" width="32" height="32" rx="9"/><path class="logo-bars" d="M9 23v-4.5M14.5 23v-7.5M20 23v-10.5" fill="none" stroke-width="3" stroke-linecap="round"/><circle class="logo-dot" cx="24.25" cy="8.25" r="2.75"/></svg>
         <h2 id="auth-title">Welcome to CollegeCopilot</h2>
-        <button type="button" class="auth-close" id="auth-close" aria-label="Close">×</button>
+        <button type="button" class="auth-close" id="auth-close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </div>
       <p class="auth-reason" id="auth-reason">Sign in to save schools and keep notes on them.</p>
       <div class="auth-tabs" role="tablist">
@@ -18,29 +19,44 @@ document.body.insertAdjacentHTML("beforeend", `
       </div>
       <form id="auth-form" novalidate>
         <!-- New accounts answer this first: nothing else is shown (or sent) until they pick 13 or older. -->
-        <fieldset class="age-question" id="age-question">
+        <fieldset class="age-question" id="age-question" aria-describedby="age-error">
           <legend>How old are you?</legend>
           <label class="age-option"><input type="radio" name="age-group" value="under_13"> Under 13</label>
           <label class="age-option"><input type="radio" name="age-group" value="13_17"> 13 to 17</label>
           <label class="age-option"><input type="radio" name="age-group" value="18_plus"> 18 or older</label>
+          <p class="field-error" id="age-error" hidden></p>
         </fieldset>
         <div class="age-blocked" id="age-blocked" role="alert" hidden>
           <strong>Sorry, you need to be 13 or older to create a CollegeCopilot account.</strong>
           <p>You can still search colleges, ask questions and compare schools without an account.</p>
         </div>
         <div class="auth-fields" id="auth-fields">
-        <label>Email <input type="email" id="auth-email" autocomplete="email" required></label>
-        <label>Password <input type="password" id="auth-password" autocomplete="current-password" minlength="6" required></label>
+        <div class="field">
+          <label for="auth-email">Email</label>
+          <input type="email" id="auth-email" autocomplete="email" inputmode="email" spellcheck="false" required aria-describedby="auth-email-error">
+          <p class="field-error" id="auth-email-error" hidden></p>
+        </div>
+        <div class="field">
+          <label for="auth-password">Password</label>
+          <input type="password" id="auth-password" autocomplete="current-password" minlength="6" required aria-describedby="auth-password-error">
+          <p class="field-error" id="auth-password-error" hidden></p>
+        </div>
         <p class="auth-forgot" id="auth-forgot"><button type="button" class="link-btn" id="forgot-btn">Forgot password?</button></p>
-        <label class="terms-check" id="guardian-check" hidden>
-          <input type="checkbox" id="guardian-agree">
-          <span>A parent or guardian knows I'm using CollegeCopilot</span>
-        </label>
-        <label class="terms-check" id="terms-check" hidden>
-          <input type="checkbox" id="terms-agree">
-          <span>I agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Service</a>
-            and <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a></span>
-        </label>
+        <div class="check-field" id="guardian-check" hidden>
+          <label class="terms-check">
+            <input type="checkbox" id="guardian-agree" aria-describedby="guardian-error">
+            <span>A parent or guardian knows I'm using CollegeCopilot</span>
+          </label>
+          <p class="field-error" id="guardian-error" hidden></p>
+        </div>
+        <div class="check-field" id="terms-check" hidden>
+          <label class="terms-check">
+            <input type="checkbox" id="terms-agree" aria-describedby="terms-error">
+            <span>I agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Service</a>
+              and <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a></span>
+          </label>
+          <p class="field-error" id="terms-error" hidden></p>
+        </div>
         <button type="submit" id="auth-submit">Sign in</button>
         </div>
       </form>
@@ -60,11 +76,12 @@ document.body.insertAdjacentHTML("beforeend", `
 `);
 
 document.body.insertAdjacentHTML("beforeend", `
-  <dialog class="auth upgrade" id="upgrade-dialog" aria-labelledby="upgrade-title">
+  <dialog class="auth upgrade" id="upgrade-dialog" aria-labelledby="upgrade-title" aria-describedby="upgrade-reason">
     <div class="auth-body">
       <div class="auth-head">
-        <h2 id="upgrade-title"><span class="pro-badge big">PRO</span> Upgrade to Pro</h2>
-        <button type="button" class="auth-close" id="upgrade-close" aria-label="Close">×</button>
+        <span class="auth-mark accent" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/></svg></span>
+        <h2 id="upgrade-title"><span id="upgrade-title-text">Upgrade to Pro</span></h2>
+        <button type="button" class="auth-close" id="upgrade-close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </div>
       <p class="auth-reason" id="upgrade-reason"></p>
       <ul class="upgrade-list" id="upgrade-list">
@@ -74,9 +91,12 @@ document.body.insertAdjacentHTML("beforeend", `
         <li>Deadline calendar, CSV export and application checklists</li>
         <li>"Why this school?" fit analysis and all student reviews</li>
       </ul>
-      <p class="auth-reason" id="upgrade-free-note"></p>
-      <a class="upgrade-cta" id="upgrade-cta" href="/pricing">See what Pro includes →</a>
-      <button type="button" class="link-btn upgrade-later" id="upgrade-later">Not now</button>
+      <p class="auth-note" id="upgrade-free-note"></p>
+      <div class="auth-actions">
+        <a class="upgrade-cta" id="upgrade-cta" href="/pricing">See what Pro includes →</a>
+        <a class="btn btn-secondary btn-block" id="upgrade-compare" href="/pricing" hidden>Compare Free and Pro</a>
+        <button type="button" class="link-btn upgrade-later" id="upgrade-later">Not now</button>
+      </div>
     </div>
   </dialog>
 `);
@@ -84,65 +104,128 @@ document.body.insertAdjacentHTML("beforeend", `
 // Accounts made with Google from the sign-in tab skip the sign-up questions, so they answer here once.
 // Answering "Under 13" deletes the account that Google sign-in just created.
 document.body.insertAdjacentHTML("beforeend", `
-  <dialog class="auth" id="consent-dialog" aria-labelledby="consent-title">
+  <dialog class="auth" id="consent-dialog" aria-labelledby="consent-title" aria-describedby="consent-reason">
     <div class="auth-body">
-      <div class="auth-head"><h2 id="consent-title">One quick thing</h2></div>
+      <div class="auth-head">
+        <span class="auth-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg></span>
+        <h2 id="consent-title">One quick thing</h2>
+      </div>
       <div id="consent-body">
-      <p class="auth-reason">Before you continue:</p>
-      <fieldset class="age-question" id="consent-age-question">
+      <p class="auth-reason" id="consent-reason">Before you continue, tell us your age group and agree to our terms. We don't ask for or keep your birth date.</p>
+      <fieldset class="age-question" id="consent-age-question" aria-describedby="consent-age-error">
           <legend>How old are you?</legend>
           <label class="age-option"><input type="radio" name="consent-age-group" value="under_13"> Under 13</label>
           <label class="age-option"><input type="radio" name="consent-age-group" value="13_17"> 13 to 17</label>
           <label class="age-option"><input type="radio" name="consent-age-group" value="18_plus"> 18 or older</label>
+          <p class="field-error" id="consent-age-error" hidden></p>
         </fieldset>
-      <label class="terms-check" id="consent-guardian-check" hidden><input type="checkbox" id="consent-guardian">
-        <span>A parent or guardian knows I'm using CollegeCopilot</span></label>
-      <label class="terms-check"><input type="checkbox" id="consent-terms">
-        <span>I agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Service</a>
-          and <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a></span></label>
+      <div class="check-field" id="consent-guardian-check" hidden>
+        <label class="terms-check"><input type="checkbox" id="consent-guardian" aria-describedby="consent-guardian-error">
+          <span>A parent or guardian knows I'm using CollegeCopilot</span></label>
+        <p class="field-error" id="consent-guardian-error" hidden></p>
+      </div>
+      <div class="check-field">
+        <label class="terms-check"><input type="checkbox" id="consent-terms" aria-describedby="consent-terms-error">
+          <span>I agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Service</a>
+            and <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a></span></label>
+        <p class="field-error" id="consent-terms-error" hidden></p>
+      </div>
       </div>
       <div class="auth-message" id="consent-message" role="alert" hidden></div>
-      <button type="button" id="consent-save">Continue</button>
-      <button type="button" class="link-btn" id="consent-sign-out">Sign out instead</button>
+      <div class="auth-actions">
+        <button type="button" id="consent-save">Continue</button>
+        <button type="button" class="link-btn" id="consent-sign-out">Sign out instead</button>
+      </div>
     </div>
   </dialog>
 `);
 
 document.body.insertAdjacentHTML("beforeend", `
-  <dialog class="auth" id="delete-dialog" aria-labelledby="delete-title">
+  <dialog class="auth" id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-reason">
     <div class="auth-body" id="delete-body">
       <div class="auth-head">
+        <span class="auth-mark danger" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></span>
         <h2 id="delete-title">Delete your account?</h2>
-        <button type="button" class="auth-close" id="delete-close" aria-label="Close">×</button>
+        <button type="button" class="auth-close" id="delete-close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </div>
-      <p class="auth-reason">This permanently deletes, right away:</p>
+      <p class="auth-reason" id="delete-reason">This permanently deletes, right away:</p>
       <ul class="delete-list">
         <li>Your saved schools, notes and application checklists</li>
         <li>Your reviews and your student profile</li>
         <li>Your sign-in account (email and password or Google link)</li>
         <li>Your Pro subscription, if you have one: it's cancelled and your Stripe billing record is deleted</li>
       </ul>
-      <p class="auth-reason">This can't be undone.</p>
-      <label>Type DELETE to confirm <input type="text" id="delete-confirm" autocomplete="off" spellcheck="false"></label>
+      <p class="callout danger">This can't be undone.</p>
+      <div class="field">
+        <label for="delete-confirm">Type DELETE to confirm</label>
+        <input type="text" id="delete-confirm" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="delete-confirm-help">
+        <p class="field-help" id="delete-confirm-help">Capital letters, exactly as shown.</p>
+      </div>
       <div class="auth-message" id="delete-message" role="alert" hidden></div>
-      <button type="button" class="danger-btn" id="delete-account" disabled>Delete my account</button>
-      <button type="button" class="link-btn" id="delete-cancel">Keep my account</button>
+      <div class="auth-actions">
+        <button type="button" class="danger-btn" id="delete-account" disabled>Delete my account</button>
+        <button type="button" class="link-btn" id="delete-cancel">Keep my account</button>
+      </div>
     </div>
   </dialog>
 `);
 
+// A yes/no question in the app's own style (replaces the browser's confirm()): await confirmDialog({...}) is true on yes.
+document.body.insertAdjacentHTML("beforeend", `
+  <dialog class="auth" id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+    <form class="auth-body" method="dialog">
+      <div class="auth-head">
+        <span class="auth-mark" id="confirm-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4.5M12 16h.01"/></svg></span>
+        <h2 id="confirm-title"></h2>
+      </div>
+      <p class="auth-reason" id="confirm-text"></p>
+      <div class="auth-actions">
+        <button type="submit" class="dialog-primary" id="confirm-yes" value="yes"></button>
+        <button type="submit" class="btn btn-secondary btn-block" id="confirm-no" value="no">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+`);
+
+function confirmDialog({ title, message = "", confirmLabel = "OK", cancelLabel = "Cancel", danger = false }) {
+  const dialog = document.getElementById("confirm-dialog");
+  document.getElementById("confirm-title").textContent = title;
+  document.getElementById("confirm-text").textContent = message;
+  document.getElementById("confirm-text").hidden = !message;
+  const yes = document.getElementById("confirm-yes");
+  yes.textContent = confirmLabel;
+  yes.classList.toggle("danger-btn", danger);
+  document.getElementById("confirm-no").textContent = cancelLabel;
+  document.getElementById("confirm-mark").classList.toggle("danger", danger);
+  dialog.returnValue = "";
+  showDialog(dialog);
+  document.getElementById(danger ? "confirm-no" : "confirm-yes").focus();
+  return new Promise(resolve => {
+    dialog.addEventListener("close", () => resolve(dialog.returnValue === "yes"), { once: true });
+  });
+}
+
 // Shown after the user follows a password-reset link from their email.
 document.body.insertAdjacentHTML("beforeend", `
-  <dialog class="auth" id="recovery-dialog" aria-labelledby="recovery-title">
+  <dialog class="auth" id="recovery-dialog" aria-labelledby="recovery-title" aria-describedby="recovery-help">
     <div class="auth-body">
       <div class="auth-head">
+        <span class="auth-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
         <h2 id="recovery-title">Set a new password</h2>
-        <button type="button" class="auth-close" id="recovery-close" aria-label="Close">×</button>
+        <button type="button" class="auth-close" id="recovery-close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </div>
       <form id="recovery-form" novalidate>
-        <label>New password <input type="password" id="recovery-password" autocomplete="new-password" minlength="8" required></label>
-        <label>Confirm new password <input type="password" id="recovery-confirm" autocomplete="new-password" minlength="8" required></label>
-        <p class="auth-reason">Use at least 8 characters.</p>
+        <div class="field">
+          <label for="recovery-password">New password</label>
+          <input type="password" id="recovery-password" autocomplete="new-password" minlength="8" required aria-describedby="recovery-help recovery-password-error">
+          <p class="field-help" id="recovery-help">Use at least 8 characters.</p>
+          <p class="field-error" id="recovery-password-error" hidden></p>
+        </div>
+        <div class="field">
+          <label for="recovery-confirm">Confirm new password</label>
+          <input type="password" id="recovery-confirm" autocomplete="new-password" minlength="8" required aria-describedby="recovery-confirm-error">
+          <p class="field-error" id="recovery-confirm-error" hidden></p>
+        </div>
         <button type="submit" id="recovery-submit">Save new password</button>
       </form>
       <div class="auth-message" id="recovery-message" role="alert" hidden></div>
@@ -153,6 +236,61 @@ document.body.insertAdjacentHTML("beforeend", `
 const authDialog = document.getElementById("auth-dialog");
 const authForm = document.getElementById("auth-form");
 const authMessage = document.getElementById("auth-message");
+
+// ---------- Dialog helpers ----------
+// Focus goes back to whatever opened a dialog when it closes (or to the menu button, if the opener was in a menu
+// that has since closed). Field errors are shown in text right under their field and linked with aria-describedby.
+const dialogOpeners = new WeakMap();
+
+function showDialog(dialog) {
+  if (dialog.open) return;
+  const opener = document.activeElement;
+  if (opener && opener !== document.body && !dialog.contains(opener)) dialogOpeners.set(dialog, opener);
+  dialog.showModal();
+}
+
+function focusTarget(el) {
+  if (!el || !el.isConnected) return null;
+  if (el.getClientRects().length && !el.closest("[hidden]")) return el;
+  return el.closest(".user-menu-wrap")?.querySelector(".avatar-btn")
+    || (el.closest(".app-nav, .site-nav") ? document.getElementById("nav-toggle") : null);
+}
+
+document.addEventListener("close", event => {
+  const dialog = event.target;
+  if (!(dialog instanceof HTMLDialogElement) || !dialog.classList.contains("auth")) return;
+  const opener = dialogOpeners.get(dialog);
+  dialogOpeners.delete(dialog);
+  if (!document.querySelector("dialog[open]")) focusTarget(opener)?.focus({ preventScroll: true });
+}, true);
+
+// Shows (or clears, with "") the error for a field; the error element is the one in its aria-describedby ending in -error.
+function fieldError(target, text) {
+  if (typeof target === "string") target = document.getElementById(target);
+  if (!target) return !text;
+  const errorId = (target.getAttribute("aria-describedby") || "").split(/\s+/).find(id => id.endsWith("-error"));
+  const box = errorId ? document.getElementById(errorId) : null;
+  if (box) { box.textContent = text || ""; box.hidden = !text; }
+  if (text) target.setAttribute("aria-invalid", "true");
+  else target.removeAttribute("aria-invalid");
+  return !text;
+}
+
+function clearFieldErrors(root) {
+  root.querySelectorAll("[aria-invalid]").forEach(el => fieldError(el, ""));
+}
+
+function focusFirstInvalid(root) {
+  const el = root.querySelector('[aria-invalid="true"]');
+  (el?.tagName === "FIELDSET" ? el.querySelector("input") : el)?.focus();
+}
+
+// Typing in a field, or ticking a box, clears its error.
+["input", "change"].forEach(type => document.addEventListener(type, event => {
+  if (!event.target.closest?.("dialog.auth")) return;
+  const field = event.target.closest('[aria-invalid="true"]');
+  if (field) fieldError(field, "");
+}));
 
 let sb = null;            // Supabase client, once /config says sign-in is set up
 let session = null;       // current Supabase session
@@ -320,14 +458,27 @@ function setUpgradeCta(link, normalText) {
   link.textContent = soon ? "Pro is coming soon" : normalText;
 }
 
+// While payments are off the dialog says so in its title and offers the plan comparison instead of checkout.
+function syncUpgradeDialog() {
+  const soon = proComingSoon();
+  const title = document.getElementById("upgrade-title-text");
+  if (title) title.textContent = soon ? "Pro is coming soon" : "Upgrade to Pro";
+  const cta = document.getElementById("upgrade-cta");
+  setUpgradeCta(cta, proCtaText());
+  if (cta) cta.hidden = soon;
+  const compare = document.getElementById("upgrade-compare");
+  if (compare) compare.hidden = !soon;
+  const later = document.getElementById("upgrade-later");
+  if (later) later.textContent = soon ? "Close" : "Not now";
+}
+
 function showUpgrade(message) {
   document.getElementById("upgrade-reason").textContent =
     (message || "Get unlimited questions and every tool for building your college list.")
     + (proComingSoon() ? " Pro isn't available yet; everything on the Free plan keeps working." : "");
   renderUpgradeList();
-  setUpgradeCta(document.getElementById("upgrade-cta"), proCtaText());
-  const dialog = document.getElementById("upgrade-dialog");
-  if (!dialog.open) dialog.showModal();
+  syncUpgradeDialog();
+  showDialog(document.getElementById("upgrade-dialog"));
 }
 
 // Error from api(): show the upgrade prompt for Pro-only actions, otherwise a toast.
@@ -373,7 +524,7 @@ function updatePlanUI() {
   }
   const upgrade = document.getElementById("upgrade-btn");
   if (upgrade) upgrade.hidden = isPro();
-  setUpgradeCta(document.getElementById("upgrade-cta"), proCtaText());
+  syncUpgradeDialog();
   renderUpgradeList();
   applyPlanValues();
   const avatar = document.getElementById("avatar-btn");
@@ -396,6 +547,7 @@ function setAuthMode(mode) {
   document.getElementById("auth-consent").hidden = signup;
   document.getElementById("auth-forgot").hidden = signup;
   setAuthMessage("");
+  clearFieldErrors(authDialog);
   updateAgeGate();
 }
 
@@ -445,7 +597,7 @@ function openAuth(mode = "signin", reason = "Sign in to save schools and keep no
   if (!authReady) return;
   setAuthMode(mode);
   document.getElementById("auth-reason").textContent = reason;
-  if (!authDialog.open) authDialog.showModal();
+  showDialog(authDialog);
   const first = mode === "signup" ? document.querySelector('input[name="age-group"]') : null;
   (first && !document.getElementById("age-question").hidden ? first : document.getElementById("auth-email")).focus();
 }
@@ -473,7 +625,8 @@ function ensureAccountMenu(box) {
   document.addEventListener("click", event => { if (!event.target.closest(".user-menu-wrap")) setOpen(false); });
   document.addEventListener("keydown", event => { if (event.key === "Escape") setOpen(false); });
   document.getElementById("menu-sign-out").addEventListener("click", () => { setOpen(false); sb?.auth.signOut(); });
-  document.getElementById("menu-delete").addEventListener("click", () => { setOpen(false); openDeleteAccount(); });
+  // Open the dialog first, so focus can return to the account button when it closes.
+  document.getElementById("menu-delete").addEventListener("click", () => { openDeleteAccount(); setOpen(false); });
   document.getElementById("menu-billing").addEventListener("click", () => {
     setOpen(false);
     if (isPro()) openBillingPortal();
@@ -560,15 +713,19 @@ async function submitAuth(event) {
   event.preventDefault();
   const email = document.getElementById("auth-email").value.trim();
   const password = document.getElementById("auth-password").value;
-  if (!email || password.length < 6) {
-    setAuthMessage("Enter your email and a password of at least 6 characters.");
-    return;
-  }
+  const signup = authMode === "signup";
+  setAuthMessage("");
+  let fieldsOk = fieldError("auth-email", !email ? "Enter your email address."
+    : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? "Enter an email address like name@example.com." : "");
+  fieldsOk = fieldError("auth-password", password.length >= 6 ? ""
+    : signup ? "Choose a password with at least 6 characters."
+    : password ? "Passwords have at least 6 characters. Check for a typo." : "Enter your password.") && fieldsOk;
+  if (signup && !termsAccepted()) fieldsOk = false;
+  if (!fieldsOk) { focusFirstInvalid(authDialog); return; }
   const submit = document.getElementById("auth-submit");
   submit.disabled = true;
   try {
-    if (authMode === "signup") {
-      if (!termsAccepted()) return;
+    if (signup) {
       const { data, error } = await sb.auth.signUp({
         email,
         password,
@@ -598,7 +755,7 @@ const TERMS_VERSION = "2026-12";
 async function sendPasswordReset() {
   const email = document.getElementById("auth-email").value.trim();
   if (!email) {
-    setAuthMessage("Enter your email above, then choose Forgot password? again.");
+    fieldError("auth-email", "Enter your email here, then choose Forgot password? again.");
     document.getElementById("auth-email").focus();
     return;
   }
@@ -627,7 +784,8 @@ function openRecovery() {
   if (authDialog.open) authDialog.close();
   document.getElementById("recovery-form").hidden = false;
   setRecoveryMessage("");
-  if (!dialog.open) dialog.showModal();
+  clearFieldErrors(dialog);
+  showDialog(dialog);
   document.getElementById("recovery-password").focus();
 }
 
@@ -635,8 +793,10 @@ async function submitRecovery(event) {
   event.preventDefault();
   const password = document.getElementById("recovery-password").value;
   const confirmPassword = document.getElementById("recovery-confirm").value;
-  if (password.length < 8) { setRecoveryMessage("Use at least 8 characters for your new password."); return; }
-  if (password !== confirmPassword) { setRecoveryMessage("The two passwords don't match."); return; }
+  const lengthOk = fieldError("recovery-password", password.length < 8 ? "That's too short for a new password." : "");
+  const matchOk = fieldError("recovery-confirm", lengthOk && password !== confirmPassword ? "The two passwords don't match." : "");
+  if (!lengthOk || !matchOk) { focusFirstInvalid(document.getElementById("recovery-dialog")); return; }
+  setRecoveryMessage("");
   const submit = document.getElementById("recovery-submit");
   submit.disabled = true;
   try {
@@ -656,17 +816,15 @@ function termsAccepted() {
   const group = chosenAge();
   if (!group || group === "under_13" || ageBlocked()) {
     updateAgeGate();
-    setAuthMessage(group ? "" : "Please tell us how old you are.");
+    if (!group) fieldError("age-question", "Please tell us how old you are.");
     return false;
   }
-  if (group === "13_17" && !document.getElementById("guardian-agree").checked) {
-    setAuthMessage("Please confirm that a parent or guardian knows you're using CollegeCopilot.");
-    document.getElementById("guardian-agree").focus();
-    return false;
-  }
-  if (!document.getElementById("terms-agree").checked) {
-    setAuthMessage("Please agree to the Terms of Service and Privacy Policy to create an account.");
-    document.getElementById("terms-agree").focus();
+  const guardianOk = group !== "13_17" || fieldError("guardian-agree", document.getElementById("guardian-agree").checked
+    ? "" : "Please confirm that a parent or guardian knows you're using CollegeCopilot.");
+  const termsOk = fieldError("terms-agree", document.getElementById("terms-agree").checked
+    ? "" : "Please agree to the Terms of Service and Privacy Policy to create an account.");
+  if (!guardianOk || !termsOk) {
+    focusFirstInvalid(authDialog);
     return false;
   }
   return true;
@@ -692,7 +850,7 @@ function checkConsent(force = false) {
     if (consentDialog.open) consentDialog.close();
     return;
   }
-  if (!consentDialog.open) consentDialog.showModal();
+  showDialog(consentDialog);
 }
 
 function consentError(text) {
@@ -732,14 +890,21 @@ document.addEventListener("change", event => {
 async function saveConsent() {
   if (document.getElementById("consent-save").textContent === "OK") return;  // after an under-13 answer
   const group = chosenAge("consent-");
-  if (!group) { consentError("Please tell us how old you are."); return; }
+  consentError("");
+  if (!group) {
+    fieldError("consent-age-question", "Please tell us how old you are.");
+    focusFirstInvalid(consentDialog);
+    return;
+  }
   if (group === "under_13" || ageBlocked()) { await removeUnderageAccount(); return; }
   if (group === "13_17" && !document.getElementById("consent-guardian").checked) {
-    consentError("Please confirm that a parent or guardian knows you're using CollegeCopilot.");
+    fieldError("consent-guardian", "Please confirm that a parent or guardian knows you're using CollegeCopilot.");
+    focusFirstInvalid(consentDialog);
     return;
   }
   if (!document.getElementById("consent-terms").checked) {
-    consentError("Please agree to the Terms of Service and Privacy Policy to continue.");
+    fieldError("consent-terms", "Please agree to the Terms of Service and Privacy Policy to continue.");
+    focusFirstInvalid(consentDialog);
     return;
   }
   const message = document.getElementById("consent-message");
@@ -773,7 +938,7 @@ function openDeleteAccount() {
   document.getElementById("delete-confirm").value = "";
   document.getElementById("delete-account").disabled = true;
   document.getElementById("delete-message").hidden = true;
-  deleteDialog.showModal();
+  showDialog(deleteDialog);
   document.getElementById("delete-confirm").focus();
 }
 
@@ -796,13 +961,14 @@ async function deleteAccount() {
   }
   await sb?.auth.signOut().catch(() => {});
   document.getElementById("delete-body").innerHTML = `
-    <div class="auth-head"><h2>Your account is deleted</h2></div>
+    <div class="auth-head"><span class="auth-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><h2 id="delete-title">Your account is deleted</h2></div>
     <p class="auth-reason">${result?.sign_in_deleted === false
       ? "Your saved schools, notes, reviews and profile are deleted. Your sign-in will be fully removed within a few days."
       : "Everything we kept for your account has been removed."} Thanks for using CollegeCopilot,
       and good luck with your college search!</p>
-    <button type="button" id="delete-done">Done</button>`;
+    <button type="button" class="dialog-primary" id="delete-done">Done</button>`;
   document.getElementById("delete-done").addEventListener("click", () => { location.href = "/"; });
+  document.getElementById("delete-done").focus();
 }
 
 document.getElementById("delete-confirm").addEventListener("input", event => {

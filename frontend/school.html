@@ -596,7 +596,7 @@ let fitCache = null;  // one AI analysis per page view, until the profile change
       if (event.target.closest("#cancel-review")) document.getElementById("review-form-slot").innerHTML = "";
       const reportBtn = event.target.closest(".report-review");
       if (reportBtn) {
-        if (!confirm("Report this review? We'll check it and remove it if it breaks our rules.")) return;
+        if (!await confirmDialog({ title: "Report this review?", message: "We'll check it and remove it if it breaks our rules.", confirmLabel: "Report review" })) return;
         try {
           await api(`/api/reviews/${reportBtn.dataset.reviewId}/report`, { method: "POST" });
           reportBtn.replaceWith(Object.assign(document.createElement("span"), {
@@ -606,7 +606,7 @@ let fitCache = null;  // one AI analysis per page view, until the profile change
         return;
       }
       if (event.target.closest("#delete-review")) {
-        if (!confirm("Delete your review of this school? This can't be undone.")) return;
+        if (!await confirmDialog({ title: "Delete your review?", message: "Your review of this school is removed. This can't be undone.", confirmLabel: "Delete review", danger: true })) return;
         try {
           await api(`/me/reviews/${schoolId}`, { method: "DELETE" });
           showToast("Review deleted");

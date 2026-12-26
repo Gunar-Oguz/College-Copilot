@@ -803,7 +803,7 @@
           location.hash = "";
         } else if (action === "remove") {
           const name = card.querySelector("h3")?.textContent.trim() || "this school";
-          if (!confirm(`Remove ${name} from My Schools?`)) return;
+          if (!await confirmDialog({ title: `Remove ${name} from My Schools?`, message: "You can save it again any time.", confirmLabel: "Remove", danger: true })) return;
           const id = Number(card.dataset.schoolId);
           await api(`/me/favorites/${id}`, { method: "DELETE" });
           favorites.delete(id);
@@ -827,7 +827,7 @@
         } else if (action === "cancel-note") {
           showSaved();
         } else if (action === "delete-note") {
-          if (!confirm("Delete this note? This can't be undone.")) return;
+          if (!await confirmDialog({ title: "Delete this note?", message: "This can't be undone.", confirmLabel: "Delete note", danger: true })) return;
           await api(`/me/notes/${noteEl.dataset.noteId}`, { method: "DELETE" });
           noteEl.remove();
         }
