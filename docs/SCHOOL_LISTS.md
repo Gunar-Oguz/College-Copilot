@@ -27,7 +27,7 @@ Every field is optional (JSON body):
 |---|---|---|
 | `sat` | 400-1600 | Total SAT score |
 | `act` | 1-36 | ACT composite |
-| `gpa` | 0-5 | Accepted but **not used**: no public national data reports admitted students' GPAs (the answer says so) |
+| `gpa` | 0-5 | Accepted but **not used** to place schools: federal data doesn't report admitted students' GPAs (the answer says so). Each school item carries `cds_gpa`/`cds_year` when the college's own Common Data Set reports an average GPA |
 | `intended_major` | text | Keeps schools with a bachelor's program whose name contains every word (latest programs year) |
 | `home_zip` | 5 digits | Home ZIP code (distance, and the home state if `home_state` is empty) |
 | `home_state` | 2 letters | For out-of-state price estimates at public schools |

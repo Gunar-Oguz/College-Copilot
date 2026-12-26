@@ -229,7 +229,8 @@
 
     function renderTable(block) {
       const head = `<tr>${block.columns.map(c =>
-        `<th scope="col" class="${c.numeric ? "num" : ""}">${escapeHtml(c.label)}</th>`).join("")}</tr>`;
+        `<th scope="col" class="${c.numeric ? "num" : ""}"${c.full_label && c.full_label !== c.label ? ` title="${escapeHtml(c.full_label)}"` : ""}>${escapeHtml(c.label)}</th>`).join("")}</tr>`;
+      const firstIsSchool = block.first_is_school !== false;
       const body = block.rows.map(row => `<tr class="${row.reference ? "is-reference" : ""} ${row.passed ? "is-passed" : ""}">
         ${row.cells.map((cell, i) => {
           const col = block.columns[i];
@@ -240,19 +241,24 @@
             tag = `<span class="badge">Passed</span>`;
           }
           if (row.reference && i === 0) tag = `<span class="badge accent">Your school</span>`;
-          const heart = i === 0 ? saveButton(row.school_id, text) : "";
-          const shown = i === 0 ? schoolName(row.school_id, text) : escapeHtml(text);
+          const heart = i === 0 && firstIsSchool ? saveButton(row.school_id, text) : "";
+          const shown = i === 0 && firstIsSchool ? schoolName(row.school_id, text) : escapeHtml(text);
           const cls = [col.numeric ? "num" : "", isMissing(text) ? "missing" : "",
             !col.numeric && i > 0 && text.length > 40 ? "wrap" : ""].join(" ").trim();
-          return `<td class="${cls}">${heart}${shown}${tag}</td>`;
+          return `<td class="${cls}" data-label="${escapeHtml(col.label)}">${heart}${shown}${tag}</td>`;
         }).join("")}
       </tr>`).join("");
       const note = block.note
         ? `<p class="source-note">${icon("info")}<span>${block.cycle ? `${escapeHtml(block.cycle)} deadlines. ` : ""}${escapeHtml(block.note)}.</span></p>`
         : "";
+      // Up to 6 columns: on a phone each row becomes a small card (label: value), so nothing scrolls sideways.
+      const stack = block.columns.length <= 6;
+      const title = block.title
+        ? `<h3 class="block-title table-title">${block.title_school_id ? saveButton(block.title_school_id, block.title) : ""}${schoolName(block.title_school_id, block.title)}</h3>` : "";
       return `<section class="answer-block">
-        ${scrollHint(block.columns.length)}
-        <div class="table-scroll"><table class="data-table${block.columns.length > 3 ? " sticky-first" : ""}"><thead>${head}</thead><tbody>${body}</tbody></table></div>
+        ${title}
+        ${stack ? "" : scrollHint(block.columns.length)}
+        <div class="table-scroll${stack ? " stack-sm" : ""}"><table class="data-table${block.columns.length > 3 ? " sticky-first" : ""}"><thead>${head}</thead><tbody>${body}</tbody></table></div>
         ${note}
       </section>`;
     }

@@ -7,6 +7,8 @@ replaces the old vote). The planner's SQL validator blocks both tables: they hol
 questions.
 """
 
+import re
+
 from psycopg2.extras import RealDictCursor
 
 from database import execute_sql, get_db_connection
@@ -35,6 +37,26 @@ CREATE TABLE IF NOT EXISTS feedback (
 
 MAX_TEXT = 20_000
 
+# Obvious personal identifiers people (often students) type into a question are removed before it is stored:
+# Social Security numbers, email addresses, phone numbers and street addresses. The answer never needs them.
+_PERSONAL = [
+    (re.compile(r"\b\d{3}-\d{2}-\d{4}\b"), "[number removed]"),
+    (re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+"), "[email removed]"),
+    (re.compile(r"(?<![\w$])(?:\+?1[-. ]?)?\(?\d{3}\)?[-. ]\d{3}[-. ]\d{4}\b"), "[phone removed]"),
+    (re.compile(r"\b\d{1,6}\s+(?:[A-Z][\w'.-]*\s+){1,4}(?:Street|St|Avenue|Ave|Road|Rd|Drive|Dr|Lane|Ln|Boulevard|Blvd"
+                r"|Court|Ct|Way|Place|Pl|Terrace|Circle|Cir|Parkway|Pkwy|Highway|Hwy)\b\.?", re.IGNORECASE),
+     "[address removed]"),
+]
+
+
+def scrub_personal(text: str | None) -> str | None:
+    """The text without SSNs, emails, phone numbers and street addresses (kept as placeholders)."""
+    if not text:
+        return text
+    for pattern, placeholder in _PERSONAL:
+        text = pattern.sub(placeholder, text)
+    return text
+
 
 def ensure_log_tables() -> None:
     with get_db_connection() as conn, conn.cursor() as cursor:
@@ -56,7 +78,8 @@ def log_query(question: str, sql_generated: str | None, answer: str, response_ti
     row = _write(
         "INSERT INTO query_logs (question, sql_generated, answer, response_time_ms, kind) "
         "VALUES (%s, %s, %s, %s, %s) RETURNING id",
-        (question[:MAX_TEXT], (sql_generated or "")[:MAX_TEXT] or None, answer[:MAX_TEXT], response_time_ms, kind),
+        (scrub_personal(question)[:MAX_TEXT], (sql_generated or "")[:MAX_TEXT] or None, answer[:MAX_TEXT],
+         response_time_ms, kind),
     )
     return row["id"]
 

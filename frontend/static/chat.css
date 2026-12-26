@@ -311,3 +311,25 @@ details.checklist summary { display: flex; align-items: center; gap: var(--sp-2)
 }
 @media (max-width: 380px) { .send-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 }
+
+/* Answer tables: headings wrap instead of pushing the table wider than the card. */
+.answer-card .data-table thead th.num { white-space: normal; min-width: 5.5em; vertical-align: bottom; }
+.answer-card .stack-sm .data-table td:not(.num) { white-space: normal; }
+.answer-card .stack-sm .data-table td:first-child { min-width: 160px; }
+.answer-card .stack-sm .data-table td.wrap { min-width: 180px; }
+.answer-card .table-title { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: var(--fs-md); }
+/* Phones: small tables (up to 6 columns) read as one card per row, label on the left, value on the right. */
+@media (max-width: 640px) {
+  .answer-card .table-scroll.stack-sm { overflow-x: hidden; background: var(--bg-surface); }
+  .stack-sm .data-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .stack-sm .data-table, .stack-sm .data-table tbody, .stack-sm .data-table tr { display: block; width: 100%; }
+  .stack-sm .data-table tr { padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .stack-sm .data-table tbody tr:last-child { border-bottom: none; }
+  .stack-sm .data-table td, .answer-card .stack-sm .data-table td:first-child, .answer-card .stack-sm .data-table td.wrap {
+    display: flex; justify-content: space-between; gap: 16px; min-width: 0; padding: 3px 14px; border: none;
+    white-space: normal; text-align: right; position: static; box-shadow: none; background: none; }
+  .stack-sm .data-table td::before { content: attr(data-label); color: var(--text-muted); font-size: var(--fs-xs); text-align: left; flex: 0 1 55%; }
+  .answer-card .stack-sm .data-table td:first-child { display: block; text-align: left; font-weight: 650; color: var(--text-strong); padding-bottom: 6px; }
+  .answer-card .stack-sm .data-table td:first-child::before { content: none; }
+  .stack-sm .data-table tbody tr:hover td { background: none; }
+}

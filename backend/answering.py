@@ -9,15 +9,16 @@ framework, billing or account dependencies.
 import json
 import logging
 import re
+from datetime import date
 
 import anthropic
 from pydantic import BaseModel
 
 from database import MAX_ROWS, execute_sql, get_data_sources, get_latest_year
-from guardrails import (QUICK_REPLIES, VAGUE_MESSAGE, aid_note, check_answer, ranking_basis,
+from guardrails import (QUESTION_WORDS, QUICK_REPLIES, VAGUE_MESSAGE, aid_note, check_answer, ranking_basis,
                         schools_named_in)
 from planner import MODEL, new_client, plan_answer
-from presentation import attribution_problems, build_blocks, deadline_passed, unsupported_numbers
+from presentation import attribution_problems, build_blocks, deadline_passed, today, unsupported_numbers
 from school_profile import school_basics
 
 logger = logging.getLogger(__name__)
@@ -68,10 +69,13 @@ RULES:
   graduation in 2023 dollars; for those say "after graduation" and "2023 dollars".
 - Rows with cds_year come from that college's own Common Data Set: give the year with the number (e.g. "in its
   2025-26 Common Data Set"). Their *_pct, gpa_pct_* and pct_* values are already percentages (45.2 means 45.2%).
+  gpa_average is the average high school GPA of enrolled first-year students, not of everyone admitted.
 - If the question asks about financial aid, scholarships or grants and the data has net price, explain
   the link in a short clause: net price is what students pay after financial aid, so a lower net price
   means more aid. Never call net price an aid amount.
 - A row with "deadline_passed": true is a deadline that has already passed for this cycle: say so.
+- TODAY is given with the question. A closed_date on or before TODAY means the school has already closed:
+  say it closed on that date, never that it is open, "has not closed" or "scheduled to close".
 - No advice, opinions, markdown, or lists."""
 
 NO_ANSWER_MESSAGE = (
@@ -79,6 +83,8 @@ NO_ANSWER_MESSAGE = (
     "(College Scorecard, IPEDS and other public sources)."
 )
 NO_ANSWER_FOR_SCHOOL = "I don't have data to answer that, but here's what I do know about {name}."
+NO_ANSWER_CLOSEST = ("I couldn't find a college by that exact name in the federal data. The closest name I know is "
+                     "{name}; here's what I know about it.")
 GENERAL_SUGGESTIONS = [
     "Top 10 universities in California by graduation rate",
     "Which colleges have the highest economic mobility?",
@@ -151,6 +157,23 @@ def summary_problems(summary: str, rows: list[dict], context: str, aliases: dict
     return attribution_problems(summary, rows, context, aliases)
 
 
+_NOT_CLOSED_RE = re.compile(r"\b(?:not\s+(?:yet\s+)?closed|hasn'?t\s+(?:yet\s+)?closed"
+                            r"|(?:scheduled|set|planning|plans)\s+to\s+close"
+                            r"|will\s+close|is\s+(?:still\s+)?open|remains\s+open)\b", re.IGNORECASE)
+
+
+def closure_problems(summary: str, rows: list[dict]) -> list[str]:
+    """A school whose closed_date has passed must not be described as open or about to close."""
+    def passed(value) -> bool:
+        try:
+            return date.fromisoformat(str(value)[:10]) <= today()
+        except ValueError:
+            return False
+    if any(passed(r.get("closed_date")) for r in rows if r.get("closed_date")) and _NOT_CLOSED_RE.search(summary):
+        return [f"the closed_date has already passed (today is {today().isoformat()}): the school has closed"]
+    return []
+
+
 def describe_sources(query: str) -> str:
     """Name the datasets behind an answer, based on the tables its query used."""
     sources = [f"U.S. Department of Education College Scorecard, {get_latest_year()} data"]
@@ -190,7 +213,7 @@ def write_summary(question: str, rows: list[dict], context: str, order: str | No
                        f"many schools match in total or call these \"{capped} schools\"; describe them as examples.")
     messages = [{
         "role": "user",
-        "content": f'QUESTION: "{question}"{order_line}\n\nDATA ({len(rows)} rows):\n'
+        "content": f'TODAY: {today().isoformat()}\nQUESTION: "{question}"{order_line}\n\nDATA ({len(rows)} rows):\n'
                    f"{json.dumps(rows, default=str)}",
     }]
     aliases = school_aliases(rows)
@@ -199,7 +222,7 @@ def write_summary(question: str, rows: list[dict], context: str, order: str | No
             model=MODEL, max_tokens=300, system=SUMMARY_SYSTEM_PROMPT, messages=messages)
         # Keep only the first paragraph: the data is shown below, so a table or list is redundant.
         summary = message.content[0].text.strip().split("\n\n")[0].strip()
-        problems = count_claim_problems(summary, question, capped) or \
+        problems = count_claim_problems(summary, question, capped) or closure_problems(summary, rows) or \
             summary_problems(summary, rows, f"{question} {context}", aliases)
         if not problems:
             return summary
@@ -270,6 +293,19 @@ def source_notes(sql: str | None, rows: list[dict]) -> list[str]:
     return notes
 
 
+def _named_alone(question: str, name: str) -> bool:
+    """False when the school's name sits inside a longer proper name in the question ("Northbridge Polytechnic
+    University of Vermont" holds "University of Vermont"), so the answer doesn't pass one off as the other."""
+    match = re.search(re.escape(name), question, re.IGNORECASE)
+    if not match:
+        return True  # named by a nickname, or found by the planner
+    before = question[:match.start()].split()
+    if len(before) < 2:
+        return True  # the name starts the question (or follows its first word)
+    word = before[-1].strip("\"'(")
+    return not (word[:1].isupper() and word.lower() not in QUESTION_WORDS)
+
+
 def cannot_answer_response(question: str, school_ids: list[int]) -> AskResponse:
     """'I don't know', plus what we do know about the school and questions we can answer."""
     school = school_basics(school_ids[:1])
@@ -277,13 +313,14 @@ def cannot_answer_response(question: str, school_ids: list[int]) -> AskResponse:
         return AskResponse(question=question, kind="cannot_answer", response=NO_ANSWER_MESSAGE,
                            fallback={"school": None, "suggestions": GENERAL_SUGGESTIONS})
     name = school[0]["name"]
+    message = NO_ANSWER_FOR_SCHOOL if _named_alone(question, name) else NO_ANSWER_CLOSEST
     suggestions = [
         f"What is the graduation rate at {name}?",
         f"How much does {name} cost for a family making $75,000?",
         f"Find 5 schools similar to {name}",
         f"Show me campus crime at {name}",
     ]
-    return AskResponse(question=question, kind="cannot_answer", response=NO_ANSWER_FOR_SCHOOL.format(name=name),
+    return AskResponse(question=question, kind="cannot_answer", response=message.format(name=name),
                        fallback={"school": school[0], "suggestions": suggestions})
 
 

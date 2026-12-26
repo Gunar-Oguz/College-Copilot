@@ -151,6 +151,21 @@ COLUMNS = {
 }
 
 
+# Shorter column headings for answer tables (the full label stays as the heading's tooltip and in tiles).
+# PSEO answers always carry a note saying the amounts are in 2023 dollars, measured after graduation.
+TABLE_LABELS = {
+    "y1_earnings_median": "Median, 1 yr after graduation",
+    "y5_earnings_median": "Median, 5 yrs after graduation",
+    "y10_earnings_median": "Median, 10 yrs after graduation",
+    "y1_earnings_p25": "25th \1 graduation",
+    "y1_earnings_p75": "75th \1 graduation",
+    "y5_earnings_p25": "25th \1 graduation",
+    "y5_earnings_p75": "75th \1 graduation",
+    "y10_earnings_p25": "25th \1 graduation",
+    "y10_earnings_p75": "75th \1 graduation",
+}
+
+
 def _humanize(key: str) -> str:
     return key.replace("_", " ").strip().capitalize()
 
@@ -238,10 +253,13 @@ def _all_keys(rows: list[dict]) -> list[str]:
 
 def _visible_columns(rows: list[dict], highlight: str | None) -> list[str]:
     keys = [k for k in _all_keys(rows) if k not in HIDDEN_COLUMNS]
+    if "field_name" in keys and "cip_code" in keys:
+        keys.remove("cip_code")  # the field's name says the same thing in words
     if len({r.get("year") for r in rows}) > 1:
         keys.insert(0, "year")
-    ordered = [k for k in ("name", "title", "state") if k in keys]
-    if highlight in keys and highlight not in ordered:
+    ordered = [k for k in ("name", "title", "field_name", "state") if k in keys]
+    # Earnings 1, 5 and 10 years after graduation stay in time order rather than moving the asked one first.
+    if highlight in keys and highlight not in ordered and not re.match(r"y(1|5|10)_", highlight):
         ordered.append(highlight)
     return ordered + [k for k in keys if k not in ordered]
 
@@ -322,23 +340,34 @@ def _compare_block(rows: list[dict], metrics: list[str]) -> dict:
 
 
 def _table_block(rows: list[dict], columns: list[str]) -> dict:
+    # Several rows for one school (earnings by major, say): the school's name goes above the table once,
+    # and the rows start with what tells them apart, so the table fits without scrolling sideways.
+    title = title_id = None
+    names = {r.get("name") for r in rows}
+    if len(rows) > 1 and len(names) == 1 and None not in names and "name" in columns and "field_name" in columns:
+        title, title_id = rows[0]["name"], _school_id(rows[0])
+        columns = [c for c in columns if c != "name"]
     metas = []
     for key in columns:
         sample = next((r[key] for r in rows if r.get(key) is not None), None)
         metas.append((key, *column_meta(key, sample)))
-    return {
+    block = {
         "type": "table",
-        "columns": [{"label": label, "numeric": fmt not in ("text", "list", "ownership", "yesno", "date")}
-                    for _, label, fmt, _ in metas],
+        "columns": [{"label": TABLE_LABELS.get(key, label), "full_label": label,
+                     "numeric": fmt not in ("text", "list", "ownership", "yesno", "date")}
+                    for key, label, fmt, _ in metas],
         "rows": [
             {
                 "reference": r.get("role") == "reference",
-                "school_id": _school_id(r),
+                "school_id": None if title else _school_id(r),
                 "cells": [display_value(r, key, fmt) for key, _, fmt, _ in metas],
             }
             for r in rows
         ],
     }
+    if title:
+        block.update(title=title, title_school_id=title_id, first_is_school=False)
+    return block
 
 
 def _deadline_type(row: dict) -> str:

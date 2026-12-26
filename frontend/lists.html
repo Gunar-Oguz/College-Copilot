@@ -93,8 +93,9 @@
               </div>
             </div>
             <p class="fieldset-note"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
-              <span>No scores yet? That's fine. We'll place schools by acceptance rate and tell you so. We don't ask
-              for GPA because no national public data reports the GPAs of admitted students.</span></p>
+              <span>No scores yet? That's fine. We'll place schools by acceptance rate and tell you so. We don't place
+              schools by GPA because federal data doesn't report admitted students' GPAs. Where a college's own
+              Common Data Set does, we show its average GPA with that school.</span></p>
           </fieldset>
 
           <fieldset>
@@ -544,6 +545,7 @@
         </dl>
         ${priceNote ? `<p class="sc-note">${escapeHtml(priceNote)}</p>` : ""}
         ${scoreFit(s)}
+        ${s.cds_gpa != null ? `<p class="sc-note">Average high school GPA of enrolled first-years: <b>${Number(s.cds_gpa).toFixed(2)}</b> (the college's own Common Data Set${s.cds_year ? " " + escapeHtml(s.cds_year) : ""})</p>` : ""}
         ${basisLine(s)}
         ${(s.reasons || []).length ? `<ul class="reasons">${s.reasons.map(r => `<li>${ICON.check}<span>${escapeHtml(r)}</span></li>`).join("")}</ul>` : ""}
         ${tags ? `<div class="sc-tags">${tags}</div>` : ""}

@@ -82,6 +82,12 @@ def cost_flags(schools: list[dict], profile: dict) -> list[dict]:
                      "grants. Add schools with a lower net price, or check each school's own net price calculator.",
                      over, SCORECARD, year)]
     if over:
+        # A school that doesn't report the family's income range is priced by its average, so don't call that
+        # number "for your family's income".
+        fallback = [s for s in over if s.get("net_price_basis") == "average_fallback"]
+        if income != "on average" and fallback:
+            income = ("on average" if len(fallback) == len(over)
+                      else "for your family's income (the average where a school doesn't report your income range)")
         return [flag("over_budget", "caution",
                      f"{len(over)} of {len(priced)} schools cost more than your budget",
                      f"Net price {income} is over {_money(budget)} a year at {_list_names(over)}. Merit aid isn't "

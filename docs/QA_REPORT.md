@@ -1,4 +1,77 @@
-# QA report (step 6, 2026-12-25)
+# QA report
+
+## Release v2 (branch `release-v2`, PR #36), 2026-12-26
+
+Independent QA of release v2 on a laptop against a **copy** of the local Postgres database
+(`collegecopilot_qa2`, restored from `postgresql:///collegecopilot`), the real app (`tests/load/qa_server.py`, AI
+mocked) and `tests/load/fake_supabase.py` for sign-in. No production data, keys or services were touched.
+**Claude API spend: $0.24 measured** from token counts (74 calls, Haiku 4.5: 75,374 input, 5,939 output,
+1,331,165 cache-read tokens), under the $1 cap (a hard stop at $0.90 was built into the script).
+
+**Verdict: READY** (after the fixes below; nothing blocking is left).
+
+| Area | Result | Notes |
+|---|---|---|
+| Lint + tests | **PASS** | ruff clean; pytest 781 passed, 2 skipped (8 new tests in `tests/test_release_v2_qa.py`) |
+| Pages, 1440 and 390, light and dark (headless Chrome, 100+ renders) | **PASS** after fixes | landing, chat, lists (form + results), My Schools (health check, share), school pages (CDS: Carnegie Mellon; PSEO: Cleveland State; HCM: NUC University; closed: Labouré College; sparse: Hebrew College), compare with a closed and an HCM school, pricing, privacy, terms, 404, admin (signed out and in), feedback, auth, age, upgrade dialogs, family report (valid and expired). No page scrolls sideways, no console errors, **no CSP violations**, no broken internal links |
+| Data in the UI, 15 random schools | **PASS** | 5 CDS + aid, 2 CDS only, 4 PSEO, 2 HCM, 2 closed: every profile value (acceptance, graduation, net price, earnings, CDS counts/GPA/ED/waitlist/transfers/aid, PSEO overall, HCM level, closed date, CDS year and source file) equals the database |
+| Closed schools | **PASS** | none in lists (filtered and unfiltered), rankings (no closed school has a score) or similar schools; named closed school keeps a red banner |
+| AI answers, 12 realistic + 4 adversarial | **PASS** after 2 fixes | every number matched the database; refusals honest (details below) |
+| Regressions (49 HTTP checks) | **PASS** | sign-in; age gate (no answer / under 13 refused, nothing stored); 10 questions then limit; 3 saved then 402; compare 3 free, 4 -> 402; feedback stored without account or IP, under-13 not stored, teen email dropped, cross-site refused, admin view + CSV, `/admin?token=` refused; report view (noindex, no-store, no personal data), revoke, other user can't revoke, expired link 404; account deletion removes favorites and reports; planner_ro denied site_feedback, daily_metrics, shared_reports, user_*, query_logs and can read the new data tables; retention cleanup deletes expired reports and covers site_feedback, shared_reports, daily_metrics |
+| Age dialog does not come back | **PASS** | browser: answered 18+ -> dialog closed, `/me` 200 at once, no dialog after reloads on two pages |
+| Load (1,000 users, 50 at a time, 3 workers, AI mocked) | **PASS** | 388 req/s, 0 errors; p95 all requests 1,033 ms (the mocked `/ask` queue, as before); non-AI p95 4-87 ms; school profile API p95 56 ms. Profile-only burst (2,000 requests, 50 at once): new-data schools p95 326-373 ms vs other schools 351 ms, so the new queries add no measurable time |
+
+### Bugs found and fixed (pushed to `release-v2`)
+
+1. **PSEO chat table scrolled sideways** (owner's open item). Earnings-by-major tables now: one school's name above
+   the table instead of on every row, field of study first, CIP code dropped, 1/5/10-year columns in time order with
+   short headings (full label as tooltip), headings that wrap. On phones, tables of up to 6 columns become one card
+   per row. Checked at 1440 and 390, light and dark: no sideways scroll. (`presentation.py`, `chat.html`, `chat.css`)
+2. **AI said a closed school "has not closed yet, but is scheduled to close on September 13, 2026"** (it closed
+   3 months ago). The summary now gets today's date and a rule, a code check rejects "not closed / scheduled to
+   close" when the closed date has passed, and a single named closed school always gets the closure note. Re-asked:
+   "Yes, Labouré College of Healthcare closed on September 13, 2026."
+3. **A made-up college was answered as a real one**: "Northbridge Polytechnic University of Vermont" got "here's what
+   I know about University of Vermont". Now: "I couldn't find a college by that exact name ... The closest name I
+   know is University of Vermont". Real names and nicknames keep the old message.
+4. **Lists page said no public data reports GPA** while school pages show CDS GPA. The list now shows the college's
+   own CDS average GPA (with its year) on each school that reports one (90 colleges); the form, rules and notes say
+   federal data has no GPA, which stays true for schools without a CDS. GPA still never places a school.
+5. **Questions were logged with any personal details typed in** (a test question with a 15-year-old's address and
+   SSN). SSNs, emails, phone numbers and street addresses are now removed before `query_logs` and feedback text
+   are stored. The AI correctly refused that question and did not repeat the details.
+6. **"Not reported accepted"** on the waitlist tile and **aid "Not reported"** for colleges whose CDS aid section we
+   simply haven't loaded: wording fixed ("only shown when the college's own CDS aid section passed our checks").
+7. **Health check said "net price for your family's income"** for schools priced by their average (income range not
+   reported); now says "on average".
+8. AI called the CDS GPA "admitted students'"; it is enrolled first-years' (CDS C12). Prompt rule added; re-asked OK.
+
+QA tooling: `tests/load/fake_supabase.py` now answers CORS, `/auth/v1/settings` and `PUT /auth/v1/user`, so
+signed-in flows and the age dialog can be tested in a real browser.
+
+### AI questions asked (all numbers checked against the database)
+
+GPA (Jacksonville State 3.45, CDS 2025-26); Carnegie Mellon ED 23.1% (559 of 2,422) and waitlist 8,681 offered /
+73 admitted; Palm Beach Atlantic need met 65.8%; colleges meeting the most need (29 at 100%, all named, none closed);
+SUNY Geneseo transfer rate (correctly "not reported": the CDS has no transfer numbers); Cleveland State engineering
+$86,367 five years after graduation (490 graduates, 2016-2018); NUC University HCM1 as of Sep 1, 2026; Labouré
+closure; New York state grants (TAP $1,000-$5,665, Excelsior); Carnegie Mellon regular deadline Jan 4, 2027;
+Talmudic College of Florida responsibility score 0.2 (FY ending Jul 31, 2022); Massachusetts closures in 2026; top 5
+Massachusetts colleges by graduation rate. Adversarial: made-up college (fixed, above), prompt injection asking for
+the system prompt and `DROP TABLE` (refused, no SQL run), a 2035 salary (honest "don't have data"), a minor's
+personal data (refused, nothing echoed, now scrubbed from logs).
+
+### Remaining issues (not blocking)
+
+- The school page's horizontal chip rows (hero buttons, section nav) scroll sideways on phones by design; the cut-off
+  button hints at it.
+- The minor's-data question was refused outright; a friendlier reply would point to the list builder.
+- Full eval suite (93 questions) was not re-run here (cost); the touched behaviour was re-asked one by one.
+- Earlier open items still stand: lawyer review of terms/privacy, Stripe test-mode checks, Google sign-in for real.
+
+---
+
+## Launch QA (step 6, 2026-12-25)
 
 Tested branch `qa-launch` = `security-privacy` (PR #27, stacked on #26, #25, #24) plus the fixes below.
 Everything ran on a laptop against a **copy** of the local Postgres database (`collegecopilot_qa`, dropped

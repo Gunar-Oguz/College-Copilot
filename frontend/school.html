@@ -239,7 +239,7 @@
         + tile("Average high school GPA", has(g.average) ? Number(g.average).toFixed(2) : NR, has(g.submitted_pct) ? pct100(g.submitted_pct) + " sent a GPA" : "")
         + tile("Early decision acceptance", show.pct(ed.rate), has(ed.applicants) ? show.int(ed.admits) + " of " + show.int(ed.applicants) + " admitted" : "")
         + tile("Early action acceptance", show.pct(ea.rate), has(ea.applicants) ? show.int(ea.admits) + " of " + show.int(ea.applicants) + " admitted" : "")
-        + tile("Admitted from waitlist", show.int(w.admitted), has(w.offered) ? show.int(w.offered) + " offered a spot, " + show.int(w.accepted) + " accepted" : "")
+        + tile("Admitted from waitlist", show.int(w.admitted), has(w.offered) ? show.int(w.offered) + " offered a spot" + (has(w.accepted) ? ", " + show.int(w.accepted) + " accepted" : "") : "")
         + "</div>"
         + gpa
         + '<div class="stat-grid cols-4">'
@@ -257,7 +257,7 @@
     function renderAidGenerosity(p) {
       const a = p.cds?.aid;
       const head = sectionHead("sec-aidgen", "How generous is the aid?", "Need met and merit aid, from the college's own Common Data Set" + (a && a.year ? " (" + escapeHtml(a.year) + ")" : "") + ".");
-      if (!a) return section("sec-aidgen", head + '<p class="not-reported">Share of need met and merit aid: ' + NR + ".</p>");
+      if (!a) return section("sec-aidgen", head + '<p class="not-reported">Share of need met and merit aid: ' + NR + ". We only show it when the college's own Common Data Set aid section passed our checks.</p>");
       return section("sec-aidgen", head + '<div class="stat-grid">'
         + tile("Average share of need met", pct100(a.pct_need_met_ftfy), "first-years with need")
         + tile("Average aid package", show.money(a.avg_aid_package_ftfy), "first-years with need")

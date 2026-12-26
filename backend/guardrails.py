@@ -387,7 +387,9 @@ def check_answer(question: str, rows: list[dict], sql: str) -> tuple[list[dict],
             notes.append(NON_DEGREE_NOTE.format(n=len(drop), s="" if len(drop) == 1 else "s"))
 
     # Schools Federal Student Aid lists as closed are left out of lists and rankings (a named school stays).
-    if school_ids and not CLOSED_WORDS_RE.search(question):
+    # A closure question keeps closed schools in a list, but a single named closed school still gets the note.
+    closure_question = bool(CLOSED_WORDS_RE.search(question))
+    if school_ids and (not closure_question or len(rows) == 1):
         closed = _closed(school_ids)
         if closed and len(rows) > 1:
             drop = {i for i in closed if not any(r.get("id") == i and r.get("role") == "reference" for r in rows)}
@@ -398,8 +400,10 @@ def check_answer(question: str, rows: list[dict], sql: str) -> tuple[list[dict],
             sid, info = next(iter(closed.items()))
             name = next((r.get("name") for r in rows if r.get("id") == sid), "This school")
             when = info.get("closed_date")
-            notes.append(CLOSED_SCHOOL_NOTE.format(
-                name=name, when=f" on {when:%B} {when.day}, {when.year}" if hasattr(when, "year") else ""))
+            note = CLOSED_SCHOOL_NOTE.format(
+                name=name, when=f" on {when:%B} {when.day}, {when.year}" if hasattr(when, "year") else "")
+            # "Has X closed?" shows no numbers, so the second sentence would describe nothing.
+            notes.append(note.split(" These numbers")[0] if closure_question else note)
 
     requested = requested_count(question)
     if requested and 0 < len(rows) < requested:
