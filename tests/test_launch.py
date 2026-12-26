@@ -135,6 +135,16 @@ def test_landing_offers_a_support_email_only_when_one_is_set(client, monkeypatch
     assert 'href="mailto:help@example.org"' in client.get("/").text
 
 
+def test_shared_footer_offers_a_support_email_only_when_one_is_set(client, monkeypatch):
+    monkeypatch.delenv("SUPPORT_EMAIL", raising=False)
+    for path in ("/", "/lists", "/compare", "/pricing", "/privacy"):
+        footer = client.get(path).text.split('class="site-footer"')[1]
+        assert "mailto:" not in footer and "support-email" not in footer, path
+    monkeypatch.setenv("SUPPORT_EMAIL", "help@example.org")
+    footer = client.get("/compare").text.split('class="site-footer"')[1]
+    assert 'href="mailto:help@example.org"' in footer and "support@collegecopilot.com" not in footer
+
+
 def test_health_and_home_answer_head_requests(client, monkeypatch):
     assert client.head("/").status_code == 200
     assert client.head("/health").status_code == 200
