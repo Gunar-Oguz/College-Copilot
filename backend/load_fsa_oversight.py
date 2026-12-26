@@ -27,6 +27,7 @@ from datetime import date
 from dotenv import load_dotenv
 
 from database import get_db_connection
+from federal_guard import guarded
 from federal_ids import clean_opeid, load_crosswalk
 from fsa_files import excel_date, read_sheets, table
 from source_data import DATA_DIR, ROOT_DIR, download, replace_table
@@ -73,6 +74,10 @@ COMPOSITE_COLUMNS = [
     ("composite_score_2021_22", "NUMERIC", "Composite score for fiscal years ending 7/1/2021-6/30/2022"),
     ("composite_score_2020_21", "NUMERIC", "Composite score for fiscal years ending 7/1/2020-6/30/2021"),
 ]
+
+# Load guards (federal_guard). Sep 2026 HCM list: 502 rows; 2022-23 composite scores: 3,851 rows.
+HCM_MIN_ROWS = 250
+COMPOSITE_MIN_ROWS = 2000
 
 LEVELS = {"HCM - Cash Monitoring 1": "HCM1", "HCM - Cash Monitoring 2": "HCM2"}
 
@@ -189,6 +194,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--hcm-url", default=HCM_URL, help="Quarterly HCM list (.xlsx/.xls) on studentaid.gov")
     parser.add_argument("--hcm-as-of", default=HCM_AS_OF, help="Date the HCM list describes (YYYY-MM-DD)")
+    parser.add_argument("--allow-shrink", action="store_true",
+                        help="Accept a load more than 20%% smaller than the current tables (check the source first)")
     args = parser.parse_args(argv)
 
     crosswalk = load_crosswalk()
@@ -205,6 +212,11 @@ def main(argv=None):
 
     source = dict(HCM_SOURCE, year=f"as of {args.hcm_as_of} (published quarterly)")
     with get_db_connection() as conn:
+        # Both tables are checked before either is replaced, so a bad file never leaves them out of step.
+        guarded(conn, "heightened_cash_monitoring", HCM_COLUMNS, hcm, args.allow_shrink, min_rows=HCM_MIN_ROWS,
+                required=("school_id", "opeid", "monitoring_level", "as_of_date"))
+        guarded(conn, "financial_responsibility_scores", COMPOSITE_COLUMNS, composite, args.allow_shrink,
+                min_rows=COMPOSITE_MIN_ROWS, required=("school_id", "opeid"), min_share={"composite_score": 0.5})
         replace_table(
             conn, "heightened_cash_monitoring", HCM_COLUMNS, hcm,
             "Schools on Federal Student Aid Heightened Cash Monitoring (HCM1/HCM2) or Reimbursement on "

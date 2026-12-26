@@ -40,6 +40,8 @@ RULES = {
     "closed_schools": [
         ("closure dates outside 1950..today", "SELECT count(*) FROM closed_schools WHERE closed_date NOT BETWEEN '1950-01-01' AND current_date"),
         ("duplicate OPEID", "SELECT count(*) FROM (SELECT opeid FROM closed_schools GROUP BY 1 HAVING count(*) > 1) d"),
+        ("still_listed_in_schools not set", "SELECT count(*) FROM closed_schools WHERE still_listed_in_schools IS NULL"),
+        ("still listed without a school_id", "SELECT count(*) FROM closed_schools WHERE still_listed_in_schools AND school_id IS NULL"),
     ],
 }
 
@@ -126,6 +128,12 @@ def main() -> int:
                 SELECT count(DISTINCT f.school_id) FROM financial_responsibility_scores f
                 JOIN schools s ON s.id = f.school_id AND s.year = (SELECT max(year) FROM schools) WHERE s.ownership = 1""")[0]
             print(f"  public schools with a composite score (expected about 0): {public}")
+            listed, main_listed, scored = one(cursor, """
+                SELECT count(*), count(*) FILTER (WHERE c.is_main_campus), count(*) FILTER (WHERE s.copilot_score IS NOT NULL)
+                FROM closed_schools c JOIN schools s ON s.id = c.school_id AND s.year = (SELECT max(year) FROM schools)
+                WHERE c.still_listed_in_schools""")
+            print(f"  FSA-closed locations still listed in schools (backend should flag or hide): {listed} "
+                  f"({main_listed} main campuses, {scored} with a CollegeCopilot Score)")
             print(f"  PSEO vs College Scorecard (bachelor's, same school and 4-digit CIP, 1-year median): {scorecard_cross_check(cursor)}")
     finally:
         conn.close()

@@ -18,6 +18,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 sys.path.insert(0, str(ROOT / "scripts"))
 pytest.importorskip("dotenv")
 
+import federal_guard  # noqa: E402
 import federal_ids  # noqa: E402
 import fsa_files  # noqa: E402
 import load_closed_schools  # noqa: E402
@@ -70,6 +71,137 @@ def test_crosswalk_exact_institution_and_campus(crosswalk):
     assert with_office.campus("00777700") == 500001
     assert with_office.institution("00777700") == [(500001, False)]
     assert federal_ids.HD_URL.startswith("https://nces.ed.gov/")
+
+
+# ---------- hand-checked overrides (two real IPEDS units on one OPEID) ----------
+
+OVERRIDE_HD = [
+    {"UNITID": "214777", "OPEID": "00332900", "SECTOR": "1"}, {"UNITID": "479956", "OPEID": "00332900", "SECTOR": "1"},
+    {"UNITID": "240453", "OPEID": "00389600", "SECTOR": "1"}, {"UNITID": "491288", "OPEID": "00389600", "SECTOR": "1"},
+    {"UNITID": "240374", "OPEID": "00501500", "SECTOR": "1"}, {"UNITID": "491297", "OPEID": "00501500", "SECTOR": "1"},
+    {"UNITID": "160621", "OPEID": "00202500", "SECTOR": "1"}, {"UNITID": "440916", "OPEID": "00202500", "SECTOR": "1"},
+    {"UNITID": "151290", "OPEID": "00180500", "SECTOR": "2"}, {"UNITID": "492962", "OPEID": "00180500", "SECTOR": "2"},
+]
+
+
+def test_campus_overrides_pick_the_main_campus():
+    cw = Crosswalk.from_hd_rows(OVERRIDE_HD)
+    assert cw.campus("00332900") == 214777  # Penn State University Park, not World Campus
+    assert cw.campus("00389600") == 240453  # UW-Milwaukee, not its Flex unit
+    assert cw.campus("00501500") == 240374  # UW-Parkside, not its Flex unit
+    assert cw.campus("00180500") == 151290  # Indiana Tech Fort Wayne
+    assert cw.campus("00202500", "05", "52.02") == 160621  # Southern University Baton Rouge
+    assert cw.campus("00202500", "18", "22.01") == 440916  # law degrees: Southern University Law Center
+    assert cw.campus("00202500", "18", "22") == 440916
+    assert cw.campus("00202500", "18", "00") is None  # all-fields professional doctorates mix both units
+    assert cw.campus("00202500", "18", "51.38") == 160621  # nursing doctorates: the main campus
+    assert cw.campus("00999900") is None  # no override: still ambiguous
+
+
+def test_campus_override_is_ignored_when_ipeds_changes():
+    # IPEDS no longer gives 214777 that OPEID: never force a stale match
+    stale = Crosswalk.from_hd_rows([{"UNITID": "479956", "OPEID": "00332900"},
+                                    {"UNITID": "499999", "OPEID": "00332900"}])
+    assert stale.campus("00332900") is None
+    # a single exact match wins over the override table as before
+    single = Crosswalk.from_hd_rows([{"UNITID": "479956", "OPEID": "00332900"}])
+    assert single.campus("00332900") == 479956
+
+
+def test_campus_overrides_are_documented():
+    doc = (ROOT / "docs" / "data" / "FEDERAL_ADDITIONS.md").read_text()
+    for opeid, rule in federal_ids.CAMPUS_OVERRIDES.items():
+        assert len(opeid) == 8 and opeid.isdigit() and opeid.endswith("00")
+        assert rule.unitid not in rule.other_unitids and rule.evidence
+        assert opeid in doc and str(rule.unitid) in doc
+
+
+def test_pseo_uses_the_override_per_field():
+    cw = Crosswalk.from_hd_rows(OVERRIDE_HD)
+    rows = [pseo_row(inst="00202500", degree="18", cip="22.01", y1_p50_earnings="50000"),
+            pseo_row(inst="00202500", degree="18", cip="00", agg="44", y1_p50_earnings="48000"),
+            pseo_row(inst="00202500", degree="05", cip="00", agg="44", y1_p50_earnings="40000"),
+            pseo_row(inst="00332900", degree="05", cip="00", agg="44", y1_p50_earnings="60000")]
+    out = {(r[1], r[3], r[5]): r[0] for r in load_pseo.build_rows(rows, {}, {}, cw)}
+    assert out == {("00202500", "Doctoral - professional practice", "22.01"): 440916,
+                   ("00202500", "Doctoral - professional practice", "00"): None,
+                   ("00202500", "Bachelor's", "00"): 160621,
+                   ("00332900", "Bachelor's", "00"): 214777}
+
+
+# ---------- load guards ----------
+
+GUARD_COLUMNS = [("school_id", "INTEGER", ""), ("opeid", "TEXT", ""), ("value", "INTEGER", "")]
+
+
+def test_guard_accepts_a_good_load():
+    rows = [(1, "00123400", 5), (2, "00123401", None), (None, "00567800", 7)]
+    federal_guard.check_rows("t", GUARD_COLUMNS, rows, min_rows=3, required=("opeid",),
+                             min_share={"school_id": 0.6}, existing_rows=3)
+
+
+@pytest.mark.parametrize("rows, limits, message", [
+    ([], {}, "fewer than the minimum"),  # source renamed a sheet/column: nothing parsed
+    ([(1, "00123400", 5)] * 2, {}, "fewer than the minimum"),
+    ([(1, "00123400")] * 3, {}, "do not have 3 values"),  # shape changed
+    ([(1, None, 5)] * 3, {"required": ("opeid",)}, "have no opeid"),
+    ([(None, "00123400", 5)] * 3, {"min_share": {"school_id": 0.5}}, "only 0% of rows have school_id"),
+    ([(1, "00123400", 5)] * 3, {"existing_rows": 10}, "would replace 10"),  # partial download
+])
+def test_guard_refuses_a_broken_load(rows, limits, message):
+    with pytest.raises(federal_guard.LoadGuardError, match=message):
+        federal_guard.check_rows("t", GUARD_COLUMNS, rows, min_rows=3, **limits)
+
+
+def test_guard_allows_a_checked_shrink():
+    federal_guard.check_rows("t", GUARD_COLUMNS, [(1, "00123400", 5)] * 3, min_rows=3, existing_rows=10,
+                             allow_shrink=True)
+
+
+class FakeConn:
+    """Enough of a psycopg2 connection for guarded(): records every statement."""
+
+    def __init__(self, existing):
+        self.existing, self.sql = existing, []
+
+    def cursor(self):
+        conn = self
+
+        class Cursor:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def execute(self, sql, params=None):
+                conn.sql.append(sql)
+                self.result = ("x",) if "to_regclass" in sql else (conn.existing,)
+                if "to_regclass" in sql and conn.existing is None:
+                    self.result = (None,)
+
+            def fetchone(self):
+                return self.result
+
+        return Cursor()
+
+
+def test_loaders_check_before_replacing(monkeypatch):
+    """Every federal loader calls the guard before replace_table, so a bad load never drops the old table."""
+    for module in (load_pseo, load_fsa_oversight, load_closed_schools):
+        source = Path(module.__file__).read_text()
+        main = source[source.index("def main("):]
+        assert "guarded(" in main and main.index("guarded(") < main.index("replace_table(")
+    conn = FakeConn(existing=60000)
+    with pytest.raises(federal_guard.LoadGuardError, match="would replace 60,000"):
+        federal_guard.guarded(conn, "pseo_earnings", GUARD_COLUMNS, [(1, "x", 1)] * 100, min_rows=10)
+    assert not any("DROP" in s for s in conn.sql)
+    federal_guard.guarded(FakeConn(existing=None), "new_table", GUARD_COLUMNS, [(1, "x", 1)] * 100, min_rows=10)
+
+
+def test_loader_minimums_are_below_the_current_sizes():
+    assert load_pseo.MIN_ROWS < 60266 and load_fsa_oversight.HCM_MIN_ROWS < 502
+    assert load_fsa_oversight.COMPOSITE_MIN_ROWS < 3851 and load_closed_schools.MIN_ROWS < 23128
 
 
 # ---------- file safety ----------
@@ -251,6 +383,18 @@ def test_closed_schools_match_exactly_only(crosswalk):
     assert by_opeid["00567800"][0] is None and by_opeid["00567800"][2] is True  # no exact IPEDS match
     assert by_opeid["00845299"][10] == "Wales" and by_opeid["00845299"][3] == date(1999, 10, 1)
     assert rows[0][3] == date(2026, 12, 18)  # newest first
+    assert all(r[11] is None for r in rows)  # no schools table given: unknown, not "false"
+
+
+def test_closed_schools_still_listed_in_schools(crosswalk):
+    _, records = load_closed_schools.parse(CLOSED_ROWS)
+    rows = load_closed_schools.build_rows(records, crosswalk, listed_ids={100002, 100001})
+    by_opeid = {r[1]: r for r in rows}
+    assert by_opeid["00123401"][11] is True  # closed branch campus still in schools
+    assert by_opeid["00567800"][11] is False and by_opeid["00845299"][11] is False  # no school_id
+    rows = load_closed_schools.build_rows(records, crosswalk, listed_ids=set())
+    assert not any(r[11] for r in rows)
+    assert load_closed_schools.COLUMNS[11][0] == "still_listed_in_schools"
 
 
 def zip_bytes(members: dict[str, bytes]) -> bytes:

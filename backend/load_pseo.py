@@ -20,6 +20,7 @@ Usage (from backend/):
     python load_pseo.py
 """
 
+import argparse
 import csv
 import gzip
 import io
@@ -27,6 +28,7 @@ import io
 from dotenv import load_dotenv
 
 from database import get_db_connection
+from federal_guard import guarded
 from federal_ids import clean_opeid, load_crosswalk
 from source_data import DATA_DIR, ROOT_DIR, download, num, replace_table
 
@@ -114,7 +116,7 @@ def build_rows(earnings_rows, institution_names: dict[str, str], field_names: di
             values += [cohort_label(record["grad_cohort"], record["grad_cohort_years"])]
             values += [num(record[f"{horizon}_{p}_earnings"]) for p in ("p25", "p50", "p75")]
             values += [num(record[f"{horizon}_grads_earn"])]
-        rows.append((crosswalk.campus(opeid), opeid, institution_names.get(institution),
+        rows.append((crosswalk.campus(opeid, degree, cip), opeid, institution_names.get(institution),
                      DEGREE_LEVELS[degree], level, cip, field_names.get(cip), *values))
     rows.sort(key=lambda r: (r[1] or "", r[3], r[4], r[5]))
     return rows
@@ -127,7 +129,16 @@ def read_text_csv(path) -> list[dict]:
     return list(csv.DictReader(io.StringIO(raw.decode("utf-8-sig"))))
 
 
-def main():
+# Load guards (federal_guard): R2026Q2 gave 60,266 rows, 95% of them matched to IPEDS.
+MIN_ROWS = 40000
+MIN_MATCHED_SHARE = 0.8
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Load Census PSEO earnings into pseo_earnings.")
+    parser.add_argument("--allow-shrink", action="store_true",
+                        help="Accept a load more than 20%% smaller than the current table (check the source first)")
+    args = parser.parse_args(argv)
     earnings = read_text_csv(download(EARNINGS_URL, FOLDER / "pseoe_all.csv.gz"))
     institutions = {r["institution"]: r["label"] for r in read_text_csv(download(INSTITUTIONS_URL, FOLDER / "pseo_all_institutions.csv"))}
     fields = {r["cipcode"]: r["label"] for r in read_text_csv(download(CIP_LABELS_URL, DATA_DIR / "pseo" / "label_cipcode.csv"))}
@@ -136,6 +147,10 @@ def main():
     matched = {r[1] for r in rows if r[0] is not None}
     print(f"  PSEO institutions with published earnings: {len(opeids):,}, matched to IPEDS: {len(matched):,}")
     with get_db_connection() as conn:
+        guarded(conn, "pseo_earnings", COLUMNS, rows, args.allow_shrink, min_rows=MIN_ROWS,
+                # opeid may be NULL: PSEO codes a few units with letters (e.g. Penn State World Campus 0033290W)
+                required=("degree_level", "field_level", "cip_code"),
+                min_share={"school_id": MIN_MATCHED_SHARE})
         replace_table(
             conn, "pseo_earnings", COLUMNS, rows,
             "Census Post-Secondary Employment Outcomes (PSEO, release " + RELEASE + "): annual earnings of "

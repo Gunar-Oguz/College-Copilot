@@ -7,9 +7,9 @@ app tables).
 
 | Table | Source (official) | Data year | Rows | Schools matched | Size |
 |---|---|---|---|---|---|
-| `pseo_earnings` | U.S. Census Bureau, Post-Secondary Employment Outcomes (PSEO) | release R2026Q2 (graduates 2001-2021, 2023 dollars) | 60,266 | 1,027 | 12.4 MB |
-| `heightened_cash_monitoring` | Federal Student Aid, Heightened Cash Monitoring list | as of 2026-09-01 (quarterly) | 502 | 495 | 0.1 MB |
-| `financial_responsibility_scores` | Federal Student Aid, Financial Responsibility Composite Scores | award year 2022-23 (+2021-22, 2020-21) | 3,851 | 3,633 | 0.6 MB |
+| `pseo_earnings` | U.S. Census Bureau, Post-Secondary Employment Outcomes (PSEO) | release R2026Q2 (graduates 2001-2021, 2023 dollars) | 60,266 | 1,038 | 12.4 MB |
+| `heightened_cash_monitoring` | Federal Student Aid, Heightened Cash Monitoring list | as of 2026-09-01 (quarterly) | 500 | 495 | 0.1 MB |
+| `financial_responsibility_scores` | Federal Student Aid, Financial Responsibility Composite Scores | award year 2022-23 (+2021-22, 2020-21) | 3,846 | 3,633 | 0.6 MB |
 | `closed_schools` | Federal Student Aid, Weekly Closed School Search File (cumulative) | report of 2026-12-20 | 23,128 | 73 | 4.2 MB |
 
 Total about **17 MB** (production: 223 MB used of 500 MB, so about 240 MB after the copy).
@@ -32,7 +32,43 @@ Crosswalk: `backend/federal_ids.py` maps 8-digit OPEIDs to UNITIDs with the IPED
 (https://nces.ed.gov/ipeds/datacenter/data/HD2024.zip). Institution-wide facts (HCM, composite score)
 go to every campus sharing the 6-digit OPEID (branches flagged `shared_with_main_campus = true`).
 PSEO uses the exact 8-digit match (or the main campus for an OPEID ending in 00). Closures use exact
-matches only, so a closed branch never marks its main campus as closed.
+matches only, so a closed branch never marks its main campus as closed. IPEDS system offices (SECTOR 0)
+are skipped (Data QA fix ff736f9), and five OPEIDs shared by two real IPEDS units are mapped by hand
+(next section). Row counts above are after both fixes (rerun 2026-12-26).
+
+### Hand-checked campus overrides (`federal_ids.CAMPUS_OVERRIDES`)
+
+IPEDS gives these OPEIDs to two real units (main campus plus an online, adult or law unit), so the
+automatic rule cannot choose. Each choice was checked on 2026-12-26 against IPEDS HD2024 (UNITID, OPEID,
+name, Carnegie class) and the Department of Education's DAPIP database (`InstitutionCampus.csv`: the
+institution record for the OPEID and its additional locations). An override is used only while IPEDS
+still gives that UNITID that exact OPEID; otherwise the row stays unmatched (never a forced match).
+
+| OPEID | Chosen UNITID | Other unit on the OPEID (not chosen) | Evidence | PSEO rows matched |
+|---|---|---|---|---|
+| 00332900 | 214777 Penn State Main Campus (University Park) | 479956 World Campus | PSEO reports World Campus separately (code 0033290W, left unmatched); DAPIP institution 140711 at University Park | 202 |
+| 00389600 | 240453 University of Wisconsin-Milwaukee | 491288 UW-Milwaukee Flex | DAPIP institution 150598 lists only 240453 | 122 |
+| 00501500 | 240374 University of Wisconsin-Parkside | 491297 UW-Parkside Flex | DAPIP institution 150534 lists only 240374 | 43 |
+| 00202500 | 160621 Southern University and A & M College (Baton Rouge) | 440916 Southern University Law Center | DAPIP institution 119243 lists 160621; the Law Center is its additional location. Law degrees (professional doctorate, CIP 22) go to 440916 (2 rows); the all-fields professional doctorate row mixes law and nursing graduates and stays unmatched (1 row) | 61 (+2 Law Center) |
+| 00180500 | 151290 Indiana Institute of Technology (Fort Wayne) | 492962 Indiana Tech College of Professional Studies | DAPIP institution 115074 lists both UNITIDs under one institution; PSEO's figure for the OPEID includes College of Professional Studies (adult/online) graduates | 35 |
+
+## Load guards (every federal loader)
+
+`backend/federal_guard.py` checks each new load **before** `replace_table` drops the old table. A load
+is refused (exception, non-zero exit, the old table is kept unchanged, `refresh_data.py` stops) when:
+
+| Table | Minimum rows (current) | Never NULL | Mostly filled |
+|---|---|---|---|
+| `pseo_earnings` | 40,000 (60,266) | degree_level, field_level, cip_code | school_id on at least 80% of rows (now 96%) |
+| `heightened_cash_monitoring` | 250 (500) | school_id, opeid, monitoring_level, as_of_date | |
+| `financial_responsibility_scores` | 2,000 (3,846) | school_id, opeid | composite_score on at least 50% |
+| `closed_schools` | 20,000 (23,128) | opeid, is_main_campus, closed_date | |
+
+Also for every table: each row must have one value per column, and a new load more than 20% smaller
+than the table it replaces is refused (a partial download or a renamed sheet). After checking the
+source by hand, `--allow-shrink` accepts a real drop. Both oversight tables are checked before either
+is replaced. Tests: `tests/test_federal_additions.py` (guard cases and "guard runs before
+replace_table" in every loader).
 
 ## Refresh
 
@@ -57,6 +93,9 @@ All hard checks passed:
   cohort; cohorts within 2001-2021; no duplicate institution x degree x field. Composite scores all within
   -1.0 to 3.0, labels agree with FSA's thresholds, fiscal year ends within 7/2022-6/2023. HCM levels only
   HCM1/HCM2/Reimbursement, every row has a reason. Closure dates within 1950..today, no duplicate OPEIDs.
+- Rerun 2026-12-26 (after the crosswalk fix, overrides and guards): all hard checks passed again;
+  PSEO 1,037 of 1,107 institutions match a school in `schools`; cross-check 11,580 pairs, correlation
+  0.931, median ratio 1.059, 86% within 25%. Figures below are from the first run.
 - Match rates: HCM 414 of 414 U.S. institutions (70 foreign schools on the list have no IPEDS record);
   composite scores 2,854 of 2,871 (the 17 unmatched are closed schools); PSEO 1,027 of 1,107 institutions
   (unmatched are merged or closed colleges, e.g. Connecticut community colleges merged into CT State,
@@ -113,7 +152,30 @@ planner code was changed; routing rules and answer wording are still to do.
 
 ### closed_schools (cumulative closures of OPEID locations)
 - `school_id` (exact match only, mostly NULL), `opeid`, `is_main_campus`, `closed_date`, `school_name`,
-  `location_name`, `address`, `city`, `state`, `zip`, `country`.
+  `location_name`, `address`, `city`, `state`, `zip`, `country`, `still_listed_in_schools`.
+
+### Closed schools still listed in `schools` (for the backend: flag or hide)
+
+`closed_schools.still_listed_in_schools` is true when FSA lists the location as closed but the school
+is still in the latest year of `schools` (College Scorecard 2024-25 predates the closure). The clean
+list (one row per school, no duplicates):
+
+```sql
+SELECT c.school_id, s.name, c.closed_date, c.is_main_campus, c.opeid
+FROM closed_schools c JOIN schools s ON s.id = c.school_id AND s.year = (SELECT max(year) FROM schools)
+WHERE c.still_listed_in_schools
+ORDER BY c.closed_date DESC;
+```
+
+On 2026-12-26 (FSA report of 2026-12-20): **73 schools**, 50 of them main-campus closures and 23 closed
+branch campuses that have their own IPEDS record; 21 have a CollegeCopilot Score (e.g. Siena Heights,
+Anna Maria, Lourdes, Trinity Christian, University of Valley Forge, Sterling College, The Landing
+School). Closure dates run from 2023-03-01 to 2026-12-18. A column, not a view, on purpose: a view on
+`schools` would block the loaders that drop and recreate `schools`. It is computed when
+`load_closed_schools.py` runs, after `schools` is loaded (refresh order); rerun it after a schools
+reload. Suggested wording: "Federal Student Aid lists this school as closed on <date>." For a branch
+(`is_main_campus = false`) say the campus closed, not the institution. Pages and the planner were
+not changed.
 - For "has X closed?" or "closures in my state since 2024" (filter by state and closed_date). A branch
   closure (`is_main_campus = false`) does not mean the institution closed.
 

@@ -12,6 +12,11 @@ school_id is filled only when the closed location's 8-digit OPEID matches an IPE
 the closure of a branch location never marks the main campus as closed. Most closed schools have no
 current IPEDS record (they closed years ago), so school_id is NULL for most rows.
 
+still_listed_in_schools marks closed locations that are still in the latest year of the schools table
+(College Scorecard 2024-25 data predates their closure). The backend can flag or hide them:
+    SELECT school_id, closed_date, is_main_campus FROM closed_schools WHERE still_listed_in_schools
+Run this loader after the schools table is loaded (refresh_data.py does).
+
 Usage (from backend/):
     python load_closed_schools.py [--file path/to/WKCL.xlsx]
 """
@@ -25,6 +30,7 @@ import requests
 from dotenv import load_dotenv
 
 from database import get_db_connection
+from federal_guard import guarded
 from federal_ids import clean_opeid, load_crosswalk
 from fsa_files import check_file_type, excel_date, read_sheets, table
 from source_data import DATA_DIR, ROOT_DIR, replace_table
@@ -51,7 +57,11 @@ COLUMNS = [
     ("state", "TEXT", "Two-letter state (blank for foreign schools)"),
     ("zip", "TEXT", "ZIP code"),
     ("country", "TEXT", "Country for foreign schools; NULL for U.S. schools"),
+    ("still_listed_in_schools", "BOOLEAN", "True when school_id is in the latest year of the schools table: FSA lists the location as closed but the school directory (College Scorecard) still lists it, so search, lists and scores should flag or hide it. NULL when the schools table was not loaded"),
 ]
+
+# Load guards (federal_guard): the cumulative list only grows (23,128 rows on 2026-12-20).
+MIN_ROWS = 20000
 
 
 def latest_file(session=requests) -> tuple[dict, bytes]:
@@ -98,19 +108,35 @@ def parse(rows: list[list]) -> tuple[str | None, list[dict]]:
     return report_date, records
 
 
-def build_rows(records: list[dict], crosswalk) -> list[tuple]:
+def build_rows(records: list[dict], crosswalk, listed_ids: set[int] | None = None) -> list[tuple]:
+    """listed_ids: school ids in the latest year of schools (None when that table is missing)."""
     rows = []
     for r in records:
         exact = crosswalk.exact(r["opeid"])
-        rows.append((exact[0] if len(exact) == 1 else None, r["opeid"], r["opeid"].endswith("00"), r["closed_date"],
-                     r["school_name"], r["location_name"], r["address"], r["city"], r["state"], r["zip"], r["country"]))
+        school_id = exact[0] if len(exact) == 1 else None
+        listed = None if listed_ids is None else school_id in listed_ids
+        rows.append((school_id, r["opeid"], r["opeid"].endswith("00"), r["closed_date"],
+                     r["school_name"], r["location_name"], r["address"], r["city"], r["state"], r["zip"], r["country"],
+                     listed))
     rows.sort(key=lambda row: (row[3], row[1]), reverse=True)
     return rows
+
+
+def latest_school_ids(conn) -> set[int] | None:
+    """Ids of the schools in the latest year of the schools table, or None when it does not exist."""
+    with conn.cursor() as cursor:
+        cursor.execute("SELECT to_regclass('public.schools')")
+        if cursor.fetchone()[0] is None:
+            return None
+        cursor.execute("SELECT id FROM schools WHERE year = (SELECT max(year) FROM schools)")
+        return {row[0] for row in cursor.fetchall()}
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Load FSA's cumulative closed school list.")
     parser.add_argument("--file", type=Path, help="Use an already downloaded weekly closed school .xlsx")
+    parser.add_argument("--allow-shrink", action="store_true",
+                        help="Accept a load more than 20%% smaller than the current table (check the source first)")
     args = parser.parse_args(argv)
 
     if args.file:
@@ -119,13 +145,20 @@ def main(argv=None):
         report, content = latest_file()
         path = save_xlsx(content, FOLDER, report["procDate"])
     report_date, records = parse(next(iter(read_sheets(path).values())))
-    rows = build_rows(records, load_crosswalk())
+    crosswalk = load_crosswalk()
     with get_db_connection() as conn:
+        listed_ids = latest_school_ids(conn)
+        if listed_ids is None:
+            print("  WARNING: no schools table; still_listed_in_schools left NULL")
+        rows = build_rows(records, crosswalk, listed_ids)
+        guarded(conn, "closed_schools", COLUMNS, rows, args.allow_shrink, min_rows=MIN_ROWS,
+                required=("opeid", "is_main_campus", "closed_date"))
         replace_table(
             conn, "closed_schools", COLUMNS, rows,
             "Federal Student Aid cumulative list of closed school locations (OPEID level) with closure dates, "
             f"report of {report_date}. A main-campus closure has is_main_campus = true; branch closures do not "
-            "mean the institution closed. school_id is set only for an exact OPEID match to an IPEDS campus.",
+            "mean the institution closed. school_id is set only for an exact OPEID match to an IPEDS campus. "
+            "still_listed_in_schools = true marks closed locations still listed in the schools table.",
             {"name": "Closed School Search File, Federal Student Aid (FSA Partner Connect)", "url": PAGE_URL,
              "year": f"cumulative, report date {report_date}"},
         )

@@ -107,6 +107,7 @@ CREATE TABLE IF NOT EXISTS financial_responsibility_scores (
 --   state: Two-letter state (blank for foreign schools)
 --   zip: ZIP code
 --   country: Country for foreign schools; NULL for U.S. schools
+--   still_listed_in_schools: True when school_id is in the latest year of the schools table: FSA lists the location as closed but the school directory (College Scorecard) still lists it, so search, lists and scores should flag or hide it. NULL when the schools table was not loaded
 CREATE TABLE IF NOT EXISTS closed_schools (
     school_id INTEGER,
     opeid TEXT,
@@ -118,5 +119,6 @@ CREATE TABLE IF NOT EXISTS closed_schools (
     city TEXT,
     state TEXT,
     zip TEXT,
-    country TEXT
+    country TEXT,
+    still_listed_in_schools BOOLEAN
 );
