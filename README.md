@@ -391,8 +391,15 @@ is robust to outliers, unlike min-max scaling; open-admission schools count as a
   per signed-out visitor's hashed IP per UTC day; the limit check and increment are one atomic statement),
   and the priority queue for AI requests (`AI_CONCURRENCY`, default 4; Pro first).
 - `billing.py`: Stripe Checkout (subscription), Customer Portal, cancel at period end, and webhooks
-  (`POST /api/webhook`, signature verified, each event processed once). The $9/month price is found or
-  created by lookup key `collegecopilot_pro_monthly` (or set `STRIPE_PRICE_ID`).
+  (`POST /api/webhook`, signature and live/test mode verified, each event processed once; an event that
+  fails answers 500 and is processed again when Stripe retries). Events only trigger a sync: the
+  customer's subscriptions are read from Stripe and the newest live one is stored, so late or
+  out-of-order events can't undo newer changes. Checkout is refused when Stripe already has a live
+  subscription for the customer, and sessions expire after 30 minutes. Disputes, early fraud warnings
+  (also refunded) and full refunds cancel the subscription at once. `past_due` keeps Pro for 7 days.
+  `delete_customer_billing()` cancels and deletes the Stripe customer when an account is deleted.
+  Locally the $9/month price is found or created by lookup key `collegecopilot_pro_monthly`; in
+  production `STRIPE_PRICE_ID` is required.
 - `pro_features.py`: application checklists (built from each school's deadlines and requirements), the
   student profile and fit analysis (deterministic checks plus a short AI summary that may only cite them),
   deadline calendar and CSV export.
@@ -401,13 +408,15 @@ is robust to outliers, unlike min-max scaling; open-admission schools count as a
   `{"detail": {"message", "upgrade": true}}`, which the pages turn into an upgrade prompt.
 
 Setup:
-1. Environment: `STRIPE_SECRET_KEY` (a restricted `rk_` key is recommended), `STRIPE_PUBLISHABLE_KEY`,
-   `STRIPE_WEBHOOK_SECRET`, optionally `APP_URL` (e.g. `https://your-app.onrender.com`) and `USAGE_SALT`.
+1. Environment: `STRIPE_SECRET_KEY` (a restricted `rk_` key is recommended; permissions are listed in
+   [docs/LAUNCH.md](docs/LAUNCH.md) step 6), `STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`,
+   `STRIPE_PRICE_ID` (required in production), `APP_URL` (required in production, e.g.
+   `https://your-app.onrender.com`) and optionally `USAGE_SALT`.
 2. Stripe Dashboard → Developers → Webhooks: endpoint `https://<your-app>/api/webhook` with events
    `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.created`,
    `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`,
    `invoice.payment_failed`, `charge.dispute.created`, `charge.refunded`,
-   `radar.early_fraud_warning.created`. Copy its signing secret into `STRIPE_WEBHOOK_SECRET`.
+   `radar.early_fraud_warning.created`, `customer.deleted`. Copy its signing secret into `STRIPE_WEBHOOK_SECRET`.
 3. Stripe Dashboard → Settings → Billing → Customer portal: save a configuration (allow cancelling and
    updating payment methods).
 4. Locally, `stripe listen --forward-to localhost:8000/api/webhook` prints a test signing secret. The
