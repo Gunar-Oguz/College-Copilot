@@ -41,7 +41,7 @@ services:
       - key: ADMIN_TOKEN        # open /admin and paste this value into the sign-in form (never put it in a URL)
         generateValue: true
       - key: PROFILE_ENCRYPTION_KEY   # encrypts GPA, scores, income, budget in user_profiles (docs/SECURITY.md).
-        sync: false                   # set it yourself (32+ random characters) and keep a copy in a password manager
+        generateValue: true           # Render creates a random 256-bit value; copy it into a password manager after the first deploy
       - key: USAGE_SALT
         generateValue: true
       - key: FEEDBACK_SECRET    # signs the vote token that lets a visitor rate an answer they got
