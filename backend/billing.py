@@ -36,6 +36,9 @@ ENDED_STATUSES = {"canceled", "incomplete_expired"}
 
 _client = None
 _price_id = None
+_price_info: dict = {}  # amount, currency and interval of the Stripe price checkout charges (see display_price)
+_price_retry_at = 0.0
+PRICE_RETRY_SEC = 300
 
 
 class BillingError(Exception):
@@ -88,6 +91,36 @@ def _check_mode(price) -> None:
         raise BillingError("Payments aren't set up on this server yet.")
 
 
+def _remember_price(price) -> None:
+    """Keep the amount of the price checkout uses, so the pages show what Stripe will actually charge."""
+    global _price_info
+    amount = getattr(price, "unit_amount", None)
+    recurring = getattr(price, "recurring", None)
+    interval = getattr(recurring, "interval", None) if recurring is not None else None
+    if isinstance(recurring, dict):
+        interval = recurring.get("interval")
+    if isinstance(amount, int):
+        _price_info = {"id": price.id, "amount_cents": amount, "currency": getattr(price, "currency", None) or "usd",
+                       "interval": interval or "month"}
+
+
+def display_price() -> dict:
+    """The Pro price the pages show (GET /api/subscription): the Stripe price checkout charges when payments
+    are on, else PRICE_CENTS. Without this, a STRIPE_PRICE_ID with another amount would be charged while the
+    pages still said PRICE_CENTS. Stripe is asked once per process (again after PRICE_RETRY_SEC on failure)."""
+    global _price_retry_at
+    stale = not _price_id or _price_info.get("id") != _price_id
+    if configured() and stale and time.monotonic() >= _price_retry_at:
+        try:
+            pro_price_id()
+        except (BillingError, stripe.StripeError) as e:
+            _price_retry_at = time.monotonic() + PRICE_RETRY_SEC
+            logger.warning("Could not read the Pro price from Stripe: %s", type(e).__name__)
+    if configured() and _price_id and _price_info.get("id") == _price_id:
+        return {k: _price_info[k] for k in ("amount_cents", "currency", "interval")}
+    return {"amount_cents": PRICE_CENTS, "currency": "usd", "interval": "month"}
+
+
 def pro_price_id() -> str:
     """The $9/month Pro price: STRIPE_PRICE_ID, or (locally) found / created by lookup key."""
     global _price_id
@@ -96,6 +129,7 @@ def pro_price_id() -> str:
     if os.getenv("STRIPE_PRICE_ID"):
         price = client().v1.prices.retrieve(os.environ["STRIPE_PRICE_ID"])
         _check_mode(price)
+        _remember_price(price)
         _price_id = price.id
         return _price_id
     if production():
@@ -104,6 +138,7 @@ def pro_price_id() -> str:
     found = client().v1.prices.list(params={"lookup_keys": [PRICE_LOOKUP_KEY], "active": True, "limit": 1})
     if found.data:
         _check_mode(found.data[0])
+        _remember_price(found.data[0])
         _price_id = found.data[0].id
         return _price_id
     product = client().v1.products.create(params={
@@ -120,6 +155,7 @@ def pro_price_id() -> str:
         "nickname": "Pro monthly",
     })
     _check_mode(price)
+    _remember_price(price)
     _price_id = price.id
     return _price_id
 

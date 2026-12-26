@@ -738,8 +738,8 @@ def subscription(http: Request, sync: bool = False, authorization: str | None = 
     used = plans.questions_today(user_id or plans.visitor_id(_client_ip(http)))
     return {**plan, "limits": limits, "questions_today": used, "signed_in": bool(user_id),
             "payments_enabled": billing.configured(), "plans": plans.plan_catalog(),
-            # The price the upgrade screens show; it is the amount checkout charges (billing.PRICE_CENTS).
-            "pro_price": {"amount_cents": billing.PRICE_CENTS, "currency": "usd", "interval": "month"}}
+            # The price the upgrade screens show: the Stripe price checkout charges (billing.display_price).
+            "pro_price": billing.display_price()}
 
 
 @app.post("/api/create-checkout-session")
