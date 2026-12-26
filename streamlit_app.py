@@ -31,7 +31,7 @@ import answering  # noqa: E402
 import cost_guard  # noqa: E402
 import database  # noqa: E402
 import demo_data  # noqa: E402
-from guardrails import is_vague  # noqa: E402
+from guardrails import SUPPORT_MESSAGE, is_crisis, is_vague  # noqa: E402
 from school_profile import school_profile, search_schools  # noqa: E402
 
 logger = logging.getLogger("collegecopilot.demo")
@@ -370,8 +370,8 @@ def render_fallback_school(school: dict) -> None:
     st.markdown(f"**{school['name']}** · {school['city']}, {school['state']} · {school.get('type') or ''}")
     shown = [("Graduation rate", stats.get("graduation_rate"), "percent"),
              ("Acceptance rate", stats.get("acceptance_rate"), "percent"),
-             ("Average net price", stats.get("net_price"), "money"),
-             ("Median earnings (10 yrs)", stats.get("median_earnings"), "money")]
+             ("Average net price (after grants)", stats.get("net_price"), "money"),
+             ("Median earnings 10 yrs after starting college", stats.get("median_earnings"), "money")]
     from presentation import format_value
     for column, (label, value, fmt) in zip(st.columns(4), shown):
         column.metric(label, format_value(value, fmt), border=True)
@@ -395,6 +395,8 @@ def render_response(message: dict, index: int) -> None:
                 st.code(message["sql"], language="sql")
     elif kind == "limit":
         st.warning(response["response"])
+    elif kind == "support":
+        st.info(response["response"], icon="💙")
     elif kind == "error":
         st.error(response["response"])
     else:
@@ -420,6 +422,8 @@ def answer(question: str, grant: dict) -> dict:
     if is_vague(question):  # answered without the AI, so it isn't counted
         response = answering.vague_response(question)
         return {"question": question, "response": response.model_dump(), "memory": response.response}
+    if is_crisis(question):  # crisis resources instead of the AI, not counted
+        return {"question": question, "response": {"kind": "support", "response": SUPPORT_MESSAGE}}
     budget = question_budget()
     decision = budget.consume(visitor_key(grant), exempt=bool(grant.get("owner")))
     if not decision.allowed:
@@ -557,8 +561,8 @@ def profile_view() -> None:
     s = profile["stats"]
     stats = [("Graduation rate", s["graduation_rate"], "percent"),
              ("Acceptance rate", s["acceptance_rate"], "percent"),
-             ("Average net price", s["net_price"], "money"),
-             ("Median earnings (10 yrs)", s["median_earnings"], "money"),
+             ("Average net price (after grants)", s["net_price"], "money"),
+             ("Median earnings 10 yrs after starting college", s["median_earnings"], "money"),
              ("In-state tuition", s["tuition_in_state"], "money"),
              ("Out-of-state tuition", s["tuition_out_of_state"], "money"),
              ("Students", s["students"], "int"), ("Student-faculty ratio", s["student_faculty_ratio"], "number")]

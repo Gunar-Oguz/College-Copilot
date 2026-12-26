@@ -4,6 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>School profile · CollegeCopilot</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#3b3fd8">  <meta property="og:image" content="/static/og-image.png">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="/static/common.css">
   <link rel="stylesheet" href="/static/pages.css">
   <style>
@@ -80,6 +84,8 @@
     .review:first-child { border-top: none; }
     .review p { font-size: 0.9rem; line-height: 1.5; white-space: pre-wrap; word-break: break-word; margin-top: 4px; }
     .review .when { font-size: 0.75rem; color: var(--muted); margin-left: 6px; }
+    .review .report-review { font-size: 0.75rem; color: var(--muted); margin-left: 8px; }
+    .review-note { font-size: 0.8rem; color: var(--muted); line-height: 1.4; }
     .review-form { display: flex; flex-direction: column; gap: 10px; background: var(--surface-2); border-radius: 12px; padding: 14px; }
     .star-input { display: flex; flex-direction: row-reverse; justify-content: flex-end; gap: 4px; }
     .star-input input { position: absolute; opacity: 0; width: 1px; height: 1px; }
@@ -126,6 +132,8 @@
     .check-items label { display: flex; gap: 8px; flex: 1; cursor: pointer; line-height: 1.4; }
     .check-items input { margin-top: 3px; width: 16px; height: 16px; accent-color: var(--brand); flex-shrink: 0; }
     .check-items li.done span { color: var(--muted); text-decoration: line-through; }
+    tr.passed td { color: var(--muted); }
+    .passed-tag { font-size: 0.7rem; font-weight: 700; background: #e5e7eb; color: #374151; padding: 2px 8px; border-radius: 999px; margin-left: 6px; }
     .check-items .link-btn { color: var(--muted); text-decoration: none; font-size: 1rem; }
     .add-item-form { display: flex; gap: 8px; }
     .add-item-form input { flex: 1; }
@@ -166,7 +174,8 @@
     </div>
   </header>
 
-  <main class="page-main" id="profile" aria-live="polite">
+  <div class="sr-only" id="sr-status" role="status" aria-live="polite"></div>
+  <main class="page-main" id="profile">
     <div class="panel"><div class="loading-line">Loading school...</div></div>
   </main>
 
@@ -176,7 +185,7 @@
     <span>© 2026 CollegeCopilot</span>
   </footer>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
   <script src="/static/auth.js"></script>
   <script>
     const schoolId = Number(location.pathname.split("/").filter(Boolean).pop());
@@ -203,9 +212,16 @@
       return `<span class="stars" aria-label="${full} out of 5 stars">${"★".repeat(full)}<span class="off">${"★".repeat(5 - full)}</span></span>`;
     }
 
-    function statTile(label, value) {
+    const NOTES = {
+      earnings: "Former students who received federal aid; measured 10 years after they started college, not current salaries.",
+      netPrice: "For students receiving federal aid. At public schools: in-state students only.",
+    };
+    // Negative net price: grants are larger than the cost.
+    const netPrice = v => (v != null && Number(v) < 0 ? "$0 (grants exceed cost)" : show.money(v));
+
+    function statTile(label, value, note) {
       const missing = value === "Not reported";
-      return `<div class="stat"><div class="label">${label}</div><div class="value ${missing ? "missing" : ""}">${escapeHtml(value)}</div></div>`;
+      return `<div class="stat"${note ? ` title="${escapeHtml(note)}"` : ""}><div class="label">${label}</div><div class="value ${missing ? "missing" : ""}">${escapeHtml(value)}</div></div>`;
     }
 
     function renderHero(p) {
@@ -236,8 +252,9 @@
     function renderScore(p) {
       if (!p.score) {
         return `<section class="panel"><h3>CollegeCopilot Score</h3>
-          <p class="muted">Not scored: the score needs a graduation rate, median earnings, acceptance rate and
-          student-faculty ratio, and this school is missing at least one.</p></section>`;
+          <p class="muted">Not scored: the score covers degree-granting colleges (associate's or higher) that report a
+          graduation rate, median earnings 10 years after starting college, a student-faculty ratio, and an acceptance
+          rate (open-admission schools count as admitting everyone). This school is missing at least one.</p></section>`;
       }
       const s = p.score;
       const parts = s.components.map(c => `<div class="component">
@@ -251,7 +268,8 @@
           <div class="score-ring" style="--pct:${Number(s.score)}"><div><b>${Number(s.score).toFixed(1)}</b><span>#${s.rank.toLocaleString()}<br>of ${s.out_of.toLocaleString()}</span></div></div>
           <div class="components">${parts}</div>
         </div>
-        <p class="muted small">Each part is a percentile among ${s.out_of.toLocaleString()} colleges (100 = best), weighted as shown.</p>
+        <p class="muted small">Each part is a percentile among ${s.out_of.toLocaleString()} colleges (100 = best), weighted as shown.
+          Selectivity: a lower acceptance rate scores higher. Our own formula, not an official ranking.</p>
       </section>`;
     }
 
@@ -260,22 +278,24 @@
       return `<section class="panel"><h3>Key stats</h3><div class="stats">
         ${statTile("Graduation rate", show.pct(s.graduation_rate))}
         ${statTile("Acceptance rate", show.pct(s.acceptance_rate))}
-        ${statTile("Median earnings (10 yrs)", show.money(s.median_earnings))}
-        ${statTile("Average net price", show.money(s.net_price))}
+        ${statTile("Median earnings 10 yrs after starting college*", show.money(s.median_earnings), NOTES.earnings)}
+        ${statTile("Average net price (after grants)**", netPrice(s.net_price), NOTES.netPrice)}
         ${statTile("In-state tuition", show.money(s.tuition_in_state))}
         ${statTile("Out-of-state tuition", show.money(s.tuition_out_of_state))}
         ${statTile("Room and board", show.money(s.room_board))}
         ${statTile("Students", show.int(s.students))}
         ${statTile("Student-faculty ratio", show.ratio(s.student_faculty_ratio))}
         ${statTile("Retention rate", show.pct(s.retention_rate))}
-      </div></section>`;
+      </div>
+      <p class="muted small">* ${NOTES.earnings}<br>** ${NOTES.netPrice}</p></section>`;
     }
 
     function renderDeadlines(p) {
       if (!p.deadlines.length) return "";
-      const rows = p.deadlines.map(d => `<tr>
+      // Passed deadlines are greyed out and listed after upcoming ones (the API sorts them).
+      const rows = p.deadlines.map(d => `<tr class="${d.passed ? "passed" : ""}">
           <td>${escapeHtml(DEADLINE_LABELS[d.deadline_type] || d.deadline_type)}</td>
-          <td>${d.deadline_date ? escapeHtml(show.day(d.deadline_date)) : "Rolling"}</td>
+          <td>${d.deadline_date ? escapeHtml(show.day(d.deadline_date)) : "Rolling"}${d.passed ? `<span class="passed-tag">Passed</span>` : ""}</td>
           <td>${escapeHtml(d.notes || "")} ${d.source_url ? `<a href="${escapeHtml(d.source_url)}" target="_blank" rel="noopener">Source ↗</a>` : ""}</td>
         </tr>`).join("");
       const cycle = p.deadlines[0].cycle ? ` (${escapeHtml(p.deadlines[0].cycle)})` : "";
@@ -316,8 +336,9 @@
     function reviewForm() {
       const r = myReview || {};
       const starsInput = [5, 4, 3, 2, 1].map(n => `<input type="radio" name="rating" id="star${n}" value="${n}" ${r.rating === n ? "checked" : ""}>
-          <label for="star${n}" title="${n} star${n > 1 ? "s" : ""}">★</label>`).join("");
+          <label for="star${n}" title="${n} star${n > 1 ? "s" : ""}"><span aria-hidden="true">★</span><span class="sr-only">${n} star${n > 1 ? "s" : ""}</span></label>`).join("");
       return `<form class="review-form" id="review-form">
+        <p class="review-note">Reviews are public. Don't include names, contact details or anything personal.</p>
         <div class="row"><div class="star-input" role="radiogroup" aria-label="Your rating">${starsInput}</div></div>
         <textarea id="review-text" maxlength="2000" placeholder="What should other families know? (optional)" aria-label="Your review">${escapeHtml(r.review_text || "")}</textarea>
         <div class="row">
@@ -333,15 +354,20 @@
       const summary = r.count
         ? `<div class="rating-summary"><b>${Number(r.average).toFixed(1)}</b>${stars(r.average)}<span class="muted">${r.count} review${r.count === 1 ? "" : "s"}</span></div>`
         : `<p class="muted">No reviews yet. Be the first to share what it's like.</p>`;
-      const list = r.recent.map(x => `<div class="review">${stars(x.rating)}<span class="when">${escapeHtml(fmt.date(x.created_at))}</span>
+      const report = x => (session && x.id
+        ? `<button type="button" class="link-btn report-review" data-review-id="${Number(x.id)}">Report</button>` : "");
+      const list = r.recent.map(x => `<div class="review">${stars(x.rating)}<span class="when">${escapeHtml(fmt.date(x.created_at))}</span>${report(x)}
           ${x.review_text ? `<p>${escapeHtml(x.review_text)}</p>` : ""}</div>`).join("");
+      const mine = myReview && myReview.status && myReview.status !== "published"
+        ? `<p class="muted small">${myReview.status === "pending" ? "Your review will appear after a quick check." : "Your review isn't shown publicly right now."}</p>`
+        : "";
       const locked = r.locked
         ? `<div class="locked-feature"><span class="lock">🔒</span><span><b>${r.locked} more review${r.locked === 1 ? "" : "s"}</b> with Pro</span>
              <a href="/pricing">Upgrade</a></div>`
         : "";
       return `<section class="panel" id="reviews"><div class="panel-head"><h3>Reviews</h3>
           <button type="button" class="pill" id="write-review">${myReview ? "Edit your review" : "Write a review"}</button></div>
-        ${summary}<div id="review-form-slot"></div><div>${list}</div>${locked}
+        ${summary}${mine}<div id="review-form-slot"></div><div>${list}</div>${locked}
       </section>`;
     }
 
@@ -429,14 +455,28 @@
       } catch (err) { handleError(err); }
     }
 
+    // "College Scorecard 2024-25 (graduation, ...); IPEDS 2023-24 (...); ...; user reviews"
+    function sourceLine(p) {
+      const years = (p.data_years || []).map(d => d.text);
+      return (years.length ? years : ["College Scorecard", "IPEDS", "Clery Act data"]).concat("user reviews").join("; ");
+    }
+
     function render() {
       document.title = `${profile.name} · CollegeCopilot`;
       root.innerHTML = renderHero(profile) + renderScore(profile) + renderFitPanel() + renderStats(profile)
         + renderDeadlines(profile) + renderChecklistPanel()
         + renderMajors(profile) + renderSafety(profile) + renderReviews(profile)
-        + `<p class="muted small">Sources: College Scorecard, IPEDS, Clery Act data, user reviews.
+        + `<p class="muted small">Sources: ${escapeHtml(sourceLine(profile))}.
            <a href="/chat?q=${encodeURIComponent(`Tell me about ${profile.name}`)}">Ask a question about this school →</a></p>`;
       loadFit();
+    }
+
+    let loadAnnounced = false;
+    // Short screen-reader announcements; the page body itself is not a live region.
+    function announce(text) {
+      const status = document.getElementById("sr-status");
+      status.textContent = "";
+      setTimeout(() => { status.textContent = text; }, 50);
     }
 
     async function loadProfile() {
@@ -447,8 +487,11 @@
         if (!res.ok) throw new Error(res.status === 404 ? "We couldn't find that school." : "Couldn't load this school.");
         profile = await res.json();
         render();
+        if (!loadAnnounced) announce("School loaded");
+        loadAnnounced = true;
       } catch (err) {
         root.innerHTML = `<div class="panel"><h3>${escapeHtml(err.message)}</h3><p><a href="/chat">← Back to search</a></p></div>`;
+        announce(err.message);
       }
     }
 
@@ -472,7 +515,19 @@
         document.querySelector("#review-form input:checked, #review-form input")?.focus();
       }
       if (event.target.closest("#cancel-review")) document.getElementById("review-form-slot").innerHTML = "";
+      const reportBtn = event.target.closest(".report-review");
+      if (reportBtn) {
+        if (!confirm("Report this review? We'll check it and remove it if it breaks our rules.")) return;
+        try {
+          await api(`/api/reviews/${reportBtn.dataset.reviewId}/report`, { method: "POST" });
+          reportBtn.replaceWith(Object.assign(document.createElement("span"), {
+            className: "when", textContent: "Thanks, we'll review it" }));
+          showToast("Thanks, we'll review it");
+        } catch (err) { if (err.message !== "signed out") showToast(err.message); }
+        return;
+      }
       if (event.target.closest("#delete-review")) {
+        if (!confirm("Delete your review of this school? This can't be undone.")) return;
         try {
           await api(`/me/reviews/${schoolId}`, { method: "DELETE" });
           showToast("Review deleted");
@@ -492,7 +547,7 @@
           method: "PUT", body: JSON.stringify({ rating, review_text: document.getElementById("review-text").value }),
         });
         myReview = saved.review;
-        showToast("Thanks for your review!");
+        showToast(myReview.status === "pending" ? "Thanks! Your review will appear after a quick check." : "Thanks for your review!");
         await loadProfile();
       } catch (err) { if (err.message !== "signed out") showToast(err.message); }
     });

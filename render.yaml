@@ -1,16 +1,30 @@
+# Render Blueprint for CollegeCopilot. See docs/LAUNCH.md for the step-by-step launch guide.
+# Cost: the Starter web service (always on, no cold starts). The database is Supabase's free
+# Postgres (DATABASE_URL below), so there is no Render database on this blueprint.
 services:
   - type: web
     name: collegecopilot
     runtime: docker
+    plan: starter
+    region: virginia            # same area as a Supabase project in us-east-1, for fast queries
     dockerfilePath: ./backend/Dockerfile
     dockerContext: .
     healthCheckPath: /health
+    autoDeploy: true
     envVars:
+      - key: DATABASE_URL       # Supabase session pooler URL (port 5432), see docs/LAUNCH.md
+        sync: false
       - key: ANTHROPIC_API_KEY
         sync: false
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY   # server only: lets "Delete my account" remove the sign-in too
+        sync: false
+      - key: APP_URL            # e.g. https://collegecopilot.onrender.com, or your own domain
+        sync: false
+      - key: SUPPORT_EMAIL      # shown on the Terms and Privacy pages
         sync: false
       - key: STRIPE_SECRET_KEY
         sync: false
@@ -18,14 +32,21 @@ services:
         sync: false
       - key: STRIPE_WEBHOOK_SECRET
         sync: false
-      - key: ADMIN_TOKEN
+      - key: SENTRY_DSN         # optional: error alerts by email
         sync: false
-      - key: DATABASE_URL
-        fromDatabase:
-          name: collegecopilot-db
-          property: connectionString
-
-databases:
-  - name: collegecopilot-db
-    plan: free
-    postgresMajorVersion: "17"
+      - key: ADMIN_TOKEN        # open /admin?token=<this value>
+        generateValue: true
+      - key: USAGE_SALT
+        generateValue: true
+      - key: FEEDBACK_SECRET    # signs the vote token that lets a visitor rate an answer they got
+        generateValue: true
+      - key: CLIENT_IP_HEADER   # Render runs behind Cloudflare, which sets this header itself
+        value: cf-connecting-ip
+      - key: FREE_QUESTIONS_DAILY_CAP   # budget guard: free AI questions per day, all visitors together
+        value: "25"                     # ~$0.01 each, so at most ~$8/month; raise it as Pro revenue comes in
+      - key: ANON_QUESTIONS_DAILY_CAP   # of those, questions from signed-out visitors (all together) per day;
+        value: "10"                     # past it they're asked to sign in free to keep asking
+      - key: RETENTION_CLEANUP  # deletes old question logs, feedback and counts daily (see privacy policy)
+        value: "on"
+      - key: DB_POOL_SIZE
+        value: "8"

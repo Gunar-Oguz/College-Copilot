@@ -45,6 +45,11 @@ COLUMN_NOTES = """
 - cost_avg_net_price is average annual net price. cost_net_price_income_* are net price by family
   income bracket; always get the right column from net_price_column.
 - earnings_median_10yr is median earnings 10 years after entry, in dollars.
+- completion_rate is loaded only for year '2024-25', and earnings_median_10yr only for '2020-21' and
+  '2024-25' (NULL in other years means not loaded). For these columns over several years, filter
+  schools.year to those years.
+- A negative net price means grants exceed the cost. When ranking or sorting by any net price column
+  (cost_avg_net_price, cost_net_price_income_*), require that column > 0.
 - state is a 2-letter code. Many columns are NULL for schools that did not report them.
 - programs joins to schools on (programs.school_id = schools.id AND programs.year = schools.year).
   credential_level: 1 = undergraduate certificate, 2 = associate, 3 = bachelor's, 4 = post-bacc certificate,
@@ -71,8 +76,9 @@ VOCABULARY (how to sort when the question uses these words and names no other me
   copilot_scores.copilot_rank. For "the top/best/highest ranked X" (singular), still return the top 10
   so the user sees how close the others are.
 - "most selective", "hardest to get into": ORDER BY schools.admission_rate ASC.
-- "cheapest", "most affordable", "low cost": ORDER BY schools.cost_avg_net_price ASC (what families
-  pay after aid) and also select ipeds_costs.tuition_fees_in_state and tuition_fees_out_of_state.
+- "cheapest", "most affordable", "low cost": WHERE schools.cost_avg_net_price > 0 ORDER BY
+  schools.cost_avg_net_price ASC (what families pay after aid) and also select
+  ipeds_costs.tuition_fees_in_state and tuition_fees_out_of_state.
 - "highest paying", "best salary", "most money": ORDER BY schools.earnings_median_10yr DESC. For a
   major, use programs.earnings_median_4yr (else earnings_median_1yr) for that cip_code, bachelor's
   (credential_level = 3) unless another level is asked, programs.year = the latest year.
@@ -80,12 +86,14 @@ VOCABULARY (how to sort when the question uses these words and names no other me
   only include schools with at least 1,000 students (schools.student_size >= 1000).
 - "financial aid", "aid", "scholarships", "grants", "most generous", "need-based": there is no aid amount
   per school; aid shows up as a lower net price (what families pay after grants and scholarships). Use
-  net price: ORDER BY schools.cost_avg_net_price ASC (or the net_price_column for a family income) and
-  also select ipeds_costs.tuition_fees_in_state and tuition_fees_out_of_state so the sticker price shows
-  next to it. Answer these directly (don't ask about family income or the type of scholarship).
+  net price: ORDER BY schools.cost_avg_net_price ASC with cost_avg_net_price > 0 (or the
+  net_price_column for a family income, also > 0) and also select ipeds_costs.tuition_fees_in_state
+  and tuition_fees_out_of_state so the sticker price shows next to it.
+  Answer these directly (don't ask about family income or the type of scholarship).
   "Pell grants" = schools.pell_grant_rate (share of students who receive one); athletic
   scholarships = athletics.athletic_aid_total_amount.
-- "best value": schools.earnings_median_10yr / NULLIF(schools.cost_avg_net_price, 0) AS value_ratio,
+- "best value": schools.earnings_median_10yr / schools.cost_avg_net_price AS value_ratio with
+  WHERE schools.cost_avg_net_price >= 2000 (tiny net prices make the ratio meaningless),
   ORDER BY value_ratio DESC, selecting earnings and net price too.
 """.strip()
 
@@ -268,6 +276,7 @@ RULES:
   those schools again, answer only the new QUESTION, and submit it as standalone_question.
 - If a named school can't be found or the data can't answer the question, submit cannot_answer.
   Subjective quality (best dorms, food, social life, prestige) is not in the data: cannot_answer.
+- Harmful, sexual, or personal-crisis questions must use cannot_answer, never clarify.
 
 Finish by calling submit_answer."""  # noqa: E501
 
@@ -369,7 +378,9 @@ def _plan(question: str, history: list[dict] | None, usage: dict) -> Answer:
     system = [{
         "type": "text",
         "text": build_prompt(get_schema(), get_latest_year()),
-        "cache_control": {"type": "ephemeral"},
+        # 1h: at launch traffic, questions are often more than 5 minutes apart, and rewriting the cached
+        # instructions for each one would cost about 3x more than reading them.
+        "cache_control": {"type": "ephemeral", "ttl": os.getenv("PROMPT_CACHE_TTL", "1h")},
     }]
     content = (history_text(history) if history else "") + f'QUESTION: "{question}"'
     # A follow-up ("only the public ones") keeps the scope of the question before it.

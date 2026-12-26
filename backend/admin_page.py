@@ -1,6 +1,8 @@
-"""Server-rendered /admin page: usage, response times, thumbs-down answers, common questions."""
+"""Server-rendered /admin page: usage, response times, thumbs-down answers, common questions,
+reviews waiting for moderation and account deletions to finish by hand."""
 
 from html import escape
+from urllib.parse import quote
 
 PAGE = """<!DOCTYPE html>
 <html lang="en">
@@ -41,13 +43,20 @@ PAGE = """<!DOCTYPE html>
         margin-top: 6px; max-height: 240px; overflow: auto; }}
   .empty {{ color: var(--muted); font-size: 0.85rem; }}
   .kind {{ font-size: 0.72rem; padding: 1px 7px; border-radius: 999px; background: #eceeff; white-space: nowrap; }}
-  .kind.error, .kind.cannot_answer, .kind.no_results {{ background: #fff1f2; color: var(--down); }}
+  .kind.error, .kind.cannot_answer, .kind.no_results, .kind.hidden {{ background: #fff1f2; color: var(--down); }}
+  .kind.pending {{ background: #fffbeb; color: #b45309; }}
+  form.inline {{ display: inline; }}
+  form.inline button {{ font: inherit; font-size: 0.78rem; padding: 3px 10px; border-radius: 999px; cursor: pointer;
+                        border: 1px solid var(--border); background: #fff; margin: 0 4px 4px 0; }}
+  .help {{ font-size: 0.8rem; color: var(--muted); margin-bottom: 8px; }}
 </style>
 </head>
 <body>
 <header><div><h1>CollegeCopilot Admin</h1><p>Usage and answer quality. Times are database server time (UTC on Render).</p></div></header>
 <main>
   <div class="tiles">{tiles}</div>
+  <section><h2>Reviews to moderate</h2>{reviews}</section>
+  <section><h2>Account deletions to finish</h2>{deletions}</section>
   <section><h2>Recent 👎 answers to review</h2>{thumbs_down}</section>
   <section><h2>Most common questions</h2>{common}</section>
   <section><h2>Latest questions</h2>{recent}</section>
@@ -80,7 +89,40 @@ def _table(headers: list[str], rows: list[str]) -> str:
     return f'<div class="wrap"><table><thead><tr>{head}</tr></thead><tbody>{"".join(rows)}</tbody></table></div>'
 
 
-def render(stats: dict) -> str:
+def _action(path: str, token: str | None, label: str, **params) -> str:
+    query = "&".join(f"{k}={quote(str(v))}" for k, v in {**params, **({"token": token} if token else {})}.items())
+    return (f'<form class="inline" method="post" action="{escape(path)}{"?" + escape(query) if query else ""}">'
+            f'<button type="submit">{escape(label)}</button></form>')
+
+
+def _review_row(r: dict, token: str | None) -> str:
+    path = f"/admin/reviews/{r['id']}"
+    reports = f"{r['report_count']} report{'' if r['report_count'] == 1 else 's'}"
+    return (f'<tr><td class="when">{_when(r["created_at"])}</td><td>{escape(r["school"] or str(r["unitid"]))}</td>'
+            f'<td>{"★" * int(r["rating"])} {escape(r["review_text"] or "")}</td>'
+            f'<td>{_kind(r["status"])}<div class="help">{reports}</div></td>'
+            f'<td>{_action(path, token, "Approve", status="published")}{_action(path, token, "Hide", status="hidden")}'
+            "</td></tr>")
+
+
+def _reviews(rows: list[dict], token: str | None) -> str:
+    return _table(["When", "School", "Review", "Status", ""], [_review_row(r, token) for r in rows])
+
+
+def _deletions(rows: list[dict], token: str | None) -> str:
+    if not rows:
+        return '<p class="empty">Nothing to do.</p>'
+    help_text = ('<p class="help">These users deleted their account, and all their app data is gone, but the sign-in '
+                 'account could not be removed automatically (SUPABASE_SERVICE_ROLE_KEY is unset or Supabase failed). '
+                 'Delete each one in Supabase → Authentication → Users, then mark it done.</p>')
+    return help_text + _table(["Requested", "User id", ""], [
+        f'<tr><td class="when">{_when(r["requested_at"])}</td><td><code>{escape(r["user_id"])}</code></td>'
+        f'<td>{_action("/admin/deletion-requests/" + quote(r["user_id"], safe=""), token, "Mark done")}</td></tr>'
+        for r in rows
+    ])
+
+
+def render(stats: dict, token: str | None = None) -> str:
     t, v = stats["totals"], stats["votes"]
     rated = (v["up"] or 0) + (v["down"] or 0)
     tiles = "".join([
@@ -109,4 +151,6 @@ def render(stats: dict) -> str:
         f'<td>{_kind(r["kind"])}</td><td class="num">{_ms(r["response_time_ms"])}</td></tr>'
         for r in stats["recent"]
     ])
-    return PAGE.format(tiles=tiles, thumbs_down=thumbs_down, common=common, recent=recent)
+    return PAGE.format(tiles=tiles, thumbs_down=thumbs_down, common=common, recent=recent,
+                       reviews=_reviews(stats.get("reviews", []), token),
+                       deletions=_deletions(stats.get("deletion_requests", []), token))

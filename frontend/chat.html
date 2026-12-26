@@ -5,6 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <title>CollegeCopilot</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#3b3fd8">
+  <meta name="description" content="Ask anything about 3,000+ U.S. colleges: costs, net price by income, admissions, graduation rates, earnings and majors. Answers come from official data.">
+  <meta property="og:image" content="/static/og-image.png">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="/static/common.css">
   <style>
     body {
@@ -191,6 +197,11 @@
     .usage-line.empty { color: #b45309; }
     .limit-card { align-items: center; text-align: center; border: 2px solid #fde68a; background: linear-gradient(180deg, #fffbeb, #fff); }
     .limit-card h3 { font-size: 1.15rem; }
+    .support-card { border: 1px solid #bfdbfe; background: linear-gradient(180deg, #eff6ff, #fff); gap: 10px; }
+    .support-card h3 { font-size: 1.05rem; color: #1e3a8a; }
+    .support-card p { line-height: 1.55; }
+    .support-card ul { margin: 0; padding-left: 1.1rem; line-height: 1.7; }
+    .support-card a { color: #1d4ed8; font-weight: 600; }
     .limit-card p { max-width: 520px; line-height: 1.5; }
     .limit-icon { width: 48px; height: 48px; border-radius: 14px; background: #fcd34d; display: grid; place-items: center; font-size: 1.4rem; }
     .limit-actions { width: 100%; max-width: 320px; }
@@ -205,6 +216,10 @@
       flex-wrap: wrap; margin-bottom: 8px; }
     .deadlines-head .block-title { margin: 0; }
     .table-wrap.deadlines table { width: 100%; }
+    tr.passed td { color: var(--muted); }
+    .passed-tag { font-size: 0.7rem; font-weight: 700; background: #e5e7eb; color: #374151; padding: 2px 8px;
+      border-radius: 999px; margin-left: 6px; }
+    .deadline-note { font-size: 0.78rem; color: var(--muted); margin-top: 6px; }
     details.checklist { background: var(--surface-2); border-radius: 12px; padding: 10px 12px; }
     details.checklist summary { cursor: pointer; font-weight: 600; font-size: 0.9rem; }
     details.checklist .progress { color: var(--muted); font-weight: 500; font-size: 0.8rem; margin-left: 6px; }
@@ -398,6 +413,13 @@
       .examples button { transition: none; }
     }
 
+    .error-actions { margin-top: 8px; }
+    .answer-disclaimer { font-size: 0.72rem; color: var(--muted); margin-top: -10px; }
+    .char-count { max-width: 880px; margin: 4px auto 0; text-align: right; font-size: 0.72rem; color: var(--muted); }
+    .char-count.full { color: #b91c1c; font-weight: 600; }
+    .logo-link { display: block; border-radius: 11px; flex-shrink: 0; }
+    .logo-link:focus-visible { outline: 3px solid #fcd34d; outline-offset: 2px; }
+
     .error-bubble {
       background: #fef2f2;
       border: 1px solid #fecaca;
@@ -515,14 +537,14 @@
 <body>
   <header>
     <div class="header-inner">
-      <svg class="logo" viewBox="0 0 40 40" aria-hidden="true">
+      <a href="/" class="logo-link" aria-label="CollegeCopilot home"><svg class="logo" viewBox="0 0 40 40" aria-hidden="true">
         <rect width="40" height="40" rx="11" fill="#ffffff" fill-opacity="0.14"/>
         <rect x="0.5" y="0.5" width="39" height="39" rx="10.5" fill="none" stroke="#ffffff" stroke-opacity="0.3"/>
         <path d="M20 9 L34 16 L20 23 L6 16 Z" fill="#ffffff"/>
         <path d="M12 19.5 V26 C12 28.8 16 31 20 31 C24 31 28 28.8 28 26 V19.5 L20 23.5 Z" fill="#ffffff" fill-opacity="0.85"/>
         <path d="M31 17.5 V25" stroke="#fcd34d" stroke-width="2" stroke-linecap="round"/>
         <circle cx="31" cy="26.5" r="2" fill="#fcd34d"/>
-      </svg>
+      </svg></a>
       <div>
         <h1>College<span class="accent">Copilot</span></h1>
         <p>Answers about U.S. colleges, straight from public data</p>
@@ -539,7 +561,8 @@
     </div>
   </header>
 
-  <main id="chat" aria-live="polite">
+  <div class="sr-only" id="sr-status" role="status" aria-live="polite"></div>
+  <main id="chat">
     <div id="messages">
       <div class="empty-state" id="empty-state">
         <h2>Find the right college, <span>with real data</span></h2>
@@ -562,9 +585,11 @@
 
   <footer>
     <div class="input-row">
-      <textarea id="question" rows="1" placeholder="Ask a question about colleges..." aria-label="Your question"></textarea>
+      <textarea id="question" rows="1" placeholder="Ask a question about colleges..." aria-label="Your question"
+                maxlength="500" aria-describedby="char-count"></textarea>
       <button id="send-btn" type="button">Send</button>
     </div>
+    <div class="char-count" id="char-count" hidden></div>
     <div class="usage-line" id="usage-line" hidden></div>
     <nav class="footer-links" aria-label="Legal">
       <a href="/terms">Terms of Service</a>
@@ -573,7 +598,7 @@
     </nav>
   </footer>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
   <script src="/static/auth.js"></script>
   <script>
     const API_URL = "/ask";
@@ -627,7 +652,7 @@
       const body = block.rows.map(row => `<tr>
         <td>${escapeHtml(row.label)}</td>
         ${row.cells.map(cell => {
-          const missing = cell.display === "Not reported";
+          const missing = cell.display === "Not reported" || cell.display === "Not available for this year";
           const cls = [cell.best ? "best" : "", missing ? "missing" : ""].join(" ");
           const tag = cell.best ? `<span class="tag best">Best</span>` : "";
           return `<td class="${cls}">${escapeHtml(cell.display)}${tag}</td>`;
@@ -641,17 +666,18 @@
     function renderTable(block) {
       const head = `<tr>${block.columns.map(c =>
         `<th class="${c.numeric ? "num" : ""}">${escapeHtml(c.label)}</th>`).join("")}</tr>`;
-      const body = block.rows.map(row => `<tr class="${row.reference ? "reference" : ""}">
+      const body = block.rows.map(row => `<tr class="${row.reference ? "reference" : ""} ${row.passed ? "passed" : ""}">
         ${row.cells.map((cell, i) => {
           const col = block.columns[i];
-          const missing = cell === "Not reported";
+          const missing = cell === "Not reported" || cell === "Not available for this year";
           const tag = row.reference && i === 0 ? `<span class="tag ref">Your school</span>` : "";
           const heart = i === 0 ? saveButton(row.school_id, cell) : "";
           const text = i === 0 ? schoolName(row.school_id, cell) : escapeHtml(cell);
           return `<td class="${col.numeric ? "num" : ""} ${missing ? "missing" : ""}">${heart}${text}${tag}</td>`;
         }).join("")}
       </tr>`).join("");
-      return `<section><div class="table-wrap"><table><thead>${head}</thead><tbody>${body}</tbody></table></div></section>`;
+      const note = block.note ? `<p class="deadline-note">${block.cycle ? `${escapeHtml(block.cycle)} deadlines. ` : ""}${escapeHtml(block.note)}.</p>` : "";
+      return `<section><div class="table-wrap"><table><thead>${head}</thead><tbody>${body}</tbody></table></div>${note}</section>`;
     }
 
     // Application deadlines for one school: "Deadline Type | Date".
@@ -660,10 +686,12 @@
         ? `<div class="deadlines-head"><div class="block-title">${schoolName(block.school_id, block.title)}</div>
             ${saveButton(block.school_id, block.title, true)}</div>`
         : "";
-      const body = block.rows.map(row => `<tr><td>${escapeHtml(row.type)}</td>
-        <td class="${row.date === "Not reported" ? "missing" : ""}">${escapeHtml(row.date)}</td></tr>`).join("");
+      // Passed deadlines are greyed out with a "Passed" label (the API lists them after upcoming ones).
+      const body = block.rows.map(row => `<tr class="${row.passed ? "passed" : ""}"><td>${escapeHtml(row.type)}</td>
+        <td class="${row.date === "Not reported" ? "missing" : ""}">${escapeHtml(row.date)}${row.passed ? `<span class="passed-tag">Passed</span>` : ""}</td></tr>`).join("");
       return `<section>${title}<div class="table-wrap deadlines"><table>
-        <thead><tr><th>Deadline Type</th><th>Date</th></tr></thead><tbody>${body}</tbody></table></div></section>`;
+        <thead><tr><th>Deadline Type</th><th>Date${block.cycle ? ` (${escapeHtml(block.cycle)})` : ""}</th></tr></thead><tbody>${body}</tbody></table></div>
+        ${block.note ? `<p class="deadline-note">${escapeHtml(block.note)}.</p>` : ""}</section>`;
     }
 
     const RENDERERS = { stats: renderStats, bars: renderBars, compare: renderCompare, table: renderTable,
@@ -685,7 +713,8 @@
         ${blocks}
         ${hint}
         ${source}
-        ${feedbackButtons(data.log_id)}
+        <p class="answer-disclaimer">AI-written summary of public data. Check important details with each school.</p>
+        ${feedbackButtons(data.log_id, data.vote_token)}
       </div>`;
     }
 
@@ -719,27 +748,61 @@
       if (!limit) { line.hidden = true; return; }
       const left = Math.max(0, limit - used);
       line.hidden = false;
-      line.innerHTML = `${left} of ${limit} free questions left today ·
+      line.innerHTML = proComingSoon()
+        ? `${left} of ${limit} free questions left today · Unlimited Pro is coming soon`
+        : `${left} of ${limit} free questions left today ·
         <a href="/pricing">Upgrade for unlimited</a>`;
       line.classList.toggle("empty", left === 0);
     }
 
+    // Free questions reset at midnight UTC; say when that is in the user's own time zone.
+    function limitResetTime() {
+      const reset = new Date();
+      reset.setUTCHours(24, 0, 0, 0);
+      const time = reset.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      return reset.toDateString() === new Date().toDateString() ? `today at ${time}` : `tomorrow at ${time}`;
+    }
+
     function renderLimit(data) {
+      if (data.usage?.reason === "busy") {  // a site-wide pool is full, not this person's own limit
+        return `<div class="card limit-card">
+          <div class="limit-icon" aria-hidden="true">⏳</div>
+          <h3>${session ? "Free questions are paused for today" : "Sign in to keep asking"}</h3>
+          <p>${escapeHtml(data.response)}</p>
+          ${session ? "" : `<div class="limit-actions"><button type="button" class="upgrade-cta" data-auth="signup">Create a free account</button></div>`}
+          <p class="plan-hint">Free questions come back ${limitResetTime()}.</p>
+        </div>`;
+      }
       const signup = session ? "" : `<button type="button" class="link-btn" data-auth="signup">Create a free account</button> to save schools and keep notes. `;
       return `<div class="card limit-card">
         <div class="limit-icon" aria-hidden="true">⚡</div>
         <h3>You've reached today's free limit</h3>
         <p>${escapeHtml(data.response)}</p>
         <div class="limit-actions">
-          <a class="upgrade-cta" href="/pricing">Upgrade to Pro: $9/month</a>
+          ${proComingSoon()
+            ? `<span class="upgrade-cta coming-soon" aria-disabled="true">Pro is coming soon</span>`
+            : `<a class="upgrade-cta" href="/pricing">Upgrade to Pro: $9/month</a>`}
         </div>
-        <p class="plan-hint">${signup}Your free questions come back at midnight UTC.</p>
+        <p class="plan-hint">${signup}Your free questions come back ${limitResetTime()}.</p>
       </div>`;
     }
 
-    function feedbackButtons(logId) {
-      if (!logId) return "";
-      return `<div class="feedback" data-log-id="${logId}">
+    // Crisis resources for messages about self-harm or not being safe (kind "support").
+    function renderSupport(data) {
+      return `<div class="card support-card" role="note">
+        <h3>💙 You're not alone</h3>
+        <p>${escapeHtml(data.response)}</p>
+        <ul>
+          <li><b>988 Suicide and Crisis Lifeline</b>: call or text <a href="tel:988">988</a> (US, free, 24/7)</li>
+          <li><b>Crisis Text Line</b>: text HOME to <a href="sms:741741?&body=HOME">741741</a></li>
+          <li><b>Emergency</b>: call <a href="tel:911">911</a></li>
+        </ul>
+      </div>`;
+    }
+
+    function feedbackButtons(logId, voteToken) {
+      if (!logId || !voteToken) return "";
+      return `<div class="feedback" data-log-id="${logId}" data-vote-token="${escapeHtml(voteToken)}">
         <span>Was this helpful?</span>
         <button type="button" data-rating="up" aria-label="Helpful" title="Helpful">👍</button>
         <button type="button" data-rating="down" aria-label="Not helpful" title="Not helpful">👎</button>
@@ -753,7 +816,8 @@
         const res = await fetch("/feedback", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ log_id: Number(box.dataset.logId), rating: button.dataset.rating }),
+          body: JSON.stringify({ log_id: Number(box.dataset.logId), rating: button.dataset.rating,
+                                 vote_token: box.dataset.voteToken }),
         });
         if (!res.ok) throw new Error();
         box.innerHTML = `<span class="thanks" role="status">Thanks for your feedback!</span>`;
@@ -812,9 +876,31 @@
       document.getElementById("loading-msg")?.remove();
     }
 
-    function showError(message) {
+    // Short announcements for screen readers ("Answer ready"); the chat area itself is not a live region.
+    function announce(text) {
+      const status = document.getElementById("sr-status");
+      status.textContent = "";
+      setTimeout(() => { status.textContent = text; }, 50);
+    }
+
+    // retryQuestion: adds a "Try again" button that sends the same question again.
+    function showError(message, retryQuestion) {
       removeLoading();
-      addMessage("ai", `<div class="error-bubble">${escapeHtml(message)}</div>`);
+      const retry = retryQuestion
+        ? `<div class="error-actions"><button type="button" class="suggestion" data-question="${escapeHtml(retryQuestion)}">Try again</button></div>`
+        : "";
+      addMessage("ai", `<div class="error-bubble">${escapeHtml(message)}</div>${retry}`);
+      announce(message);
+    }
+
+    // Plain-language text for a failed /ask call; never shows raw error data.
+    function friendlyError(status, detail, question) {
+      if (status === 422 && question.length > 500) return "Please shorten your question to 500 characters or fewer.";
+      if (status === 429) return "You're going a little fast. Wait a moment and try again.";
+      if (status >= 500) return "Something went wrong on our side. Please try again.";
+      if (typeof detail === "string" && detail && status !== 422) return detail;
+      if (detail && typeof detail.message === "string") return detail.message;
+      return "Something went wrong. Please try again.";
     }
 
     let busy = false;
@@ -834,6 +920,21 @@
       ).join("")}</div>`;
     }
 
+    // After a failed send, put a typed question back in the box so it isn't lost.
+    function restoreQuestion(question, text) {
+      if (text != null || questionInput.value) return;
+      questionInput.value = question;
+      updateCharCount();
+    }
+
+    function updateCharCount() {
+      const counter = document.getElementById("char-count");
+      const length = questionInput.value.length;
+      counter.hidden = length <= 400;
+      counter.textContent = `${length}/500 characters`;
+      counter.classList.toggle("full", length >= 500);
+    }
+
     async function sendQuestion(text) {
       const question = (text ?? questionInput.value).trim();
       if (busy) return;
@@ -845,6 +946,7 @@
       addMessage("user", `<div class="bubble">${escapeHtml(question)}</div>`);
       questionInput.value = "";
       questionInput.style.height = "auto";
+      updateCharCount();
       sendBtn.disabled = true;
       showLoading();
 
@@ -857,12 +959,13 @@
           },
           body: JSON.stringify({ question, history: chatHistory }),
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         removeLoading();
 
         if (!res.ok) {
-          const detail = data.detail || "Something went wrong.";
-          showError(typeof detail === "string" ? detail : JSON.stringify(detail));
+          const tooLong = res.status === 422 && question.length > 500;
+          showError(friendlyError(res.status, data.detail, question), tooLong ? null : question);
+          restoreQuestion(question, text);
           return;
         }
 
@@ -870,15 +973,19 @@
         rememberTurn(question, data);
         if (data.kind === "limit") {
           addMessage("answer", renderLimit(data));
+        } else if (data.kind === "support") {
+          addMessage("answer", renderSupport(data));
         } else if (data.kind === "result") {
           addMessage("answer", renderAnswer(data));
         } else {
           const extra = data.fallback ? renderFallback(data.fallback) : "";
           addMessage(extra ? "answer" : "ai",
-            `<div class="bubble">${escapeHtml(data.response)}</div>${quickReplies(data)}${extra}${feedbackButtons(data.log_id)}`);
+            `<div class="bubble">${escapeHtml(data.response)}</div>${quickReplies(data)}${extra}${feedbackButtons(data.log_id, data.vote_token)}`);
         }
+        announce("Answer ready");
       } catch {
-        showError("Could not reach the server. Make sure the backend is running.");
+        showError("We couldn't connect. Check your internet connection and try again.", question);
+        restoreQuestion(question, text);
       } finally {
         busy = false;
         sendBtn.disabled = false;
@@ -1047,6 +1154,8 @@
         if (action === "back") {
           location.hash = "";
         } else if (action === "remove") {
+          const name = card.querySelector("h3")?.textContent.trim() || "this school";
+          if (!confirm(`Remove ${name} from My Schools?`)) return;
           const id = Number(card.dataset.schoolId);
           await api(`/me/favorites/${id}`, { method: "DELETE" });
           favorites.delete(id);
@@ -1070,6 +1179,7 @@
         } else if (action === "cancel-note") {
           showSaved();
         } else if (action === "delete-note") {
+          if (!confirm("Delete this note? This can't be undone.")) return;
           await api(`/me/notes/${noteEl.dataset.noteId}`, { method: "DELETE" });
           noteEl.remove();
         }
@@ -1151,6 +1261,7 @@
     initAuth().finally(() => { if (sharedQuestion) sendQuestion(sharedQuestion); });
 
     questionInput.addEventListener("input", () => {
+      updateCharCount();
       questionInput.style.height = "auto";
       questionInput.style.height = Math.min(questionInput.scrollHeight, 120) + "px";
     });

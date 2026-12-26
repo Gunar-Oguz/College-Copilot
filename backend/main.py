@@ -1,23 +1,34 @@
+import hashlib
+import hmac
+import html
 import logging
 import os
 import re
+import secrets
+import threading
 import time
+from collections import deque
 from contextlib import asynccontextmanager
 from pathlib import Path
+from urllib.parse import quote
 
 import anthropic
 import psycopg2
 from dotenv import load_dotenv
 from fastapi import FastAPI, Header, HTTPException, Query, Request
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
+import accounts
 import admin_page
 import app_logs
 import billing
+import moderation
 import photos
 import plans
 import pro_features
@@ -33,8 +44,8 @@ from answering import (  # noqa: F401 (re-exported: tests and evals use main.<na
     memory_of,
     vague_response,
 )
-from database import execute_sql, get_latest_year
-from guardrails import VAGUE_MESSAGE, is_vague  # noqa: F401
+from database import ensure_planner_role, execute_sql, get_latest_year, restrict_public_api
+from guardrails import SUPPORT_MESSAGE, VAGUE_MESSAGE, is_crisis, is_vague  # noqa: F401
 from school_profile import compare_schools, school_basics, school_profile, search_schools
 
 logging.basicConfig(level=logging.INFO)
@@ -48,6 +59,25 @@ load_dotenv(BASE_DIR / ".env")
 load_dotenv(ROOT_DIR / ".env")
 
 
+def scrub_sentry_event(event: dict, _hint=None) -> dict:
+    """Error reports carry the code location only: no request body, cookies, query string or sign-in token."""
+    request = event.get("request")
+    if isinstance(request, dict):
+        for key in ("data", "cookies", "query_string", "env"):
+            request.pop(key, None)
+        headers = request.get("headers")
+        if isinstance(headers, dict):
+            request["headers"] = {k: v for k, v in headers.items() if k.lower() not in ("authorization", "cookie")}
+    return event
+
+
+if os.getenv("SENTRY_DSN"):  # optional error alerts (Sentry's free plan is enough)
+    import sentry_sdk
+
+    sentry_sdk.init(dsn=os.environ["SENTRY_DSN"], send_default_pii=False, traces_sample_rate=0.0,
+                    include_local_variables=False, max_request_body_size="never", before_send=scrub_sentry_event,
+                    environment=os.getenv("SENTRY_ENVIRONMENT", "production"))
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     try:
@@ -56,20 +86,122 @@ async def lifespan(_app: FastAPI):
         photos.ensure_photo_table()
         plans.ensure_plan_tables()
         pro_features.ensure_pro_tables()
+        accounts.ensure_account_tables()
+        restrict_public_api()
     except psycopg2.Error as e:
         logger.error("Could not create user or log tables: %s", e)
+    ensure_planner_role()  # after the tables exist, so the app tables are left out of its grants
+    stop_cleanup = accounts.start_cleanup_thread()  # retention: daily, from startup
     yield
+    if stop_cleanup:
+        stop_cleanup.set()
 
 
 app = FastAPI(title="CollegeCopilot", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=FRONTEND_DIR / "static"), name="static")
 
+# The pages and the API share one origin, so cross-site calls are only needed when APP_URL is unset
+# (local development). Sign-in uses a bearer token, not cookies.
+_app_url = os.getenv("APP_URL", "").rstrip("/")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[_app_url] if _app_url else ["*"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+def _supabase_origin() -> str:
+    """The Supabase project origin the browser signs in with (from SUPABASE_URL), for connect-src."""
+    match = re.match(r"https?://[\w.-]+(:\d+)?", os.getenv("SUPABASE_URL", "").strip())
+    return match.group(0) if match else "https://*.supabase.co"
+
+
+# The pages use inline scripts and styles, and load supabase-js from jsDelivr (see docs/LAUNCH.md).
+# Stripe Checkout and Google sign-in are full-page redirects, so they need no entries here.
+CONTENT_SECURITY_POLICY = "; ".join([
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: https://upload.wikimedia.org https://thumb.wikimedia.org https://*.googleusercontent.com",
+    f"connect-src 'self' {_supabase_origin()}",
+    "frame-ancestors 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "object-src 'none'",
+])
+
+SECURITY_HEADERS = {
+    "Content-Security-Policy": CONTENT_SECURITY_POLICY,
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+}
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    for name, value in SECURITY_HEADERS.items():
+        response.headers.setdefault(name, value)
+    if request.headers.get("x-forwarded-proto") == "https":
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
+    return response
+
+
+class RateLimiter:
+    """At most `limit` requests per key in any `window`-second span (in memory, per server process)."""
+
+    def __init__(self, limit: int, window: float = 60.0):
+        self.limit = limit
+        self.window = window
+        self._hits: dict[str, deque] = {}
+        self._lock = threading.Lock()
+
+    def allow(self, key: str, limit: int | None = None) -> bool:
+        limit = self.limit if limit is None else limit
+        if limit <= 0:  # 0 turns the limit off
+            return True
+        now = time.monotonic()
+        with self._lock:
+            if len(self._hits) > 10000:  # forget visitors who have gone quiet
+                self._hits = {k: q for k, q in self._hits.items() if q and q[-1] > now - self.window}
+            hits = self._hits.setdefault(key, deque())
+            while hits and hits[0] <= now - self.window:
+                hits.popleft()
+            if len(hits) >= limit:
+                return False
+            hits.append(now)
+            return True
+
+    def clear(self) -> None:
+        with self._lock:
+            self._hits.clear()
+
+
+rate_limiter = RateLimiter(int(os.getenv("RATE_LIMIT_PER_MINUTE", "20")))
+RATE_LIMIT_MESSAGE = "You're going a little fast. Please wait a minute and try again."
+
+
+def _rate_limit(http: Request, group: str, scale: int = 1) -> None:
+    """429 when this visitor's IP has made too many requests to this group of endpoints in the last minute."""
+    if not rate_limiter.allow(f"{group}:{_client_ip(http) or 'unknown'}", rate_limiter.limit * scale):
+        raise HTTPException(status_code=429, detail=RATE_LIMIT_MESSAGE)
+
+
+_PROCESS_SECRET = secrets.token_hex(32)
+
+
+def vote_token(log_id: int) -> str:
+    """Proof that a thumbs up/down is for an answer this server gave (sent back to /feedback)."""
+    secret = os.getenv("FEEDBACK_SECRET") or os.getenv("USAGE_SALT") or _PROCESS_SECRET
+    return hmac.new(secret.encode(), str(log_id).encode(), hashlib.sha256).hexdigest()
+
+
+def _with_log(response: AskResponse, log_id: int | None) -> AskResponse:
+    response.log_id = log_id
+    response.vote_token = vote_token(log_id) if log_id is not None else None
+    return response
 
 
 class Turn(BaseModel):
@@ -78,19 +210,21 @@ class Turn(BaseModel):
 
 
 class AskRequest(BaseModel):
-    question: str
+    question: str = Field(max_length=500)
     history: list[Turn] = Field(default=[], max_length=10)  # this chat's earlier turns, oldest first
 
 
-@app.get("/health")
+@app.api_route("/health", methods=["GET", "HEAD"])
 def health():
+    """For Render's health check and uptime monitors: 503 when the database can't be reached."""
     try:
         result = execute_sql(
             "SELECT COUNT(*) AS total FROM schools WHERE year = %s", (get_latest_year(),)
         )
         total = result[0]["total"] if result else 0
-    except Exception:
-        total = 0
+    except Exception as e:
+        logger.error("Health check: database unavailable: %s", e)
+        return Response('{"status": "database unavailable"}', status_code=503, media_type="application/json")
     return {"status": "healthy", "schools_in_database": total}
 
 
@@ -107,6 +241,14 @@ LIMIT_MESSAGE = (
     "You've used your {limit} free questions for today. They reset at midnight UTC. "
     "Upgrade to Pro for unlimited questions."
 )
+ANON_BUSY_MESSAGE = (
+    "Lots of visitors are asking questions today, so questions without an account are paused until "
+    "midnight UTC. Sign in free to keep asking."
+)
+BUSY_MESSAGE = (
+    "CollegeCopilot has answered all the free questions it can for today. Free questions come back at "
+    "midnight UTC. Pro members can keep asking."
+)
 
 
 def _optional_user_id(authorization: str | None) -> str | None:
@@ -121,33 +263,61 @@ def _optional_user_id(authorization: str | None) -> str | None:
 
 
 def _client_ip(http: Request) -> str | None:
+    """The visitor's IP, for the signed-out daily limit.
+
+    Set CLIENT_IP_HEADER to a header your host's edge proxy overwrites (on Render, which sits behind
+    Cloudflare: cf-connecting-ip). X-Forwarded-For is a fallback only: a visitor can send their own,
+    and some proxies append to it instead of replacing it.
+    """
+    trusted = os.getenv("CLIENT_IP_HEADER")
+    if trusted and http.headers.get(trusted):
+        return http.headers[trusted].strip()
     forwarded = http.headers.get("x-forwarded-for")
     return forwarded.split(",")[0].strip() if forwarded else (http.client.host if http.client else None)
 
 
 @app.post("/ask", response_model=AskResponse)
 def ask(request: AskRequest, http: Request, authorization: str | None = Header(default=None)):
+    _rate_limit(http, "ask")
     question = request.question.strip()
     if not question:
         raise HTTPException(status_code=400, detail="Question cannot be empty")
 
-    logger.info("Question: %s", question)
+    # Questions are not written to the server log (they go to query_logs, kept 90 days).
     started = time.monotonic()
     if is_vague(question):  # answered without the AI, so it doesn't count toward the daily limit
-        response = vague_response(question)
-        response.log_id = _log(question, None, response.response, started, "clarify")
+        response = _with_log(vague_response(question), _log(question, None, VAGUE_MESSAGE, started, "clarify"))
         response.memory = response.response
         return response
+    if is_crisis(question):  # crisis resources, without the AI or the daily limit; the text isn't stored
+        _log("[support message]", None, "[support message]", started, "support")
+        return AskResponse(question=question, kind="support", response=SUPPORT_MESSAGE)
     user_id = _optional_user_id(authorization)
     pro = plans.is_pro(user_id)
     limit = None if pro else plans.FREE_DAILY_QUESTIONS
-    allowed, used = plans.consume_question(user_id or plans.visitor_id(_client_ip(http)), limit)
+    usage_key = user_id or plans.visitor_id(_client_ip(http))
+    allowed, used = plans.consume_question(usage_key, limit)
     usage = {"used": used, "limit": limit, "plan": "pro" if pro else "free", "signed_in": bool(user_id)}
-    if not allowed:
-        message = LIMIT_MESSAGE.format(limit=limit)
+    message = None if allowed else LIMIT_MESSAGE.format(limit=limit)
+    # Signed-out visitors share a smaller site-wide pool, so no one can use up everyone's free questions.
+    anon_counted = False
+    if allowed and not user_id:
+        if plans.consume_anon_budget():
+            anon_counted = True
+        else:
+            message = ANON_BUSY_MESSAGE
+    if allowed and not message and not pro and not plans.consume_free_budget():
+        if anon_counted:
+            plans.refund_question(plans.GLOBAL_ANON_KEY)
+        message = BUSY_MESSAGE
+    if allowed and message:  # counted for this visitor, then refused by a site-wide pool
+        plans.refund_question(usage_key)
+        usage["used"] = max(used - 1, 0)
+    if message:
+        if message != LIMIT_MESSAGE.format(limit=limit):  # a site-wide pool is full, not this person's limit
+            usage["reason"] = "busy"
         response = AskResponse(question=question, kind="limit", response=message, usage=usage)
-        response.log_id = _log(question, None, message, started, "limit")
-        return response
+        return _with_log(response, _log(question, None, message, started, "limit"))
     try:
         with plans.ai_gate.turn(pro):  # Pro requests are answered first when the AI is busy
             history = [t.model_dump() for t in request.history[-HISTORY_TURNS:]]
@@ -162,7 +332,7 @@ def ask(request: AskRequest, http: Request, authorization: str | None = Header(d
         raise HTTPException(status_code=502, detail="AI service error, please try again")
 
     text = " ".join([response.response, *response.notes])
-    response.log_id = _log(question, sql, text, started, response.kind)
+    _with_log(response, _log(question, sql, text, started, response.kind))
     response.usage = usage
     response.memory = memory_of(response, rows)
     return response
@@ -171,24 +341,77 @@ def ask(request: AskRequest, http: Request, authorization: str | None = Header(d
 class FeedbackRequest(BaseModel):
     log_id: int
     rating: str  # "up" or "down"
+    vote_token: str = Field(default="", max_length=128)  # returned with the answer by /ask
 
 
 @app.post("/feedback")
-def feedback(request: FeedbackRequest):
+def feedback(request: FeedbackRequest, http: Request):
+    _rate_limit(http, "feedback")
     if request.rating not in ("up", "down"):
         raise HTTPException(status_code=400, detail="rating must be 'up' or 'down'")
+    if not hmac.compare_digest(request.vote_token.encode(), vote_token(request.log_id).encode()):
+        raise HTTPException(status_code=403, detail="This answer can't be rated")
     if not app_logs.save_feedback(request.log_id, request.rating):
         raise HTTPException(status_code=404, detail="Answer not found")
     return {"saved": True}
 
 
-@app.get("/admin", response_class=HTMLResponse)
-def admin(token: str | None = Query(default=None)):
-    """Usage dashboard. Open by default; set ADMIN_TOKEN to require /admin?token=..."""
+def _check_admin(http: Request, token: str | None, authorization: str | None = None) -> None:
+    """Admin pages: ADMIN_TOKEN as "Authorization: Bearer <token>" (or ?token=, which ends up in browser history
+    and proxy logs). Without ADMIN_TOKEN they only open on this computer."""
     expected = os.getenv("ADMIN_TOKEN")
-    if expected and token != expected:
+    if authorization and authorization.startswith("Bearer "):
+        token = authorization.removeprefix("Bearer ").strip()
+    if expected:
+        if not token or not secrets.compare_digest(token, expected):
+            raise HTTPException(status_code=401, detail="Admin token required")
+    elif not _is_local_request(http):
         raise HTTPException(status_code=401, detail="Admin token required")
-    return admin_page.render(app_logs.admin_stats())
+
+
+@app.get("/admin", response_class=HTMLResponse)
+def admin(http: Request, token: str | None = Query(default=None), authorization: str | None = Header(default=None)):
+    """Usage dashboard (see _check_admin for the token)."""
+    _check_admin(http, token, authorization)
+    stats = app_logs.admin_stats()
+    try:
+        stats["reviews"] = user_data.reviews_for_moderation()
+        stats["deletion_requests"] = accounts.pending_deletion_requests()
+    except psycopg2.Error as e:
+        logger.error("Moderation lists unavailable: %s", e)
+    bearer = authorization.removeprefix("Bearer ").strip() if (authorization or "").startswith("Bearer ") else None
+    return admin_page.render(stats, bearer or token)  # the page's buttons send back the token that opened it
+
+
+def _back_to_admin(token: str | None) -> RedirectResponse:
+    return RedirectResponse("/admin" + (f"?token={quote(token)}" if token else ""), status_code=303)
+
+
+@app.post("/admin/reviews/{review_id}")
+def moderate_review(review_id: int, http: Request, status: str = Query(...), token: str | None = Query(default=None),
+                    authorization: str | None = Header(default=None)):
+    """Approve (published) or hide a review from the admin page."""
+    _check_admin(http, token, authorization)
+    if status not in ("published", "hidden"):
+        raise HTTPException(status_code=400, detail="status must be published or hidden")
+    if not user_data.set_review_status(review_id, status):
+        raise HTTPException(status_code=404, detail="Review not found")
+    return _back_to_admin(token)
+
+
+@app.post("/admin/deletion-requests/{user_id}")
+def resolve_deletion_request(user_id: str, http: Request, token: str | None = Query(default=None),
+                             authorization: str | None = Header(default=None)):
+    """Mark a manual account deletion as done (after deleting the user in Supabase)."""
+    _check_admin(http, token, authorization)
+    accounts.resolve_deletion_request(user_id)
+    return _back_to_admin(token)
+
+
+def _is_local_request(http: Request) -> bool:
+    host = http.client.host if http.client else ""
+    proxied = any(h in http.headers for h in ("x-forwarded-for", "cf-connecting-ip", "x-real-ip"))
+    return not proxied and host in {"127.0.0.1", "::1", "localhost", "testclient"}
 
 
 class NoteRequest(BaseModel):
@@ -277,7 +500,8 @@ class ReviewRequest(BaseModel):
 
 
 @app.get("/api/school/{unitid}")
-def school_api(unitid: int, authorization: str | None = Header(default=None)):
+def school_api(unitid: int, http: Request, authorization: str | None = Header(default=None)):
+    _rate_limit(http, "school")
     pro = plans.is_pro(_optional_user_id(authorization))
     profile = school_profile(unitid, review_limit=50 if pro else plans.FREE_VISIBLE_REVIEWS)
     if not profile:
@@ -287,7 +511,8 @@ def school_api(unitid: int, authorization: str | None = Header(default=None)):
 
 
 @app.get("/api/schools/search")
-def school_search(q: str = Query(default="", max_length=100)):
+def school_search(http: Request, q: str = Query(default="", max_length=100)):
+    _rate_limit(http, "search", scale=3)  # the compare page searches as the visitor types
     return {"schools": search_schools(q)}
 
 
@@ -302,8 +527,9 @@ def schools_basic(ids: str = Query(..., max_length=200)):
 
 
 @app.get("/api/compare")
-def compare_api(ids: str = Query(..., description="2-3 comma-separated UNITIDs (up to 10 on Pro)"),
+def compare_api(http: Request, ids: str = Query(..., description="2-3 comma-separated UNITIDs (up to 10 on Pro)"),
                 authorization: str | None = Header(default=None)):
+    _rate_limit(http, "compare")
     try:
         school_ids = list(dict.fromkeys(int(i) for i in ids.split(",") if i.strip()))
     except ValueError:
@@ -325,21 +551,42 @@ def get_my_review(unitid: int, authorization: str | None = Header(default=None))
     return {"review": user_data.my_review(_user_id(authorization), unitid)}
 
 
+REVIEWS_PER_DAY = 10  # new or edited reviews per user
+
+
 @app.put("/me/reviews/{unitid}")
-def put_my_review(unitid: int, request: ReviewRequest, authorization: str | None = Header(default=None)):
+def put_my_review(unitid: int, request: ReviewRequest, http: Request,
+                  authorization: str | None = Header(default=None)):
+    _rate_limit(http, "reviews")
     user_id = _user_id(authorization)
     if not 1 <= request.rating <= 5:
         raise HTTPException(status_code=400, detail="Rating must be 1 to 5 stars")
     text = request.review_text.strip()
     if len(text) > user_data.REVIEW_TEXT_MAX:
         raise HTTPException(status_code=400, detail="Review is too long (2,000 characters max)")
+    error, status = moderation.check_review(text)
+    if error:
+        raise HTTPException(status_code=400, detail=error)
     if not school_basics([unitid]):
         raise HTTPException(status_code=404, detail="School not found")
-    return {"review": user_data.save_review(user_id, unitid, request.rating, text)}
+    allowed, _ = plans.consume_question(accounts.review_usage_key(user_id), REVIEWS_PER_DAY)
+    if not allowed:
+        raise HTTPException(status_code=429, detail=f"You can post or edit up to {REVIEWS_PER_DAY} reviews a day. "
+                                                    "Please try again tomorrow.")
+    return {"review": user_data.save_review(user_id, unitid, request.rating, text, status)}
+
+
+@app.post("/api/reviews/{review_id}/report")
+def report_review(review_id: int, authorization: str | None = Header(default=None)):
+    """Flag a review for the admin (one report per user); hidden automatically after 3 reports."""
+    if not user_data.report_review(_user_id(authorization), review_id):
+        raise HTTPException(status_code=404, detail="Review not found")
+    return {"reported": True}
 
 
 @app.delete("/me/reviews/{unitid}")
-def delete_my_review(unitid: int, authorization: str | None = Header(default=None)):
+def delete_my_review(unitid: int, http: Request, authorization: str | None = Header(default=None)):
+    _rate_limit(http, "reviews")
     if not user_data.delete_review(_user_id(authorization), unitid):
         raise HTTPException(status_code=404, detail="Review not found")
     return {"deleted": True}
@@ -404,6 +651,21 @@ def billing_portal(http: Request, authorization: str | None = Header(default=Non
     return {"url": _billing_call(billing.create_portal_session, _user_id(authorization), _origin(http))}
 
 
+@app.delete("/me/account")
+def delete_my_account(authorization: str | None = Header(default=None)):
+    """Delete the signed-in user's account: cancel Pro and the Stripe customer, all app data, the sign-in."""
+    user_id = _user_id(authorization)
+    if hasattr(billing, "delete_customer_billing"):
+        _billing_call(billing.delete_customer_billing, user_id)
+    elif plans.is_pro(user_id):
+        _billing_call(billing.cancel_subscription, user_id)
+    accounts.delete_app_data(user_id)
+    auth_deleted = accounts.delete_auth_user(user_id)
+    user_data.forget_user(user_id)
+    logger.info("Account deleted (sign-in removed: %s)", auth_deleted)
+    return {"deleted": True, "sign_in_deleted": auth_deleted}
+
+
 @app.post("/api/cancel-subscription")
 def cancel_subscription(authorization: str | None = Header(default=None)):
     return _billing_call(billing.cancel_subscription, _user_id(authorization))
@@ -418,6 +680,9 @@ async def stripe_webhook(http: Request):
         raise HTTPException(status_code=400, detail="Invalid signature")
     except (billing.BillingError, ValueError) as e:
         raise HTTPException(status_code=400, detail=str(e))
+    except Exception:  # Stripe or database trouble: answer 500 so Stripe retries the event
+        logger.exception("Stripe webhook failed")
+        raise HTTPException(status_code=500, detail="Webhook processing failed")
     logger.info("Stripe webhook: %s", result)
     return {"received": True}
 
@@ -535,16 +800,62 @@ def my_favorites_csv(http: Request, authorization: str | None = Header(default=N
                     headers={"Content-Disposition": 'attachment; filename="my-college-list.csv"'})
 
 
-def _page(name: str) -> FileResponse:
+DEFAULT_SUPPORT_EMAIL = "support@collegecopilot.com"
+
+
+def _page_html(name: str) -> str:
     path = FRONTEND_DIR / name
     if not path.exists():
         raise HTTPException(status_code=404, detail="Page not found")
-    return FileResponse(path)
+    text = path.read_text(encoding="utf-8")
+    support = os.getenv("SUPPORT_EMAIL")
+    if support and DEFAULT_SUPPORT_EMAIL in text:
+        text = text.replace(DEFAULT_SUPPORT_EMAIL, html.escape(support))
+    if _app_url:  # link previews (iMessage, social sites) need an absolute image URL
+        text = text.replace('content="/static/og-image.png"', f'content="{html.escape(_app_url)}/static/og-image.png"')
+    return text
+
+
+def _page(name: str) -> HTMLResponse:
+    return HTMLResponse(_page_html(name))
+
+
+def _pct(rate) -> str | None:
+    return f"{float(rate) * 100:.0f}%" if rate is not None else None
+
+
+def school_meta(school: dict) -> tuple[str, str]:
+    """Title and description for a school page, so search results and link previews show the school."""
+    place = ", ".join(p for p in (school.get("city"), school.get("state")) if p)
+    stats = school.get("stats") or {}
+    facts = [f for f in (
+        f"graduation rate {_pct(stats['graduation_rate'])}" if stats.get("graduation_rate") is not None else None,
+        f"acceptance rate {_pct(stats['acceptance_rate'])}" if stats.get("acceptance_rate") is not None else None,
+        f"average net price ${int(stats['net_price']):,}" if stats.get("net_price") else None,
+        f"median earnings ${int(stats['median_earnings']):,}" if stats.get("median_earnings") else None,
+    ) if f]
+    title = f"{school['name']}" + (f" ({place})" if place else "") + " · CollegeCopilot"
+    description = (f"{school['name']}" + (f" in {place}" if place else "") + ": "
+                   + (", ".join(facts) + ". " if facts else "")
+                   + "Costs, admissions, majors, deadlines and outcomes from official data.")
+    return title, description
 
 
 @app.get("/school/{unitid}")
 def school_page(unitid: int):
-    return _page("school.html")
+    found = school_basics([unitid])
+    if not found:
+        raise HTTPException(status_code=404, detail="School not found")
+    title, description = school_meta(found[0])
+    page = _page_html("school.html").replace(
+        "<title>School profile · CollegeCopilot</title>",
+        f"<title>{html.escape(title)}</title>\n"
+        f'  <meta name="description" content="{html.escape(description)}">\n'
+        f'  <meta property="og:title" content="{html.escape(title)}">\n'
+        f'  <meta property="og:description" content="{html.escape(description)}">',
+        1,
+    )
+    return HTMLResponse(page)
 
 
 @app.get("/compare")
@@ -567,7 +878,7 @@ def privacy_page():
     return _page("privacy.html")
 
 
-@app.get("/")
+@app.api_route("/", methods=["GET", "HEAD"])
 def home():
     """Landing page; it forwards signed-in visitors to /chat in the browser."""
     return _page("landing.html")
@@ -576,6 +887,45 @@ def home():
 @app.get("/chat")
 def chat_page():
     return _page("chat.html")
+
+
+def _base_url(http: Request) -> str:
+    return _app_url or _origin(http)
+
+
+@app.get("/robots.txt", response_class=PlainTextResponse)
+def robots(http: Request):
+    return (f"User-agent: *\nDisallow: /admin\nDisallow: /me/\nDisallow: /api/\n"
+            f"Sitemap: {_base_url(http)}/sitemap.xml\n")
+
+
+@app.get("/sitemap.xml")
+def sitemap(http: Request):
+    """The public pages plus one page per ranked (degree-granting) college, for search engines."""
+    base = _base_url(http)
+    paths = ["/", "/chat", "/compare", "/pricing", "/terms", "/privacy"]
+    try:
+        paths += [f"/school/{r['school_id']}" for r in
+                  execute_sql("SELECT school_id FROM copilot_scores ORDER BY copilot_rank LIMIT 45000")]
+    except psycopg2.Error as e:
+        logger.error("Sitemap school list unavailable: %s", e)
+    urls = "".join(f"<url><loc>{html.escape(base + p)}</loc></url>" for p in paths)
+    body = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>'
+    return Response(body, media_type="application/xml", headers={"Cache-Control": "public, max-age=86400"})
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    return FileResponse(FRONTEND_DIR / "static" / "favicon.svg", media_type="image/svg+xml")
+
+
+@app.exception_handler(StarletteHTTPException)
+async def not_found_page(request: Request, exc: StarletteHTTPException):
+    """A friendly page for people who follow a broken link; API callers still get JSON."""
+    wants_page = request.method == "GET" and "text/html" in request.headers.get("accept", "")
+    if exc.status_code == 404 and wants_page and (FRONTEND_DIR / "404.html").exists():
+        return HTMLResponse(_page_html("404.html"), status_code=404)
+    return await http_exception_handler(request, exc)
 
 
 @app.get("/api/stats")

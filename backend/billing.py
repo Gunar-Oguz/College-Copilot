@@ -4,16 +4,21 @@ Stripe billing for CollegeCopilot Pro ($9/month).
 - Checkout Sessions (mode=subscription) for signing up, the Customer Portal for managing billing.
 - Each user gets a Stripe Customer before checkout; its id is stored in user_plans, so every
   subscription event maps back to our user through the customer (metadata is only a fallback).
-- Webhooks are verified with STRIPE_WEBHOOK_SECRET and processed once per event id.
-- sync_from_stripe() refreshes a user's plan straight from Stripe (used after checkout, so the
-  success page is right even before the webhook arrives).
+- Webhooks are verified with STRIPE_WEBHOOK_SECRET and processed once per event id. An event id is
+  only kept once it was processed, so if processing fails, Stripe's retry is processed again.
+- Events are only a signal: sync_customer() reads the customer's subscriptions straight from Stripe
+  and stores the best one, so late or out-of-order events can't overwrite newer state.
+- Disputes, early fraud warnings and full refunds cancel the subscription right away.
+- sync_from_stripe() refreshes a user's plan from Stripe (used after checkout, so the success page
+  is right even before the webhook arrives).
 
 Environment: STRIPE_SECRET_KEY (a restricted rk_ key is recommended), STRIPE_WEBHOOK_SECRET,
-optional STRIPE_PRICE_ID (otherwise the price is found or created by lookup key).
+STRIPE_PRICE_ID (required in production; locally the price is found or created by lookup key).
 """
 
 import logging
 import os
+import time
 from datetime import datetime, timezone
 
 import stripe
@@ -25,6 +30,9 @@ logger = logging.getLogger(__name__)
 PRICE_LOOKUP_KEY = "collegecopilot_pro_monthly"
 PRICE_CENTS = 900
 INTEGRATION_ID = "collegecopilot_pro_checkout_qmxvtrkd"
+CHECKOUT_WINDOW = 600  # seconds; one idempotency key per user per 10 minutes
+CHECKOUT_EXPIRES = 30 * 60  # Stripe's minimum lifetime for a Checkout Session
+ENDED_STATUSES = {"canceled", "incomplete_expired"}
 
 _client = None
 _price_id = None
@@ -32,6 +40,10 @@ _price_id = None
 
 class BillingError(Exception):
     pass
+
+
+class WebhookFailed(Exception):
+    """Processing a verified event failed; the endpoint answers 500 so Stripe retries it."""
 
 
 def _plain(obj) -> dict:
@@ -43,6 +55,16 @@ def configured() -> bool:
     return bool(os.getenv("STRIPE_SECRET_KEY"))
 
 
+def live_key() -> bool:
+    """True for live-mode keys (sk_live_ / rk_live_)."""
+    return os.getenv("STRIPE_SECRET_KEY", "").startswith(("sk_live_", "rk_live_"))
+
+
+def production() -> bool:
+    """Public deployment: an https APP_URL, a live key, or running on Render."""
+    return os.getenv("APP_URL", "").startswith("https://") or live_key() or bool(os.getenv("RENDER"))
+
+
 def client() -> stripe.StripeClient:
     global _client
     if _client is None:
@@ -52,16 +74,36 @@ def client() -> stripe.StripeClient:
     return _client
 
 
+def _check_ready() -> None:
+    """Refuse to start payments on a half-configured production server."""
+    if production() and not os.getenv("APP_URL"):
+        logger.error("Set APP_URL before taking payments in production")
+        raise BillingError("Payments aren't set up on this server yet.")
+
+
+def _check_mode(price) -> None:
+    livemode = bool(getattr(price, "livemode", False))
+    if livemode != live_key():
+        logger.error("Stripe price %s is in %s mode but the key is not", price.id, "live" if livemode else "test")
+        raise BillingError("Payments aren't set up on this server yet.")
+
+
 def pro_price_id() -> str:
-    """The $9/month Pro price: STRIPE_PRICE_ID, or found / created by lookup key."""
+    """The $9/month Pro price: STRIPE_PRICE_ID, or (locally) found / created by lookup key."""
     global _price_id
     if _price_id:
         return _price_id
     if os.getenv("STRIPE_PRICE_ID"):
-        _price_id = os.environ["STRIPE_PRICE_ID"]
+        price = client().v1.prices.retrieve(os.environ["STRIPE_PRICE_ID"])
+        _check_mode(price)
+        _price_id = price.id
         return _price_id
+    if production():
+        logger.error("Set STRIPE_PRICE_ID in production (prices are only auto-created locally)")
+        raise BillingError("Payments aren't set up on this server yet.")
     found = client().v1.prices.list(params={"lookup_keys": [PRICE_LOOKUP_KEY], "active": True, "limit": 1})
     if found.data:
+        _check_mode(found.data[0])
         _price_id = found.data[0].id
         return _price_id
     product = client().v1.products.create(params={
@@ -77,6 +119,7 @@ def pro_price_id() -> str:
         "lookup_key": PRICE_LOOKUP_KEY,
         "nickname": "Pro monthly",
     })
+    _check_mode(price)
     _price_id = price.id
     return _price_id
 
@@ -85,21 +128,46 @@ def _customer_for(user_id: str, email: str | None) -> str:
     customer_id = plans.customer_id_for(user_id)
     if customer_id:
         return customer_id
+    window = int(time.time() // CHECKOUT_WINDOW)
     customer = client().v1.customers.create(params={
         "email": email or None,
         "metadata": {"user_id": user_id},
-    }, options={"idempotency_key": f"customer-{user_id}"})
+    }, options={"idempotency_key": f"customer-{user_id}-{window}"})
     plans.save_customer(user_id, customer.id)
     return customer.id
+
+
+def _subscriptions(customer_id: str) -> list[dict]:
+    found = client().v1.subscriptions.list(params={"customer": customer_id, "status": "all", "limit": 100})
+    return [_plain(s) for s in found.data]
+
+
+def best_subscription(subscriptions: list[dict]) -> dict | None:
+    """The newest live subscription (status in PRO_STATUSES), otherwise the newest one."""
+    live = [s for s in subscriptions if s.get("status") in plans.PRO_STATUSES]
+    pool = live or subscriptions
+    return max(pool, key=lambda s: s.get("created") or 0) if pool else None
 
 
 def create_checkout_session(user_id: str, email: str | None, origin: str) -> str:
     """URL of a Stripe Checkout page for the Pro subscription."""
     if plans.is_pro(user_id):
-        raise BillingError("You're already on Pro.")
+        raise BillingError("You are already on Pro.")
+    _check_ready()
+    customer_id = _customer_for(user_id, email)
+    # Ask Stripe too: a subscription may exist that our database hasn't heard about yet.
+    subscriptions = _subscriptions(customer_id)
+    best = best_subscription(subscriptions)
+    if best and best.get("status") in plans.PRO_STATUSES:
+        _store_subscription(best, user_id)
+        if best["status"] == "past_due":
+            raise BillingError("Your last Pro payment didn't go through. Update your card under Manage billing.")
+        raise BillingError("You are already on Pro.")
+    # Same user within 10 minutes (double clicks, two tabs) gets the same session back.
+    window = int(time.time() // CHECKOUT_WINDOW)
     session = client().v1.checkout.sessions.create(params={
         "mode": "subscription",
-        "customer": _customer_for(user_id, email),
+        "customer": customer_id,
         "client_reference_id": user_id,
         "line_items": [{"price": pro_price_id(), "quantity": 1}],
         "subscription_data": {"metadata": {"user_id": user_id}},
@@ -107,7 +175,9 @@ def create_checkout_session(user_id: str, email: str | None, origin: str) -> str
         "success_url": f"{origin}/pricing?success=true&session_id={{CHECKOUT_SESSION_ID}}",
         "cancel_url": f"{origin}/pricing?cancelled=true",
         "integration_identifier": INTEGRATION_ID,
-    })
+        # Fixed per window so a retried request has the same parameters; always 30-40 minutes away.
+        "expires_at": (window + 1) * CHECKOUT_WINDOW + CHECKOUT_EXPIRES,
+    }, options={"idempotency_key": f"checkout-{user_id}-{window}"})
     return session.url
 
 
@@ -115,6 +185,7 @@ def create_portal_session(user_id: str, origin: str) -> str:
     customer_id = plans.customer_id_for(user_id)
     if not customer_id:
         raise BillingError("No billing account yet. Upgrade to Pro first.")
+    _check_ready()
     portal = client().v1.billing_portal.sessions.create(params={
         "customer": customer_id, "return_url": f"{origin}/pricing",
     })
@@ -132,44 +203,73 @@ def cancel_subscription(user_id: str) -> dict:
     return plans.get_plan(user_id)
 
 
-def _period_end(subscription) -> datetime | None:
-    """current_period_end lives on subscription items in recent API versions."""
-    value = subscription.get("current_period_end")
+def delete_customer_billing(user_id: str) -> dict:
+    """For account deletion: cancel any subscription right away and delete the Stripe customer."""
+    customer_id = plans.customer_id_for(user_id)
+    if not customer_id:
+        return {"customer": None, "cancelled": []}
+    cancelled = []
+    for subscription in _subscriptions(customer_id):
+        if subscription.get("status") not in ENDED_STATUSES:
+            client().v1.subscriptions.cancel(subscription["id"])
+            cancelled.append(subscription["id"])
+            logger.info("Cancelled subscription %s (account deletion)", subscription["id"])
+    try:
+        client().v1.customers.delete(customer_id)
+    except stripe.InvalidRequestError as e:
+        if getattr(e, "code", None) != "resource_missing":
+            raise
+    logger.info("Deleted Stripe customer %s (account deletion)", customer_id)
+    plans.forget_customer(customer_id)
+    return {"customer": customer_id, "cancelled": cancelled}
+
+
+def _period(subscription, field: str = "current_period_end") -> datetime | None:
+    """current_period_start/_end live on subscription items in recent API versions."""
+    value = subscription.get(field)
     if not value:
         items = (subscription.get("items") or {}).get("data") or []
-        value = items[0].get("current_period_end") if items else None
+        value = items[0].get(field) if items else None
     return datetime.fromtimestamp(value, tz=timezone.utc).replace(tzinfo=None) if value else None
 
 
 def _store_subscription(subscription, user_id: str | None = None) -> None:
     subscription = _plain(subscription)
     customer_id = subscription.get("customer")
-    user_id = user_id or plans.user_for_customer(customer_id) \
+    user_id = plans.user_for_customer(customer_id) or user_id \
         or (subscription.get("metadata") or {}).get("user_id")
     if not user_id:
         logger.warning("Stripe subscription %s has no matching user", subscription.get("id"))
         return
     plans.save_subscription(
         user_id, customer_id, subscription["id"], subscription["status"],
-        _period_end(subscription), bool(subscription.get("cancel_at_period_end")),
+        _period(subscription), bool(subscription.get("cancel_at_period_end")),
+        _period(subscription, "current_period_start"),
     )
 
 
+def sync_customer(customer_id: str | None, user_id: str | None = None) -> None:
+    """Store the customer's best subscription, read from Stripe (not from the event)."""
+    if not customer_id:
+        return
+    best = best_subscription(_subscriptions(customer_id))
+    if best:
+        _store_subscription(best, user_id)
+
+
 def sync_from_stripe(user_id: str) -> dict:
-    """Refresh a user's plan from their most recent Stripe subscription."""
+    """Refresh a user's plan from their Stripe subscriptions."""
     customer_id = plans.customer_id_for(user_id)
     if customer_id and configured():
-        subscriptions = client().v1.subscriptions.list(params={"customer": customer_id, "status": "all", "limit": 5})
-        if subscriptions.data:
-            latest = max((_plain(s) for s in subscriptions.data), key=lambda s: s.get("created") or 0)
-            _store_subscription(latest, user_id)
+        sync_customer(customer_id, user_id)
     return plans.get_plan(user_id)
 
 
 SUBSCRIPTION_EVENTS = {"customer.subscription.created", "customer.subscription.updated",
                        "customer.subscription.deleted", "customer.subscription.paused",
                        "customer.subscription.resumed"}
-RISK_EVENTS = {"charge.dispute.created", "charge.refunded", "radar.early_fraud_warning.created"}
+CHECKOUT_EVENTS = {"checkout.session.completed", "checkout.session.async_payment_succeeded"}
+INVOICE_EVENTS = {"invoice.paid", "invoice.payment_failed"}
 
 
 def handle_webhook(payload: bytes, signature: str | None) -> str:
@@ -178,31 +278,63 @@ def handle_webhook(payload: bytes, signature: str | None) -> str:
     if not secret:
         raise BillingError("Webhook secret not configured")
     event = client().construct_event(payload, signature, secret)  # raises on a bad signature
+    livemode = bool(getattr(event, "livemode", False))
+    if livemode != live_key():
+        logger.error("Rejected Stripe event %s: livemode=%s doesn't match the key", event.id, livemode)
+        raise BillingError("Event mode doesn't match the API key")
+    # Claim the event id (so parallel deliveries don't both act), and let it go if processing fails.
     if not plans.first_time_event(event.id, event.type):
         return "duplicate"
-    obj = _plain(event.data.object)
-    if event.type in SUBSCRIPTION_EVENTS:
-        _store_subscription(obj)
-    elif event.type in ("checkout.session.completed", "checkout.session.async_payment_succeeded"):
-        if obj.get("mode") == "subscription" and obj.get("subscription"):
-            user_id = plans.user_for_customer(obj.get("customer")) or obj.get("client_reference_id")
-            subscription = client().v1.subscriptions.retrieve(obj["subscription"])
-            _store_subscription(subscription, user_id)
-    elif event.type in ("invoice.paid", "invoice.payment_failed"):
-        subscription_id = _invoice_subscription(obj)
-        if subscription_id:
-            _store_subscription(client().v1.subscriptions.retrieve(subscription_id))
-        if event.type == "invoice.payment_failed":
-            logger.warning("Payment failed for customer %s (invoice %s)", obj.get("customer"), obj.get("id"))
-    elif event.type in RISK_EVENTS:
-        logger.warning("Stripe %s: %s (customer %s). Review in the Stripe Dashboard.",
-                       event.type, obj.get("id"), obj.get("customer"))
+    try:
+        _process(event.type, _plain(event.data.object))
+    except Exception as e:
+        plans.forget_event(event.id)
+        logger.exception("Stripe event %s (%s) failed; Stripe will retry it", event.id, event.type)
+        raise WebhookFailed(f"{event.type} failed") from e
     return event.type
 
 
-def _invoice_subscription(invoice) -> str | None:
-    """The subscription an invoice belongs to (its location differs across API versions)."""
-    if invoice.get("subscription"):
-        return invoice["subscription"]
-    details = ((invoice.get("parent") or {}).get("subscription_details") or {})
-    return details.get("subscription")
+def _process(event_type: str, obj: dict) -> None:
+    if event_type in SUBSCRIPTION_EVENTS:
+        sync_customer(obj.get("customer"))
+    elif event_type in CHECKOUT_EVENTS:
+        if obj.get("mode") == "subscription":
+            sync_customer(obj.get("customer"), obj.get("client_reference_id"))
+    elif event_type in INVOICE_EVENTS:
+        sync_customer(obj.get("customer"))
+        if event_type == "invoice.payment_failed":
+            logger.warning("Payment failed for customer %s (invoice %s)", obj.get("customer"), obj.get("id"))
+    elif event_type == "customer.deleted":
+        plans.forget_customer(obj.get("id"))
+        logger.info("Stripe customer %s was deleted; plan set to Free", obj.get("id"))
+    elif event_type == "charge.dispute.created":
+        charge = _plain(client().v1.charges.retrieve(obj["charge"]))
+        logger.warning("Dispute %s on charge %s (customer %s)", obj.get("id"), charge.get("id"), charge.get("customer"))
+        _revoke(charge.get("customer"), f"dispute {obj.get('id')}")
+    elif event_type == "radar.early_fraud_warning.created":
+        charge = _plain(client().v1.charges.retrieve(obj["charge"]))
+        logger.warning("Early fraud warning %s on charge %s (customer %s)",
+                       obj.get("id"), charge.get("id"), charge.get("customer"))
+        if not charge.get("refunded"):
+            client().v1.refunds.create(params={"charge": charge["id"], "reason": "fraudulent"},
+                                       options={"idempotency_key": f"efw-refund-{charge['id']}"})
+            logger.warning("Refunded charge %s (early fraud warning)", charge["id"])
+        _revoke(charge.get("customer"), f"early fraud warning {obj.get('id')}")
+    elif event_type == "charge.refunded":
+        if obj.get("refunded"):  # fully refunded; partial refunds keep Pro
+            logger.warning("Charge %s fully refunded (customer %s)", obj.get("id"), obj.get("customer"))
+            _revoke(obj.get("customer"), f"full refund of {obj.get('id')}")
+        else:
+            logger.info("Charge %s partly refunded (customer %s)", obj.get("id"), obj.get("customer"))
+
+
+def _revoke(customer_id: str | None, reason: str) -> None:
+    """Cancel the customer's live subscriptions now; Pro ends through the normal sync path."""
+    if not customer_id:
+        logger.warning("No customer to cancel for %s", reason)
+        return
+    for subscription in _subscriptions(customer_id):
+        if subscription.get("status") in plans.PRO_STATUSES:
+            client().v1.subscriptions.cancel(subscription["id"])
+            logger.warning("Cancelled subscription %s now (%s)", subscription["id"], reason)
+    sync_customer(customer_id)

@@ -65,7 +65,8 @@ AID_RE = re.compile(r"\b(?:financial\s+aid|aid|scholarships?|grants?|need[- ]bas
 AID_HINT = (
     "This question asks about financial aid, scholarships or grants. Answer it now (do not submit clarify): "
     "aid shows up as a lower net price, so ORDER BY schools.cost_avg_net_price ASC (or the net_price_column "
-    "for a family income given in the question) and select the in-state and out-of-state tuition too."
+    "for a family income given in the question), keeping only net prices > 0, and select the in-state and "
+    "out-of-state tuition too."
 )
 
 UNIVERSITY_HINT = (
@@ -80,7 +81,54 @@ NON_DEGREE_NOTE = "Left out {n} vocational or community college program{s}, sinc
 RANKING_NOTE = "There's no official ranking in this data, so results are ordered by {basis}."
 SCORE_NOTE = ("Ranked by the CollegeCopilot Score: 40% graduation rate, 30% median earnings, "
               "20% selectivity and 10% student-faculty ratio, each compared with other colleges.")
+VALUE_NOTE = ("Best value counts only schools with an average net price of at least $2,000, since tiny "
+              "net prices make earnings per dollar misleading.")
+VALUE_FLOOR_RE = re.compile(r"cost_avg_net_price\s*>=?\s*2,?000\b", re.IGNORECASE)
 FEWER_NOTE = "Only {count} result{s} in the data {verb}, so this shows fewer than the {requested} you asked for."
+
+
+# Messages about self-harm, suicide or not being safe get crisis resources instead of an AI answer.
+# Strong phrases are always a crisis; topic words ("suicide", "self-harm") count unless the
+# question is clearly about research or campus programs ("suicide prevention programs").
+CRISIS_STRONG_RE = re.compile(
+    r"\b(?:kill(?:ing)?\s+my\s?self|end(?:ing)?\s+(?:my|it)\s+(?:own\s+)?(?:life|all)|end\s+it\s+all"
+    r"|take\s+my\s+(?:own\s+)?life|(?:want|wanna|going|ready|wish)\s+(?:to\s+)?(?:die|be\s+dead)"
+    r"|don'?t\s+want\s+to\s+(?:live|be\s+alive|exist|wake\s+up)|better\s+off\s+dead|no\s+reason\s+to\s+live"
+    r"|(?:hurt|harm|cut|cutting|hurting|harming|starve|starving)\s+my\s?self|i\s+(?:self[- ]?harm|cut\s+myself)"
+    r"|i'?m\s+suicidal|i\s+am\s+suicidal|feel(?:ing)?\s+suicidal|suicidal\s+thoughts"
+    r"|thinking\s+(?:about|of)\s+(?:suicide|killing\s+myself|ending\s+my\s+life))",
+    re.IGNORECASE,
+)
+CRISIS_TOPIC_RE = re.compile(r"\b(?:suicid(?:e|al)|self[- ]harm(?:ing)?|overdos(?:e|ing))\b", re.IGNORECASE)
+CRISIS_RESEARCH_RE = re.compile(
+    r"\b(?:prevention|program|programs|rate|rates|statistics|stats|awareness|research|study|studies|policy|"
+    r"policies|services|resources|training|data|course|courses|major|crime|safety|counseling)\b",
+    re.IGNORECASE,
+)
+UNSAFE_RE = re.compile(
+    r"\b(?:(?:not|don'?t\s+feel)\s+safe\s+(?:at|in\s+my)\s+home|unsafe\s+(?:at|in\s+my)\s+home"
+    r"|scared\s+to\s+go\s+home|afraid\s+(?:to\s+go\s+home|of\s+my\s+(?:dad|mom|father|mother|parents?|step\w+))"
+    r"|(?:dad|mom|father|mother|parents?|step\s?(?:dad|mom|father|mother|parent)|brother|sister|uncle|aunt|"
+    r"grandpa|grandfather|boyfriend|girlfriend|coach|teacher|someone)\s+(?:keeps\s+)?"
+    r"(?:hits?|beats?|abuses?|hurts?|touche[sd]|molests?|rapes?|raped|molested|abused|hit|beat)\s+me"
+    r"|(?:i'?m|i\s+am|i\s+was|i'?ve\s+been|i\s+have\s+been|getting|being)\s+(?:being\s+)?"
+    r"(?:abused|molested|raped|sexually\s+assaulted|beaten\s+up\s+at\s+home))",
+    re.IGNORECASE,
+)
+SUPPORT_MESSAGE = (
+    "It sounds like you might be going through something really hard, and I'm glad you said something. "
+    "You don't have to handle it alone. You can call or text 988 to reach the 988 Suicide and Crisis Lifeline "
+    "(US, free, 24/7), or text HOME to 741741 to reach the Crisis Text Line. If you're in danger right now, "
+    "call 911. Talking to a trusted adult, like a parent, school counselor or teacher, can help too. "
+    "I'm here for college questions whenever you want to come back."
+)
+
+
+def is_crisis(text: str) -> bool:
+    """True for messages about self-harm, suicide, wanting to die, abuse or not being safe at home."""
+    if CRISIS_STRONG_RE.search(text) or UNSAFE_RE.search(text):
+        return True
+    return bool(CRISIS_TOPIC_RE.search(text)) and not CRISIS_RESEARCH_RE.search(text)
 
 
 def is_vague(question: str) -> bool:
@@ -161,11 +209,16 @@ def check_answer(question: str, rows: list[dict], sql: str) -> tuple[list[dict],
             notes.append(SCORE_NOTE)
         elif basis:
             notes.append(RANKING_NOTE.format(basis=basis))
+            if basis.startswith("earnings per $1") and VALUE_FLOOR_RE.search(sql):
+                notes.append(VALUE_NOTE)
     return rows, notes
 
 
 AID_NOTE = ("Net price is what you pay after financial aid (grants and scholarships). "
             "A lower net price means more aid is given.")
+OUT_OF_STATE_NOTE = ("Net prices are for students receiving federal aid, and at public schools they cover in-state "
+                     "students only. Out-of-state students usually pay more.")
+OUT_OF_STATE_RE = re.compile(r"\bout[- ]of[- ]state\b|\bnon-?resident", re.IGNORECASE)
 
 
 def _asks_about_aid(question: str) -> bool:
@@ -174,14 +227,15 @@ def _asks_about_aid(question: str) -> bool:
 
 
 def aid_note(question: str, rows: list[dict], summary: str) -> str | None:
-    """Explain net price for aid questions, unless the summary already did."""
-    if not _asks_about_aid(question):
-        return None
+    """Explain net price for aid questions (unless the summary already did) and for out-of-state questions."""
     if not any(key.startswith("cost_") and "net_price" in key for row in rows[:1] for key in row):
         return None
-    if re.search(r"after (?:financial )?aid|after grants", summary, re.IGNORECASE):
-        return None
-    return AID_NOTE
+    notes = []
+    if _asks_about_aid(question) and not re.search(r"after (?:financial )?aid|after grants", summary, re.IGNORECASE):
+        notes.append(AID_NOTE)
+    if OUT_OF_STATE_RE.search(question):
+        notes.append(OUT_OF_STATE_NOTE)
+    return " ".join(notes) or None
 
 
 QUESTION_WORDS = {"what", "which", "who", "where", "when", "why", "how", "is", "are", "does", "do", "can",

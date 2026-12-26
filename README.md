@@ -391,8 +391,15 @@ is robust to outliers, unlike min-max scaling; open-admission schools count as a
   per signed-out visitor's hashed IP per UTC day; the limit check and increment are one atomic statement),
   and the priority queue for AI requests (`AI_CONCURRENCY`, default 4; Pro first).
 - `billing.py`: Stripe Checkout (subscription), Customer Portal, cancel at period end, and webhooks
-  (`POST /api/webhook`, signature verified, each event processed once). The $9/month price is found or
-  created by lookup key `collegecopilot_pro_monthly` (or set `STRIPE_PRICE_ID`).
+  (`POST /api/webhook`, signature and live/test mode verified, each event processed once; an event that
+  fails answers 500 and is processed again when Stripe retries). Events only trigger a sync: the
+  customer's subscriptions are read from Stripe and the newest live one is stored, so late or
+  out-of-order events can't undo newer changes. Checkout is refused when Stripe already has a live
+  subscription for the customer, and sessions expire after 30 minutes. Disputes, early fraud warnings
+  (also refunded) and full refunds cancel the subscription at once. `past_due` keeps Pro for 7 days.
+  `delete_customer_billing()` cancels and deletes the Stripe customer when an account is deleted.
+  Locally the $9/month price is found or created by lookup key `collegecopilot_pro_monthly`; in
+  production `STRIPE_PRICE_ID` is required.
 - `pro_features.py`: application checklists (built from each school's deadlines and requirements), the
   student profile and fit analysis (deterministic checks plus a short AI summary that may only cite them),
   deadline calendar and CSV export.
@@ -401,13 +408,15 @@ is robust to outliers, unlike min-max scaling; open-admission schools count as a
   `{"detail": {"message", "upgrade": true}}`, which the pages turn into an upgrade prompt.
 
 Setup:
-1. Environment: `STRIPE_SECRET_KEY` (a restricted `rk_` key is recommended), `STRIPE_PUBLISHABLE_KEY`,
-   `STRIPE_WEBHOOK_SECRET`, optionally `APP_URL` (e.g. `https://your-app.onrender.com`) and `USAGE_SALT`.
+1. Environment: `STRIPE_SECRET_KEY` (a restricted `rk_` key is recommended; permissions are listed in
+   [docs/LAUNCH.md](docs/LAUNCH.md) step 6), `STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`,
+   `STRIPE_PRICE_ID` (required in production), `APP_URL` (required in production, e.g.
+   `https://your-app.onrender.com`) and optionally `USAGE_SALT`.
 2. Stripe Dashboard → Developers → Webhooks: endpoint `https://<your-app>/api/webhook` with events
    `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.created`,
    `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`,
    `invoice.payment_failed`, `charge.dispute.created`, `charge.refunded`,
-   `radar.early_fraud_warning.created`. Copy its signing secret into `STRIPE_WEBHOOK_SECRET`.
+   `radar.early_fraud_warning.created`, `customer.deleted`. Copy its signing secret into `STRIPE_WEBHOOK_SECRET`.
 3. Stripe Dashboard → Settings → Billing → Customer portal: save a configuration (allow cancelling and
    updating payment methods).
 4. Locally, `stripe listen --forward-to localhost:8000/api/webhook` prints a test signing secret. The
@@ -418,8 +427,8 @@ Setup:
 - Every question is logged in `query_logs` (question, SQL or tool call, answer, response time, outcome).
 - 👍 / 👎 under each answer saves to `feedback` with the question and answer (one vote per answer).
 - **`/admin`**: questions today / all time, average response time, recent 👎 answers with their SQL,
-  most common questions, latest questions. It is open by default; set `ADMIN_TOKEN` in the environment
-  to require `/admin?token=...`.
+  most common questions, latest questions. Open it at `/admin?token=ADMIN_TOKEN`; without `ADMIN_TOKEN` set,
+  it only opens from this computer (local development).
 - The planner's SQL validator blocks `query_logs` and `feedback`, so answers can't expose other people's
   questions.
 
@@ -454,7 +463,28 @@ Supabase dashboard setup:
 
 ### Deploy
 
-See `render.yaml` for the Render.com deployment of the full app.
+**[docs/LAUNCH.md](docs/LAUNCH.md)** is the step-by-step launch guide: Render Starter ($7/month) plus Supabase's
+free Postgres, the data copy script (`scripts/copy_to_production.sh`), sign-in, Stripe, alerts and a domain.
+
+Production settings (all optional locally):
+
+| Variable | Purpose |
+|---|---|
+| `APP_URL` | Public URL: CORS, Stripe redirects, sitemap and share-image links |
+| `ADMIN_TOKEN` | Required for `/admin` in production (send it as `Authorization: Bearer ...`, or `?token=`) |
+| `CLIENT_IP_HEADER` | Header the host's edge proxy sets with the visitor IP (`cf-connecting-ip` on Render) |
+| `FREE_QUESTIONS_DAILY_CAP` | Free AI questions per day for all visitors together (budget guard; 0 = no cap) |
+| `ANON_QUESTIONS_DAILY_CAP` | Of those, questions from signed-out visitors together per day (default 10; past it they're asked to sign in free; 0 = no cap) |
+| `FREE_DAILY_QUESTIONS` | Free questions per person per day (default 10) |
+| `FEEDBACK_SECRET` | Signs the vote token `/ask` returns, which `/feedback` requires (falls back to `USAGE_SALT`) |
+| `RATE_LIMIT_PER_MINUTE` | Requests per IP per minute to `/ask`, `/feedback`, school, search, compare and review writes (default 20; search gets 3x; 0 = off) |
+| `SUPPORT_EMAIL` | Contact address shown on the Terms and Privacy pages |
+| `SENTRY_DSN` | Error alerts |
+| `DB_POOL_SIZE` | Database connections kept open for reuse (default 8) |
+| `PROMPT_CACHE_TTL` | How long Claude caches the planner instructions (default `1h`) |
+
+Also in production: security headers, `/robots.txt`, `/sitemap.xml` (every ranked school page),
+per-school page titles and descriptions, a 404 page, and `/health` answering 503 when the database is down.
 
 ---
 

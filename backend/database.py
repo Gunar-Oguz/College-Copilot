@@ -12,9 +12,11 @@ through validate_select() and run_readonly_query(), with a read-only connection,
 row cap on both backends.
 """
 
+import logging
 import os
 import re
 import threading
+import time
 
 try:
     import psycopg2
@@ -27,6 +29,8 @@ try:
 except ImportError:  # the FastAPI app does not need DuckDB
     duckdb = None
 
+logger = logging.getLogger(__name__)
+
 MAX_ROWS = 500
 STATEMENT_TIMEOUT_MS = 5000
 TIMEOUT_MESSAGE = "canceling statement due to statement timeout"  # PostgreSQL's wording, on both backends
@@ -34,15 +38,22 @@ TIMEOUT_MESSAGE = "canceling statement due to statement timeout"  # PostgreSQL's
 # Defense in depth on top of the read-only transaction: block multiple statements
 # and server functions that read files or reach outside the database.
 _FORBIDDEN_PATTERNS = [
-    r"\bpg_\w+\s*\(",
+    r"\bpg_\w+",  # system functions and views (pg_read_file, pg_stat_activity, pg_settings, ...)
     r"\blo_\w+\s*\(",
-    r"\bdblink\w*\s*\(",
+    r"\bdblink\w*",
     r"\bcopy\b",
     r"\binto\b",
     r"set_config",
+    r"\bcurrent_setting\b",
+    r"\w*_to_xml\w*\s*\(",  # query_to_xml('select ...') runs SQL hidden in a string
+    r"\bxpath\w*\s*\(",
+    # Other schemas: Supabase's auth, storage and vault (user emails, secrets) and the system catalogs.
+    r"\b(auth|storage|vault|extensions|graphql|graphql_public|realtime|supabase_functions|pg_catalog"
+    r"|information_schema|pg_toast)\"?\s*\.",
     r"\bu&['\"]",  # unicode-escaped names could spell a blocked word
     r"\buser_\w+",  # per-user data (saved schools, notes, reviews, plans, profiles, checklists)
-    r"\b(query_logs|feedback|usage_tracking|stripe_events)\b",  # logs, usage and billing records
+    r"\b(query_logs|feedback|usage_tracking|stripe_events|school_photos)\b",  # logs, usage, billing, caches
+    r"\b(review_reports|account_deletion_requests)\b",  # moderation and account deletion records
     # DuckDB: file and network readers, SQL-in-a-string, catalog and extension commands.
     r"\bread_\w+\s*\(",
     r"\b(glob|query|query_table|sniff_csv|parquet_\w+|iceberg_\w+|delta_scan)\s*\(",
@@ -90,10 +101,123 @@ def backend() -> str:
 
 # ---------- PostgreSQL ----------
 
-def get_db_connection():
+# ---------- Connection pool ----------
+# A hosted database is a network hop away, and opening a TLS connection for every query adds
+# tens of milliseconds each time. Connections are kept open and reused instead. Callers keep
+# using get_db_connection() / conn.close() (or `with get_db_connection() as conn`) as before:
+# close() and leaving the `with` block hand the connection back to the pool.
+
+POOL_SIZE = int(os.getenv("DB_POOL_SIZE", "8"))
+STALE_AFTER_S = 60  # an idle connection is checked with SELECT 1 before reuse
+
+
+class _Pool:
+    def __init__(self, size: int):
+        self._size = size
+        self._idle: list[tuple[object, float]] = []  # (connection, returned at)
+        self._lock = threading.Lock()
+
+    def take(self):
+        while True:
+            with self._lock:
+                conn, returned_at = self._idle.pop() if self._idle else (None, 0.0)
+            if conn is None:
+                return _connect()
+            if conn.closed:
+                continue
+            if time.monotonic() - returned_at < STALE_AFTER_S:
+                return conn
+            try:  # the server or a proxy may have dropped a long-idle connection
+                with conn.cursor() as cursor:
+                    cursor.execute("SELECT 1")
+                conn.rollback()
+                return conn
+            except psycopg2.Error:
+                _close_quietly(conn)
+
+    def give_back(self, conn) -> None:
+        if conn.closed:
+            return
+        try:
+            # Clear everything a caller may have changed: open transaction, read-only mode,
+            # SET LOCAL / set_config values (transaction-scoped, so the rollback clears them).
+            conn.rollback()
+            conn.reset()
+        except psycopg2.Error:
+            _close_quietly(conn)
+            return
+        with self._lock:
+            if len(self._idle) < self._size:
+                self._idle.append((conn, time.monotonic()))
+                return
+        _close_quietly(conn)
+
+    def clear(self) -> None:
+        with self._lock:
+            idle, self._idle = self._idle, []
+        for conn, _ in idle:
+            _close_quietly(conn)
+
+
+def _close_quietly(conn) -> None:
+    try:
+        conn.close()
+    except psycopg2.Error:
+        pass
+
+
+_pool = _Pool(POOL_SIZE)
+
+
+class PooledConnection:
+    """A psycopg2 connection that goes back to the pool on close() or at the end of a `with` block."""
+
+    def __init__(self, conn):
+        self._conn = conn
+
+    def _raw(self):
+        if self._conn is None:
+            raise psycopg2.InterfaceError("connection already returned to the pool")
+        return self._conn
+
+    def __getattr__(self, name):
+        return getattr(self._raw(), name)
+
+    def __enter__(self):
+        self._raw()
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        conn = self._raw()
+        try:
+            if exc_type is None:
+                conn.commit()
+            else:
+                conn.rollback()
+        finally:
+            self.close()
+        return False
+
+    def close(self) -> None:
+        conn, self._conn = self._conn, None
+        if conn is not None:
+            _pool.give_back(conn)
+
+    def __del__(self):
+        try:
+            self.close()
+        except Exception:
+            pass
+
+
+def get_db_connection() -> PooledConnection:
+    return PooledConnection(_pool.take())
+
+
+def _connect():
     database_url = os.getenv("DATABASE_URL")
     if database_url:
-        return psycopg2.connect(database_url)
+        return psycopg2.connect(database_url, connect_timeout=10, keepalives=1, keepalives_idle=30)
     return psycopg2.connect(
         dbname=os.getenv("DB_NAME", "collegecopilot"),
         user=os.getenv("DB_USER", os.getenv("USER")),
@@ -232,6 +356,8 @@ def run_readonly_query(sql: str, max_rows: int = MAX_ROWS) -> list[dict]:
         conn.set_session(readonly=True)
         with conn.cursor(cursor_factory=RealDictCursor) as cursor:
             cursor.execute("SET LOCAL statement_timeout = %s", (STATEMENT_TIMEOUT_MS,))
+            if planner_role_ready():
+                cursor.execute(f"SET LOCAL ROLE {PLANNER_ROLE}")  # can only read the public college data
             cursor.execute(cleaned)
             rows = cursor.fetchmany(max_rows)
             return [dict(row) for row in rows]
@@ -285,6 +411,117 @@ def table_exists(name: str) -> bool:
     if backend() == "duckdb":
         return bool(execute_sql("SELECT 1 AS ok FROM information_schema.tables WHERE table_name = %s", (name,)))
     return execute_sql("SELECT to_regclass(%s) IS NOT NULL AS ok", (name,))[0]["ok"]
+
+
+def restrict_public_api() -> None:
+    """On Supabase, keep every app table out of the public Data API.
+
+    The browser gets the Supabase anon key (it is public by design) and could call Supabase's REST API
+    directly. The app only talks to the database from the server, so the anon and authenticated roles
+    get no table privileges, and row-level security is on for every table as a second lock. The app's
+    own role owns the tables, so it is not affected. Does nothing on a plain Postgres server.
+    """
+    if backend() != "postgres":
+        return
+    roles = execute_sql("SELECT rolname FROM pg_roles WHERE rolname IN ('anon', 'authenticated')")
+    names = [r["rolname"] for r in roles]
+    if not names:
+        return
+    who = ", ".join(names)
+    tables = execute_sql(
+        "SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tableowner = current_user"
+    )
+    conn = get_db_connection()
+    try:
+        with conn, conn.cursor() as cursor:
+            cursor.execute(f"REVOKE ALL ON ALL TABLES IN SCHEMA public FROM {who}")
+            cursor.execute(f"REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM {who}")
+            cursor.execute(f"REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM {who}")
+            cursor.execute(f"ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM {who}")
+            cursor.execute(f"ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM {who}")
+            cursor.execute(f"ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON FUNCTIONS FROM {who}")
+            for row in tables:
+                cursor.execute(f'ALTER TABLE public."{row["tablename"]}" ENABLE ROW LEVEL SECURITY')
+    finally:
+        conn.close()
+
+
+# ---------- Read-only role for planner SQL ----------
+# The regex checks in validate_select are one layer; the database role is the one that holds even if a
+# query slips past them. planner_ro can read the college-data tables and nothing else: no user data,
+# logs, usage or billing records. run_readonly_query switches to it for each untrusted query.
+
+PLANNER_ROLE = "planner_ro"
+APP_TABLES = {"query_logs", "feedback", "usage_tracking", "stripe_events", "school_photos", "account_deletion_requests"}
+_planner_role: dict = {"ready": None}  # None until ensure_planner_role() has run in this process
+_planner_role_lock = threading.Lock()
+
+
+def is_app_table(name: str) -> bool:
+    """Tables the app writes (user data, logs, billing, review reports), never readable by the planner."""
+    return name.startswith("user_") or name in APP_TABLES or "report" in name
+
+
+def ensure_planner_role() -> bool:
+    """Create planner_ro and grant it SELECT on the public data tables only (idempotent, PostgreSQL only).
+
+    Returns False, after logging an error, when the role can't be set up (e.g. no CREATEROLE privilege);
+    planner queries then rely on validate_select alone.
+    """
+    if backend() != "postgres":
+        return False
+    with _planner_role_lock:
+        try:
+            try:
+                _setup_planner_role()
+            except psycopg2.Error:  # another server starting at the same moment may have created it first
+                time.sleep(0.2)
+                _setup_planner_role()
+            _planner_role["ready"] = True
+        except psycopg2.Error as e:
+            logger.error("Could not set up the %s role, planner SQL is limited by validate_select only: %s",
+                         PLANNER_ROLE, e)
+            _planner_role["ready"] = False
+        return _planner_role["ready"]
+
+
+def planner_role_ready() -> bool:
+    if _planner_role["ready"] is None:
+        ensure_planner_role()
+    return bool(_planner_role["ready"])
+
+
+def _setup_planner_role() -> None:
+    role = PLANNER_ROLE
+    conn = get_db_connection()
+    try:
+        with conn, conn.cursor() as cursor:
+            cursor.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (role,))
+            if not cursor.fetchone():
+                cursor.execute(f"CREATE ROLE {role} NOLOGIN")
+            cursor.execute("SELECT pg_has_role(current_user, %s, 'MEMBER')", (role,))
+            if not cursor.fetchone()[0]:
+                cursor.execute(f"GRANT {role} TO current_user")
+            cursor.execute(f"GRANT USAGE ON SCHEMA public TO {role}")
+            cursor.execute("SELECT tablename, rowsecurity FROM pg_tables "
+                           "WHERE schemaname = 'public' AND tableowner = current_user")
+            tables = cursor.fetchall()
+            for name, row_security in tables:
+                table = f'public."{name}"'
+                cursor.execute(f"DROP POLICY IF EXISTS planner_read ON {table}")
+                if is_app_table(name):
+                    cursor.execute(f"REVOKE ALL ON {table} FROM {role}")
+                    continue
+                cursor.execute(f"GRANT SELECT ON {table} TO {role}")
+                if row_security:  # on Supabase every table has row-level security on
+                    cursor.execute(f"CREATE POLICY planner_read ON {table} FOR SELECT TO {role} USING (true)")
+            cursor.execute("SELECT p.oid::regprocedure::text FROM pg_proc p "
+                           "JOIN pg_namespace n ON n.oid = p.pronamespace "
+                           "WHERE n.nspname = 'public' AND p.proname = 'miles_between'")
+            for (signature,) in cursor.fetchall():
+                cursor.execute(f"GRANT EXECUTE ON FUNCTION {signature} TO {role}")
+    finally:
+        conn.close()
 
 
 def get_latest_year() -> str:

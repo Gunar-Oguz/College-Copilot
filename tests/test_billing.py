@@ -12,11 +12,13 @@ import json
 import sys
 import threading
 import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
 import psycopg2
 import pytest
+import stripe
 from fastapi.testclient import TestClient
 
 BACKEND_DIR = Path(__file__).resolve().parents[1] / "backend"
@@ -165,21 +167,93 @@ def _signed(event: dict) -> tuple[bytes, str]:
     return payload.encode(), f"t={ts},v1={sig}"
 
 
+def _event(event_id, event_type, obj, livemode=False):
+    return {"id": event_id, "object": "event", "type": event_type, "livemode": livemode,
+            "api_version": "2026-09-30.endive", "data": {"object": obj}}
+
+
+def _sub(sub_id, status, customer="cus_test-bill-free", created=1, cancel=False, period_end=1893456000,
+         period_start=None):
+    item = {"id": "si_1", "object": "subscription_item", "current_period_end": period_end}
+    if period_start:
+        item["current_period_start"] = period_start
+    return {"id": sub_id, "object": "subscription", "customer": customer, "status": status, "created": created,
+            "cancel_at_period_end": cancel, "metadata": {}, "items": {"object": "list", "data": [item]}}
+
+
 def _subscription_event(event_id, status, customer="cus_test-bill-free", cancel=False, event_type=None):
-    return {"id": event_id, "object": "event", "type": event_type or "customer.subscription.updated",
-            "api_version": "2026-09-30.endive", "data": {"object": {
-                "id": "sub_free_user", "object": "subscription", "customer": customer, "status": status,
-                "cancel_at_period_end": cancel, "metadata": {},
-                "items": {"object": "list", "data": [{"id": "si_1", "object": "subscription_item",
-                                                      "current_period_end": 1893456000}]}}}}
+    return _event(event_id, event_type or "customer.subscription.updated",
+                  _sub("sub_free_user", status, customer, cancel=cancel))
+
+
+class FakeStripe:
+    """In-memory stand-in for StripeClient: subscriptions per customer, charges, and a log of calls."""
+
+    def __init__(self):
+        self.subs = {}  # customer id -> list of subscription dicts
+        self.charges = {}
+        self.calls = []
+        self.fail_list = 0  # make the next N subscriptions.list calls fail
+        self.price_livemode = False
+        self.construct_event = stripe.StripeClient("sk_test_dummy").construct_event
+        ns = SimpleNamespace
+        self.v1 = ns(
+            subscriptions=ns(list=self._list, cancel=self._cancel),
+            prices=ns(list=lambda params: ns(data=[ns(id="price_123", livemode=self.price_livemode)]),
+                      retrieve=lambda price_id: ns(id=price_id, livemode=self.price_livemode)),
+            customers=ns(create=self._create_customer, delete=lambda cid: self.calls.append(("customers.delete", cid))),
+            checkout=ns(sessions=ns(create=self._checkout)),
+            charges=ns(retrieve=lambda charge_id: self.charges[charge_id]),
+            refunds=ns(create=lambda params, options=None: self.calls.append(("refunds.create", params, options))),
+        )
+
+    def _list(self, params):
+        self.calls.append(("subscriptions.list", params["status"]))
+        if self.fail_list:
+            self.fail_list -= 1
+            raise stripe.APIConnectionError("network down")
+        return SimpleNamespace(data=[dict(s) for s in self.subs.get(params["customer"], [])])
+
+    def _cancel(self, sub_id):
+        self.calls.append(("subscriptions.cancel", sub_id))
+        for subs in self.subs.values():
+            for s in subs:
+                if s["id"] == sub_id:
+                    s["status"] = "canceled"
+
+    def _create_customer(self, params, options=None):
+        self.calls.append(("customers.create", params, options))
+        return SimpleNamespace(id="cus_new")
+
+    def _checkout(self, params, options=None):
+        self.calls.append(("checkout", params, options))
+        return SimpleNamespace(url="https://checkout.stripe.com/c/test")
+
+    def called(self, name):
+        return [c for c in self.calls if c[0] == name]
 
 
 @pytest.fixture
 def stripe_env(monkeypatch):
     monkeypatch.setenv("STRIPE_SECRET_KEY", "sk_test_dummy")
     monkeypatch.setenv("STRIPE_WEBHOOK_SECRET", WEBHOOK_SECRET)
+    for name in ("APP_URL", "RENDER", "STRIPE_PRICE_ID"):
+        monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(billing, "_client", None)
+    monkeypatch.setattr(billing, "_price_id", None)
     plans.save_customer("test-bill-free", "cus_test-bill-free")
+
+
+@pytest.fixture
+def fake_stripe(stripe_env, monkeypatch):
+    fake = FakeStripe()
+    monkeypatch.setattr(billing, "client", lambda: fake)
+    return fake
+
+
+def _send(client, event):
+    payload, sig = _signed(event)
+    return client.post("/api/webhook", content=payload, headers={"stripe-signature": sig})
 
 
 def test_webhook_rejects_bad_signatures(client, stripe_env):
@@ -189,53 +263,205 @@ def test_webhook_rejects_bad_signatures(client, stripe_env):
     assert plans.get_plan("test-bill-free")["plan"] == "free"
 
 
-def test_webhook_subscription_lifecycle(client, stripe_env):
-    def send(event):
-        payload, sig = _signed(event)
-        return client.post("/api/webhook", content=payload, headers={"stripe-signature": sig})
-
-    assert send(_subscription_event("evt_test_1", "active", event_type="customer.subscription.created")).status_code == 200  # noqa: E501
+def test_webhook_subscription_lifecycle(client, fake_stripe):
+    subs = fake_stripe.subs["cus_test-bill-free"] = [_sub("sub_free_user", "active")]
+    assert _send(client, _subscription_event("evt_test_1", "active", event_type="customer.subscription.created")).status_code == 200  # noqa: E501
     plan = plans.get_plan("test-bill-free")
     assert plan["plan"] == "pro" and plan["current_period_end"].year == 2030
-    send(_subscription_event("evt_test_2", "past_due"))
-    assert plans.get_plan("test-bill-free")["plan"] == "pro"  # Stripe is retrying the payment
-    send(_subscription_event("evt_test_3", "active", cancel=True))
+    subs[0]["cancel_at_period_end"] = True
+    _send(client, _subscription_event("evt_test_3", "active", cancel=True))
     assert plans.get_plan("test-bill-free")["cancel_at_period_end"] is True
-    send(_subscription_event("evt_test_4", "canceled", event_type="customer.subscription.deleted"))
+    subs[0]["status"] = "canceled"
+    _send(client, _subscription_event("evt_test_4", "canceled", event_type="customer.subscription.deleted"))
     assert plans.get_plan("test-bill-free")["plan"] == "free"
-    # A replayed event is ignored.
-    send(_subscription_event("evt_test_1", "active", event_type="customer.subscription.created"))
+    # A replayed event is ignored (and wouldn't matter: state is read from Stripe).
+    assert len(fake_stripe.called("subscriptions.list")) == 3
+    _send(client, _subscription_event("evt_test_1", "active", event_type="customer.subscription.created"))
+    assert len(fake_stripe.called("subscriptions.list")) == 3
     assert plans.get_plan("test-bill-free")["plan"] == "free"
 
 
-def test_checkout_session_parameters(client, stripe_env, monkeypatch):
-    calls = {}
+def test_failed_webhook_is_processed_again_on_retry(client, fake_stripe):
+    fake_stripe.subs["cus_test-bill-free"] = [_sub("sub_free_user", "active")]
+    fake_stripe.fail_list = 1
+    event = _subscription_event("evt_test_retry", "active", event_type="customer.subscription.created")
+    assert _send(client, event).status_code == 500  # Stripe will retry
+    assert plans.get_plan("test-bill-free")["plan"] == "free"
+    assert not execute_sql("SELECT 1 FROM stripe_events WHERE id = 'evt_test_retry'")
+    assert _send(client, event).status_code == 200  # the retry is processed, not skipped as a duplicate
+    assert plans.get_plan("test-bill-free")["plan"] == "pro"
+    assert _send(client, event).status_code == 200
+    assert len(fake_stripe.called("subscriptions.list")) == 2
 
-    def record(name, result):
-        def fn(*args, **kwargs):
-            calls[name] = kwargs.get("params", args[-1] if args else None)
-            return result
-        return fn
 
-    fake = SimpleNamespace(v1=SimpleNamespace(
-        prices=SimpleNamespace(list=record("prices.list", SimpleNamespace(data=[SimpleNamespace(id="price_123")]))),
-        customers=SimpleNamespace(create=record("customers.create", SimpleNamespace(id="cus_new"))),
-        checkout=SimpleNamespace(sessions=SimpleNamespace(
-            create=record("checkout", SimpleNamespace(url="https://checkout.stripe.com/c/test")))),
-    ))
-    monkeypatch.setattr(billing, "client", lambda: fake)
-    monkeypatch.setattr(billing, "_price_id", None)
+def test_webhook_answers_500_on_database_errors(client, fake_stripe, monkeypatch):
+    def broken(*args):
+        raise psycopg2.OperationalError("database is down")
+
+    monkeypatch.setattr(plans, "first_time_event", broken)
+    assert _send(client, _subscription_event("evt_test_db", "active")).status_code == 500
+
+
+def test_stale_event_cannot_revive_a_cancelled_subscription(client, fake_stripe):
+    fake_stripe.subs["cus_test-bill-free"] = [_sub("sub_free_user", "canceled")]
+    # An old "active" event arrives after the cancellation.
+    _send(client, _subscription_event("evt_test_stale", "active"))
+    plan = plans.get_plan("test-bill-free")
+    assert plan["plan"] == "free" and plan["status"] == "canceled"
+
+
+def test_newest_live_subscription_wins():
+    old_live, new_live = _sub("sub_a", "active", created=10), _sub("sub_b", "trialing", created=20)
+    newest_dead = _sub("sub_c", "canceled", created=30)
+    assert billing.best_subscription([old_live, newest_dead, new_live])["id"] == "sub_b"
+    assert billing.best_subscription([_sub("sub_d", "canceled", created=5), newest_dead])["id"] == "sub_c"
+    assert billing.best_subscription([]) is None
+
+
+def test_checkout_and_invoice_events_sync_from_stripe(client, fake_stripe):
     plans.execute_write("DELETE FROM user_plans WHERE user_id = 'test-bill-free'", ())
+    fake_stripe.subs["cus_checkout"] = [_sub("sub_old", "canceled", "cus_checkout", created=1),
+                                        _sub("sub_new", "active", "cus_checkout", created=2)]
+    session = {"id": "cs_1", "object": "checkout.session", "mode": "subscription", "customer": "cus_checkout",
+               "client_reference_id": "test-bill-free", "subscription": "sub_new"}
+    assert _send(client, _event("evt_test_cs", "checkout.session.completed", session)).status_code == 200
+    rows = execute_sql("SELECT * FROM user_plans WHERE user_id = 'test-bill-free'")
+    assert rows[0]["stripe_subscription_id"] == "sub_new" and rows[0]["stripe_customer_id"] == "cus_checkout"
+    fake_stripe.subs["cus_checkout"][1]["status"] = "unpaid"
+    invoice = {"id": "in_1", "object": "invoice", "customer": "cus_checkout"}
+    _send(client, _event("evt_test_inv", "invoice.payment_failed", invoice))
+    assert plans.get_plan("test-bill-free")["plan"] == "free"
+
+
+def test_checkout_session_parameters(client, fake_stripe):
+    plans.execute_write("DELETE FROM user_plans WHERE user_id = 'test-bill-free'", ())
+    before = time.time()
     response = client.post("/api/create-checkout-session", headers={**auth("tok-free"), "Origin": "https://app.example"})
     assert response.json() == {"url": "https://checkout.stripe.com/c/test"}
-    params = calls["checkout"]
+    _, params, options = fake_stripe.called("checkout")[0]
     assert params["mode"] == "subscription" and params["line_items"] == [{"price": "price_123", "quantity": 1}]
     assert "payment_method_types" not in params
     assert params["success_url"].startswith("https://app.example/pricing?success=true")
     assert params["cancel_url"] == "https://app.example/pricing?cancelled=true"
     assert params["customer"] == "cus_new" and plans.customer_id_for("test-bill-free") == "cus_new"
+    assert 30 * 60 <= params["expires_at"] - before <= 41 * 60
+    window = int(before // billing.CHECKOUT_WINDOW)
+    assert options["idempotency_key"] in (f"checkout-test-bill-free-{window}", f"checkout-test-bill-free-{window + 1}")
     # Pro users can't buy a second subscription.
     assert client.post("/api/create-checkout-session", headers=auth("tok-pro")).status_code == 400
+
+
+def test_second_checkout_blocked_when_stripe_has_a_live_subscription(client, fake_stripe):
+    # Our database still says Free (the webhook hasn't arrived), but Stripe already has the subscription.
+    fake_stripe.subs["cus_test-bill-free"] = [_sub("sub_paid", "active")]
+    response = client.post("/api/create-checkout-session", headers=auth("tok-free"))
+    assert response.status_code == 400 and response.json()["detail"] == "You are already on Pro."
+    assert not fake_stripe.called("checkout")
+    assert plans.get_plan("test-bill-free")["plan"] == "pro"
+
+
+def test_production_requires_price_id_and_app_url(client, fake_stripe, monkeypatch):
+    monkeypatch.setenv("APP_URL", "https://collegecopilot.example")
+    response = client.post("/api/create-checkout-session", headers=auth("tok-free"))
+    assert response.status_code == 400 and not fake_stripe.called("checkout")  # no auto-created live price
+    monkeypatch.setenv("STRIPE_PRICE_ID", "price_set")
+    assert client.post("/api/create-checkout-session", headers=auth("tok-free")).status_code == 200
+    assert fake_stripe.called("checkout")[0][1]["line_items"][0]["price"] == "price_set"
+    # Live key but APP_URL unset: no checkout or portal sessions.
+    monkeypatch.delenv("APP_URL")
+    monkeypatch.setenv("STRIPE_SECRET_KEY", "rk_live_dummy")
+    assert client.post("/api/create-checkout-session", headers=auth("tok-free")).status_code == 400
+    assert client.post("/api/billing-portal", headers=auth("tok-free")).status_code == 400
+    assert len(fake_stripe.called("checkout")) == 1
+
+
+def test_price_mode_must_match_key(fake_stripe, monkeypatch):
+    monkeypatch.setenv("STRIPE_PRICE_ID", "price_live")
+    fake_stripe.price_livemode = True  # live price, test key
+    with pytest.raises(billing.BillingError):
+        billing.pro_price_id()
+    fake_stripe.price_livemode = False
+    assert billing.pro_price_id() == "price_live"
+
+
+def test_livemode_mismatch_is_rejected(client, fake_stripe):
+    fake_stripe.subs["cus_test-bill-free"] = [_sub("sub_free_user", "active")]
+    event = _event("evt_test_live", "customer.subscription.created", _sub("sub_free_user", "active"), livemode=True)
+    assert _send(client, event).status_code == 400
+    assert plans.get_plan("test-bill-free")["plan"] == "free"
+    assert not execute_sql("SELECT 1 FROM stripe_events WHERE id = 'evt_test_live'")
+
+
+def test_dispute_cancels_the_subscription(client, fake_stripe):
+    fake_stripe.subs["cus_test-bill-free"] = [_sub("sub_free_user", "active")]
+    billing.sync_from_stripe("test-bill-free")
+    assert plans.get_plan("test-bill-free")["plan"] == "pro"
+    fake_stripe.charges["ch_1"] = {"id": "ch_1", "customer": "cus_test-bill-free", "refunded": False}
+    dispute = {"id": "dp_1", "object": "dispute", "charge": "ch_1"}
+    assert _send(client, _event("evt_test_dp", "charge.dispute.created", dispute)).status_code == 200
+    assert fake_stripe.called("subscriptions.cancel") == [("subscriptions.cancel", "sub_free_user")]
+    assert plans.get_plan("test-bill-free")["plan"] == "free"
+    assert not fake_stripe.called("refunds.create")  # disputes are answered in the Dashboard, not refunded
+
+
+def test_early_fraud_warning_refunds_and_cancels(client, fake_stripe):
+    fake_stripe.subs["cus_test-bill-free"] = [_sub("sub_free_user", "active")]
+    fake_stripe.charges["ch_2"] = {"id": "ch_2", "customer": "cus_test-bill-free", "refunded": False}
+    warning = {"id": "issfr_1", "object": "radar.early_fraud_warning", "charge": "ch_2"}
+    assert _send(client, _event("evt_test_efw", "radar.early_fraud_warning.created", warning)).status_code == 200
+    refund = fake_stripe.called("refunds.create")
+    assert refund and refund[0][1]["charge"] == "ch_2" and refund[0][2]["idempotency_key"] == "efw-refund-ch_2"
+    assert fake_stripe.called("subscriptions.cancel") and plans.get_plan("test-bill-free")["plan"] == "free"
+    # Already refunded: no second refund.
+    fake_stripe.charges["ch_3"] = {"id": "ch_3", "customer": "cus_test-bill-free", "refunded": True}
+    _send(client, _event("evt_test_efw2", "radar.early_fraud_warning.created", {**warning, "charge": "ch_3"}))
+    assert len(fake_stripe.called("refunds.create")) == 1
+
+
+def test_only_a_full_refund_cancels(client, fake_stripe):
+    fake_stripe.subs["cus_test-bill-free"] = [_sub("sub_free_user", "active")]
+    charge = {"id": "ch_4", "object": "charge", "customer": "cus_test-bill-free", "refunded": False}
+    _send(client, _event("evt_test_partial", "charge.refunded", charge))
+    assert not fake_stripe.called("subscriptions.cancel")
+    _send(client, _event("evt_test_full", "charge.refunded", {**charge, "refunded": True}))
+    assert fake_stripe.called("subscriptions.cancel") and plans.get_plan("test-bill-free")["plan"] == "free"
+
+
+def test_past_due_is_pro_only_during_the_grace_period(client):
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    assert plans.status_is_pro("active", None) and plans.status_is_pro("trialing", None)
+    assert plans.status_is_pro("past_due", now - timedelta(days=6))
+    assert not plans.status_is_pro("past_due", now - timedelta(days=8))
+    assert not plans.status_is_pro("past_due", None)
+    # The unpaid period has already started: the clock runs from its start, not its end a month away.
+    assert not plans.status_is_pro("past_due", now + timedelta(days=20), now - timedelta(days=10))
+    assert plans.status_is_pro("past_due", now + timedelta(days=28), now - timedelta(days=2))
+    plans.save_subscription("test-bill-free", None, "sub_x", "past_due", now + timedelta(days=20), False,
+                            now - timedelta(days=10))
+    assert plans.get_plan("test-bill-free")["plan"] == "free"
+    plans.save_subscription("test-bill-free", None, "sub_x", "past_due", now + timedelta(days=28), False,
+                            now - timedelta(days=2))
+    assert plans.get_plan("test-bill-free")["plan"] == "pro"
+
+
+def test_delete_customer_billing(client, fake_stripe):
+    fake_stripe.subs["cus_test-bill-free"] = [_sub("sub_live", "active", created=2), _sub("sub_old", "canceled")]
+    billing.sync_from_stripe("test-bill-free")
+    result = billing.delete_customer_billing("test-bill-free")
+    assert result == {"customer": "cus_test-bill-free", "cancelled": ["sub_live"]}
+    assert fake_stripe.called("customers.delete") == [("customers.delete", "cus_test-bill-free")]
+    plan = plans.get_plan("test-bill-free")
+    assert plan["plan"] == "free" and plan["has_billing"] is False
+    # Nothing to do the second time (or for a user who never paid).
+    assert billing.delete_customer_billing("test-bill-free") == {"customer": None, "cancelled": []}
+
+
+def test_customer_deleted_event_sets_free(client, fake_stripe):
+    plans.save_subscription("test-bill-free", "cus_test-bill-free", "sub_y", "active", None, False)
+    assert plans.get_plan("test-bill-free")["plan"] == "pro"
+    customer = {"id": "cus_test-bill-free", "object": "customer"}
+    assert _send(client, _event("evt_test_custdel", "customer.deleted", customer)).status_code == 200
+    assert plans.get_plan("test-bill-free")["plan"] == "free"
 
 
 def test_cancel_at_period_end(client, stripe_env, monkeypatch):
@@ -285,7 +511,11 @@ def test_checklist_starts_from_school_requirements(client):
     assert client.delete(f"/me/checklist/items/{item['id']}", headers=auth("tok-pro")).json() == {"deleted": True}
 
 
-def test_deadline_calendar(client):
+def test_deadline_calendar(client, monkeypatch):
+    import datetime
+
+    import presentation
+    monkeypatch.setattr(presentation, "today", lambda: datetime.date(2026, 10, 1))  # before every Harvard deadline
     client.put(f"/me/favorites/{HARVARD}", headers=auth("tok-pro"))
     response = client.get("/me/deadlines.ics", headers=auth("tok-pro"))
     body = response.text

@@ -4,6 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Pricing · CollegeCopilot</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#3b3fd8">
+  <meta property="og:image" content="/static/og-image.png">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
   <meta name="description" content="CollegeCopilot is free to start. Pro is $9/month for unlimited AI questions, a deadline calendar, fit analysis and more.">
   <link rel="stylesheet" href="/static/common.css">
   <link rel="stylesheet" href="/static/pages.css">
@@ -57,6 +62,7 @@
     .features .yes { color: #059669; font-weight: 800; flex-shrink: 0; width: 18px; }
     .features .no { flex-shrink: 0; width: 18px; font-size: 0.85rem; }
     .features li.locked { color: #9aa0ae; }
+    .pro-consent { margin: 2px 0 10px; text-align: left; color: var(--muted); }
     .plan-cta {
       margin-top: auto;
       display: block;
@@ -166,7 +172,11 @@
           <li><span class="yes">✓</span>Priority response queue</li>
           <li><span class="yes">✓</span>Early access to new features</li>
         </ul>
-        <button type="button" class="plan-cta primary" id="pro-cta">Upgrade to Pro</button>
+        <label class="terms-check pro-consent" id="pro-consent">
+          <input type="checkbox" id="pro-age">
+          <span>I'm 18 or older, or I have my parent's or guardian's permission</span>
+        </label>
+        <button type="button" class="plan-cta primary" id="pro-cta" disabled>Loading...</button>
         <p class="plan-status" id="pro-status" hidden></p>
         <div class="plan-links" id="pro-links" hidden>
           <button type="button" id="manage-billing">Manage billing</button>
@@ -220,13 +230,16 @@
     <span>© 2026 CollegeCopilot</span>
   </footer>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
   <script src="/static/auth.js"></script>
   <script>
     const params = new URLSearchParams(location.search);
     const proCta = document.getElementById("pro-cta");
     const freeCta = document.getElementById("free-cta");
     let wantsCheckout = false;  // signed-out visitor clicked Upgrade: continue to checkout after sign-in
+    let planReady = false;  // the Pro button stays on "Loading..." until the plan (and payments_enabled) arrives
+    let confirming = false;  // back from Stripe Checkout, waiting for Stripe to confirm the payment
+    const SUPPORT_EMAIL = "support@collegecopilot.com";  // replaced by SUPPORT_EMAIL on the server
 
     function formatDay(value) {
       return value ? new Date(value).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" }) : "";
@@ -236,6 +249,7 @@
       const pro = isPro();
       const status = document.getElementById("pro-status");
       document.getElementById("pro-links").hidden = !pro;
+      document.getElementById("pro-consent").hidden = pro || plan.payments_enabled === false;
       status.hidden = !pro;
       if (pro) {
         proCta.textContent = "You're on Pro";
@@ -246,6 +260,12 @@
         document.getElementById("cancel-sub").hidden = plan.cancel_at_period_end;
         freeCta.textContent = "Included in Pro";
         freeCta.disabled = true;
+      } else if (!planReady) {
+        proCta.disabled = true;
+        proCta.textContent = "Loading...";
+      } else if (confirming) {
+        proCta.disabled = true;
+        proCta.textContent = "Confirming your payment...";
       } else {
         proCta.disabled = plan.payments_enabled === false;
         proCta.textContent = plan.payments_enabled === false ? "Payments coming soon" : "Upgrade to Pro";
@@ -267,6 +287,12 @@
     }
 
     proCta.addEventListener("click", () => {
+      const consent = document.getElementById("pro-age");
+      if (!consent.checked) {  // under-18s need a parent's or guardian's OK to pay
+        showToast("Please confirm you're 18 or older, or have a parent's or guardian's permission.");
+        consent.focus();
+        return;
+      }
       if (!session) {
         wantsCheckout = true;
         openAuth("signup", "Create a free account first, then you'll continue to secure checkout.");
@@ -287,29 +313,48 @@
       } catch (err) { handleError(err); }
     });
 
-    // Back from Stripe Checkout: refresh the plan from Stripe until Pro shows up (the webhook may lag).
-    let confirming = false;
+    // Back from Stripe Checkout. The URL alone proves nothing, so ask the server (which asks Stripe)
+    // until the plan is Pro; the webhook may lag a few seconds.
+    let confirmStarted = false;
     async function confirmUpgrade() {
-      if (confirming) return;
-      confirming = true;
+      if (confirmStarted) return;
+      confirmStarted = confirming = true;
       const banner = document.getElementById("success-banner");
+      banner.className = "banner info";
       banner.hidden = false;
-      banner.textContent = "Payment received! Activating Pro...";
-      for (let attempt = 0; attempt < 8 && session; attempt++) {
-        const res = await fetch("/api/subscription?sync=true", { headers: { Authorization: `Bearer ${session.access_token}` } });
-        if (res.ok) plan = await res.json();
+      banner.textContent = "Confirming your payment...";
+      render();
+      for (let attempt = 0; attempt < 10 && session; attempt++) {
+        try {
+          const res = await fetch("/api/subscription?sync=true", { headers: { Authorization: `Bearer ${session.access_token}` } });
+          if (res.ok) plan = await res.json();
+        } catch { /* try again */ }
         if (isPro()) break;
-        await new Promise(resolve => setTimeout(resolve, 1500));
+        await new Promise(resolve => setTimeout(resolve, 2000));
       }
+      confirming = false;
+      planReady = true;
       updatePlanUI();
-      banner.textContent = isPro()
-        ? "🎉 Welcome to Pro! Unlimited questions and every Pro tool are now unlocked."
-        : "Payment received. Pro will be active in a moment. Refresh this page if it doesn't show.";
+      if (isPro()) {
+        banner.className = "banner ok";
+        banner.textContent = "🎉 Payment confirmed. Welcome to Pro! Unlimited questions and every Pro tool are now unlocked.";
+      } else {
+        const link = document.createElement("a");
+        link.href = `mailto:${SUPPORT_EMAIL}`;
+        link.textContent = SUPPORT_EMAIL;
+        banner.className = "banner info";
+        banner.replaceChildren(
+          "We haven't confirmed your payment yet. You won't be charged twice. Check your email for a receipt from Stripe, " +
+          "and refresh this page in a minute. Still not Pro? Write to ", link, ".");
+      }
       history.replaceState(null, "", "/pricing");
       render();
     }
 
-    window.onPlanChanged = render;
+    window.onPlanChanged = () => {
+      planReady = true;
+      render();
+    };
     window.onAuthChanged = () => {
       render();
       if (session && params.get("success") === "true") confirmUpgrade();

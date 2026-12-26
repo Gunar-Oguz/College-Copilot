@@ -4,6 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Compare schools · CollegeCopilot</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#3b3fd8">
+  <meta name="description" content="Compare up to 3 U.S. colleges side by side on cost, acceptance rate, graduation rate and earnings, using official data.">
+  <meta property="og:image" content="/static/og-image.png">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="/static/common.css">
   <link rel="stylesheet" href="/static/pages.css">
   <style>
@@ -81,6 +87,9 @@
     .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
     .legend .g::before { background: #a7f3d0; }
     .legend .r::before { background: #fecaca; }
+    .cell-tag { display: inline-block; margin-left: 6px; font-size: 0.68rem; font-weight: 700; padding: 1px 6px; border-radius: 999px; vertical-align: 1px; }
+    .cell-tag.best-tag { background: #d1fae5; color: #065f46; }
+    .cell-tag.worst-tag { color: #991b1b; }
   </style>
 </head>
 <body class="page">
@@ -133,7 +142,7 @@
     <span>© 2026 CollegeCopilot</span>
   </footer>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
   <script src="/static/auth.js"></script>
   <script>
     let MAX = 3;  // 10 on Pro (set from the user's plan)
@@ -150,6 +159,7 @@
       score: v => Number(v).toFixed(1),
       percent: v => `${(Number(v) * 100).toFixed(1)}%`,
       money: v => `$${Math.round(Number(v)).toLocaleString()}`,
+      net_price: v => (Number(v) < 0 ? "$0 (grants exceed cost)" : `$${Math.round(Number(v)).toLocaleString()}`),
       ratio: v => `${Number(v)}:1`,
       int: v => Math.round(Number(v)).toLocaleString(),
       number: v => Number(v).toFixed(1),
@@ -204,7 +214,15 @@
     }
 
     function cellText(cell, format) {
-      return cell.value == null ? "Not reported" : FORMAT[format](cell.value);
+      if (cell.value == null) return format === "score" ? "Not scored" : "Not reported";
+      return FORMAT[format](cell.value);
+    }
+
+    // Best and weakest cells get text, not only a color.
+    function cellTag(cell) {
+      if (cell.best) return `<span class="cell-tag best-tag">✓ Best</span>`;
+      if (cell.worst) return `<span class="cell-tag worst-tag" aria-hidden="true">▼</span><span class="sr-only">(weakest)</span>`;
+      return "";
     }
 
     async function loadComparison() {
@@ -226,13 +244,17 @@
         const head = `<tr><th>Measure</th>${data.schools.map(s => `<th>
             <a href="${s.url}">${escapeHtml(s.name)}</a><div class="muted small">${escapeHtml([s.city, s.state].join(", "))} · ${escapeHtml(s.type || "")}</div>
           </th>`).join("")}</tr>`;
-        const body = data.rows.map(row => `<tr><td>${escapeHtml(row.label)}${row.better ? `<span class="hint">${row.better} is better</span>` : ""}</td>
-          ${row.cells.map(c => `<td class="${c.best ? "best" : ""} ${c.worst ? "worst" : ""}">${escapeHtml(cellText(c, row.format))}</td>`).join("")}
+        // Measures with a footnote (earnings, net price, score) get a * and a tooltip.
+        const noted = data.rows.filter(row => row.note);
+        const mark = row => "*".repeat(noted.indexOf(row) + 1);
+        const body = data.rows.map(row => `<tr><td${row.note ? ` title="${escapeHtml(row.note)}"` : ""}>${escapeHtml(row.label)}${row.note ? mark(row) : ""}${row.better ? `<span class="hint">${row.better} is better</span>` : ""}</td>
+          ${row.cells.map(c => `<td class="${c.best ? "best" : ""} ${c.worst ? "worst" : ""}">${escapeHtml(cellText(c, row.format))}${cellTag(c)}</td>`).join("")}
         </tr>`).join("");
         comparison.innerHTML = `<div class="panel-head"><h3>Side by side</h3>
-            <div class="legend"><span class="g">Better</span><span class="r">Worse</span></div></div>
+            <div class="legend"><span class="g">✓ Best: strongest on this measure</span><span class="r">▼ Weakest on this measure</span></div></div>
           <div class="table-wrap"><table class="compare-table"><thead>${head}</thead><tbody>${body}</tbody></table></div>
-          <p class="muted small">Sources: College Scorecard, IPEDS, Clery Act data, CollegeCopilot Score, user reviews.</p>`;
+          <p class="muted small">${noted.map(row => `${mark(row)} ${escapeHtml(row.label)}: ${escapeHtml(row.note)}`).join("<br>")}</p>
+          <p class="muted small">Sources: ${escapeHtml((data.data_years || []).map(d => d.text).concat("user reviews").join("; "))}.</p>`;
       } catch (err) {
         comparison.innerHTML = `<p class="muted">${escapeHtml(err.message)}</p>`
           + (err.upgrade ? `<a class="upgrade-cta" href="/pricing">Upgrade to Pro</a>` : "");
