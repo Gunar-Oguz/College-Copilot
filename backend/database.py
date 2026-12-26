@@ -53,6 +53,7 @@ _FORBIDDEN_PATTERNS = [
     r"\bu&['\"]",  # unicode-escaped names could spell a blocked word
     r"\buser_\w+",  # per-user data (saved schools, notes, reviews, plans, profiles, checklists)
     r"\b(query_logs|feedback|usage_tracking|stripe_events|school_photos)\b",  # logs, usage, billing, caches
+    r"\b(review_reports|account_deletion_requests)\b",  # moderation and account deletion records
     # DuckDB: file and network readers, SQL-in-a-string, catalog and extension commands.
     r"\bread_\w+\s*\(",
     r"\b(glob|query|query_table|sniff_csv|parquet_\w+|iceberg_\w+|delta_scan)\s*\(",

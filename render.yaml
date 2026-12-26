@@ -20,6 +20,8 @@ services:
         sync: false
       - key: SUPABASE_ANON_KEY
         sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY   # server only: lets "Delete my account" remove the sign-in too
+        sync: false
       - key: APP_URL            # e.g. https://collegecopilot.onrender.com, or your own domain
         sync: false
       - key: SUPPORT_EMAIL      # shown on the Terms and Privacy pages
@@ -44,5 +46,7 @@ services:
         value: "25"                     # ~$0.01 each, so at most ~$8/month; raise it as Pro revenue comes in
       - key: ANON_QUESTIONS_DAILY_CAP   # of those, questions from signed-out visitors (all together) per day;
         value: "10"                     # past it they're asked to sign in free to keep asking
+      - key: RETENTION_CLEANUP  # deletes old question logs, feedback and counts daily (see privacy policy)
+        value: "on"
       - key: DB_POOL_SIZE
         value: "8"

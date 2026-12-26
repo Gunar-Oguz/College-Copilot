@@ -24,6 +24,10 @@ document.body.insertAdjacentHTML("beforeend", `
           <span>I agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Service</a>
             and <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a></span>
         </label>
+        <label class="terms-check" id="age-check" hidden>
+          <input type="checkbox" id="age-agree">
+          <span>I'm 13 or older, and if I'm under 18 my parent or guardian knows I use CollegeCopilot</span>
+        </label>
         <button type="submit" id="auth-submit">Sign in</button>
       </form>
       <div class="auth-divider">or</div>
@@ -55,6 +59,47 @@ document.body.insertAdjacentHTML("beforeend", `
       </ul>
       <a class="upgrade-cta" href="/pricing">See Pro for $9/month →</a>
       <button type="button" class="link-btn upgrade-later" id="upgrade-later">Not now</button>
+    </div>
+  </dialog>
+`);
+
+// Accounts made with Google skip the sign-up checkboxes, so they confirm here once.
+document.body.insertAdjacentHTML("beforeend", `
+  <dialog class="auth" id="consent-dialog" aria-labelledby="consent-title">
+    <div class="auth-body">
+      <div class="auth-head"><h2 id="consent-title">One quick thing</h2></div>
+      <p class="auth-reason">Before you continue, please confirm:</p>
+      <label class="terms-check"><input type="checkbox" id="consent-terms">
+        <span>I agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Service</a>
+          and <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a></span></label>
+      <label class="terms-check"><input type="checkbox" id="consent-age">
+        <span>I'm 13 or older, and if I'm under 18 my parent or guardian knows I use CollegeCopilot</span></label>
+      <div class="auth-message" id="consent-message" role="alert" hidden></div>
+      <button type="button" id="consent-save">Continue</button>
+      <button type="button" class="link-btn" id="consent-sign-out">Sign out instead</button>
+    </div>
+  </dialog>
+`);
+
+document.body.insertAdjacentHTML("beforeend", `
+  <dialog class="auth" id="delete-dialog" aria-labelledby="delete-title">
+    <div class="auth-body" id="delete-body">
+      <div class="auth-head">
+        <h2 id="delete-title">Delete your account?</h2>
+        <button type="button" class="auth-close" id="delete-close" aria-label="Close">×</button>
+      </div>
+      <p class="auth-reason">This permanently deletes, right away:</p>
+      <ul class="delete-list">
+        <li>Your saved schools, notes and application checklists</li>
+        <li>Your reviews and your student profile</li>
+        <li>Your sign-in account (email and password or Google link)</li>
+        <li>Your Pro subscription, if you have one: it's cancelled and your Stripe billing record is deleted</li>
+      </ul>
+      <p class="auth-reason">This can't be undone.</p>
+      <label>Type DELETE to confirm <input type="text" id="delete-confirm" autocomplete="off" spellcheck="false"></label>
+      <div class="auth-message" id="delete-message" role="alert" hidden></div>
+      <button type="button" class="danger-btn" id="delete-account" disabled>Delete my account</button>
+      <button type="button" class="link-btn" id="delete-cancel">Keep my account</button>
     </div>
   </dialog>
 `);
@@ -213,6 +258,7 @@ function setAuthMode(mode) {
   document.getElementById("auth-password").autocomplete = signup ? "new-password" : "current-password";
   // New accounts tick the box; the sign-in tab notes that continuing with Google means agreeing.
   document.getElementById("terms-check").hidden = !signup;
+  document.getElementById("age-check").hidden = !signup;
   document.getElementById("auth-consent").hidden = signup;
   setAuthMessage("");
 }
@@ -244,6 +290,7 @@ function ensureAccountMenu(box) {
         <div class="user-menu-plan" id="menu-plan">Free plan</div>
         <button type="button" role="menuitem" id="menu-billing">Upgrade to Pro</button>
         <button type="button" role="menuitem" id="menu-sign-out">Sign out</button>
+        <button type="button" role="menuitem" id="menu-delete">Delete my account</button>
       </div>
     </div>`);
   const button = document.getElementById("avatar-btn");
@@ -253,6 +300,7 @@ function ensureAccountMenu(box) {
   document.addEventListener("click", event => { if (!event.target.closest(".user-menu-wrap")) setOpen(false); });
   document.addEventListener("keydown", event => { if (event.key === "Escape") setOpen(false); });
   document.getElementById("menu-sign-out").addEventListener("click", () => { setOpen(false); sb?.auth.signOut(); });
+  document.getElementById("menu-delete").addEventListener("click", () => { setOpen(false); openDeleteAccount(); });
   document.getElementById("menu-billing").addEventListener("click", () => {
     setOpen(false);
     if (isPro()) openBillingPortal();
@@ -353,7 +401,7 @@ async function submitAuth(event) {
         password,
         options: {
           emailRedirectTo: location.origin + location.pathname,
-          data: { terms_accepted_at: new Date().toISOString(), terms_version: TERMS_VERSION },
+          data: consentData(),
         },
       });
       if (error) throw error;
@@ -371,14 +419,115 @@ async function submitAuth(event) {
   }
 }
 
-const TERMS_VERSION = "2026-10";
+const TERMS_VERSION = "2026-12";
 
 function termsAccepted() {
-  if (document.getElementById("terms-agree").checked) return true;
-  setAuthMessage("Please agree to the Terms of Service and Privacy Policy to create an account.");
-  document.getElementById("terms-agree").focus();
-  return false;
+  if (!document.getElementById("terms-agree").checked) {
+    setAuthMessage("Please agree to the Terms of Service and Privacy Policy to create an account.");
+    document.getElementById("terms-agree").focus();
+    return false;
+  }
+  if (!document.getElementById("age-agree").checked) {
+    setAuthMessage("Please confirm you're 13 or older (and, if you're under 18, that a parent or guardian knows).");
+    document.getElementById("age-agree").focus();
+    return false;
+  }
+  return true;
 }
+
+// Stored in the Supabase user's metadata when they agree.
+function consentData() {
+  const now = new Date().toISOString();
+  return { terms_accepted_at: now, terms_version: TERMS_VERSION, age_confirmed_at: now };
+}
+
+// ---------- Consent for accounts made without the sign-up form (Google) ----------
+
+const consentDialog = document.getElementById("consent-dialog");
+
+function needsConsent(user) {
+  const meta = user?.user_metadata || {};
+  return Boolean(user) && (!meta.terms_accepted_at || !meta.age_confirmed_at);
+}
+
+function checkConsent() {
+  if (!needsConsent(session?.user)) {
+    if (consentDialog.open) consentDialog.close();
+    return;
+  }
+  if (!consentDialog.open) consentDialog.showModal();
+}
+
+async function saveConsent() {
+  const message = document.getElementById("consent-message");
+  if (!document.getElementById("consent-terms").checked || !document.getElementById("consent-age").checked) {
+    message.hidden = false;
+    message.className = "auth-message error";
+    message.textContent = "Please tick both boxes to continue.";
+    return;
+  }
+  const button = document.getElementById("consent-save");
+  button.disabled = true;
+  const { data, error } = await sb.auth.updateUser({ data: consentData() });
+  button.disabled = false;
+  if (error) {
+    message.hidden = false;
+    message.className = "auth-message error";
+    message.textContent = error.message || "Could not save. Please try again.";
+    return;
+  }
+  if (data?.user && session) session = { ...session, user: data.user };
+  consentDialog.close();
+}
+
+consentDialog.addEventListener("cancel", event => event.preventDefault());  // stays until accepted
+document.getElementById("consent-save").addEventListener("click", saveConsent);
+document.getElementById("consent-sign-out").addEventListener("click", () => { consentDialog.close(); sb?.auth.signOut(); });
+
+// ---------- Delete my account ----------
+
+const deleteDialog = document.getElementById("delete-dialog");
+
+function openDeleteAccount() {
+  if (!session) return;
+  document.getElementById("delete-confirm").value = "";
+  document.getElementById("delete-account").disabled = true;
+  document.getElementById("delete-message").hidden = true;
+  deleteDialog.showModal();
+  document.getElementById("delete-confirm").focus();
+}
+
+async function deleteAccount() {
+  const button = document.getElementById("delete-account");
+  const message = document.getElementById("delete-message");
+  button.disabled = true;
+  button.textContent = "Deleting...";
+  try {
+    await api("/me/account", { method: "DELETE" });
+  } catch (err) {
+    button.disabled = false;
+    button.textContent = "Delete my account";
+    if (err.message === "signed out") { deleteDialog.close(); return; }
+    message.hidden = false;
+    message.className = "auth-message error";
+    message.textContent = `${err.message} Nothing was deleted. Please try again.`;
+    return;
+  }
+  await sb?.auth.signOut().catch(() => {});
+  document.getElementById("delete-body").innerHTML = `
+    <div class="auth-head"><h2>Your account is deleted</h2></div>
+    <p class="auth-reason">Everything we kept for your account has been removed. Thanks for using CollegeCopilot,
+      and good luck with your college search!</p>
+    <button type="button" id="delete-done">Done</button>`;
+  document.getElementById("delete-done").addEventListener("click", () => { location.href = "/"; });
+}
+
+document.getElementById("delete-confirm").addEventListener("input", event => {
+  document.getElementById("delete-account").disabled = event.target.value.trim() !== "DELETE";
+});
+document.getElementById("delete-account").addEventListener("click", deleteAccount);
+document.getElementById("delete-close").addEventListener("click", () => deleteDialog.close());
+document.getElementById("delete-cancel").addEventListener("click", () => deleteDialog.close());
 
 async function signInWithGoogle() {
   if (authMode === "signup" && !termsAccepted()) return;
@@ -431,6 +580,7 @@ async function initAuth() {
       setTimeout(() => {
         if (session) {
           loadFavoriteIds();
+          checkConsent();
           if (event === "SIGNED_IN" && authDialog.open) authDialog.close();
         } else {
           favorites.clear();

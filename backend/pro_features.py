@@ -328,13 +328,20 @@ def fit_facts(unitid: int, profile: dict) -> dict | None:
 
 
 FIT_PROMPT = """Write 2-3 sentences for a student explaining why this college could or couldn't be a good fit,
-using ONLY the facts given. Be encouraging but honest; mention the biggest strength and the biggest concern.
-Copy numbers exactly. No markdown, no lists, no outside knowledge."""
+using ONLY the check results given (each area is rated good, okay, concern or unknown). Be encouraging but
+honest; mention the biggest strength and the biggest concern. Don't use numbers. No markdown, no lists, no
+outside knowledge."""
 
 
 def fit_summary(facts: dict, client) -> str | None:
-    """A short AI summary of the fit checks, or None if it cites numbers that aren't in them."""
-    text = json.dumps(facts, default=str)
+    """A short AI summary of the fit checks, or None if it cites numbers.
+
+    Only the qualitative results go to the AI (area, rating, Reach/Target/Likely): never the student's
+    scores, GPA, family income or budget, which are in the checks' detail text.
+    """
+    checks = [{"area": c["area"], "result": c["status"], **({"label": c["label"]} if c.get("label") else {})}
+              for c in facts["checks"]]
+    text = json.dumps({"school": facts["school"]["name"], "admission": facts["chance"], "checks": checks})
     message = client.messages.create(
         model=os.getenv("CLAUDE_MODEL", "claude-haiku-4-5"), max_tokens=250, system=FIT_PROMPT,
         messages=[{"role": "user", "content": f"SCHOOL: {facts['school']['name']}\nFACTS: {text}"}],

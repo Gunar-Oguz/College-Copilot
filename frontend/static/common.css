@@ -407,3 +407,9 @@ dialog.upgrade .upgrade-list li::before { content: "✓"; color: #059669; font-w
 a.header-btn { text-decoration: none; display: inline-block; }
 .header-btn { white-space: nowrap; }
 body.has-app-nav header .header-inner p { display: none; }
+
+/* Account deletion and consent dialogs */
+.user-menu #menu-delete { font-size: 0.8rem; color: #be123c; }
+.delete-list { margin: 0; padding-left: 1.1rem; font-size: 0.85rem; line-height: 1.6; }
+.danger-btn { background: #be123c; }
+.danger-btn:hover:not(:disabled) { background: #9f1239; }

@@ -62,6 +62,7 @@
     .features .yes { color: #059669; font-weight: 800; flex-shrink: 0; width: 18px; }
     .features .no { flex-shrink: 0; width: 18px; font-size: 0.85rem; }
     .features li.locked { color: #9aa0ae; }
+    .pro-consent { margin: 2px 0 10px; text-align: left; color: var(--muted); }
     .plan-cta {
       margin-top: auto;
       display: block;
@@ -171,6 +172,10 @@
           <li><span class="yes">✓</span>Priority response queue</li>
           <li><span class="yes">✓</span>Early access to new features</li>
         </ul>
+        <label class="terms-check pro-consent" id="pro-consent">
+          <input type="checkbox" id="pro-age">
+          <span>I'm 18 or older, or I have my parent's or guardian's permission</span>
+        </label>
         <button type="button" class="plan-cta primary" id="pro-cta" disabled>Loading...</button>
         <p class="plan-status" id="pro-status" hidden></p>
         <div class="plan-links" id="pro-links" hidden>
@@ -244,6 +249,7 @@
       const pro = isPro();
       const status = document.getElementById("pro-status");
       document.getElementById("pro-links").hidden = !pro;
+      document.getElementById("pro-consent").hidden = pro || plan.payments_enabled === false;
       status.hidden = !pro;
       if (pro) {
         proCta.textContent = "You're on Pro";
@@ -281,6 +287,12 @@
     }
 
     proCta.addEventListener("click", () => {
+      const consent = document.getElementById("pro-age");
+      if (!consent.checked) {  // under-18s need a parent's or guardian's OK to pay
+        showToast("Please confirm you're 18 or older, or have a parent's or guardian's permission.");
+        consent.focus();
+        return;
+      }
       if (!session) {
         wantsCheckout = true;
         openAuth("signup", "Create a free account first, then you'll continue to secure checkout.");

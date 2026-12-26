@@ -50,6 +50,17 @@ CREATE TABLE IF NOT EXISTS user_reviews (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS user_reviews_one_per_school ON user_reviews (user_id, unitid);
 CREATE INDEX IF NOT EXISTS user_reviews_school_idx ON user_reviews (unitid, created_at);
+-- Moderation: only published reviews are shown; reported or flagged ones wait for the admin page.
+ALTER TABLE user_reviews ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'published';
+ALTER TABLE user_reviews ADD COLUMN IF NOT EXISTS report_count INTEGER NOT NULL DEFAULT 0;
+
+-- One report per user per review (kept a year).
+CREATE TABLE IF NOT EXISTS review_reports (
+    user_id TEXT NOT NULL,
+    review_id INTEGER NOT NULL REFERENCES user_reviews (id) ON DELETE CASCADE,
+    created_at TIMESTAMP DEFAULT NOW(),
+    PRIMARY KEY (user_id, review_id)
+);
 
 ALTER TABLE user_favorites ENABLE ROW LEVEL SECURITY;
 ALTER TABLE user_favorites FORCE ROW LEVEL SECURITY;
@@ -83,6 +94,8 @@ CREATE POLICY own_delete ON user_reviews FOR DELETE
 """
 
 REVIEW_TEXT_MAX = 2000
+REVIEW_STATUSES = ("published", "pending", "hidden")
+REPORTS_TO_HIDE = 3
 
 FAVORITES_SQL = """
 SELECT f.unitid AS school_id, s.name, s.city, s.state, s.ownership, s.admission_rate,
@@ -150,6 +163,13 @@ def token_expiry(token: str) -> float | None:
         return None
 
 
+def forget_user(user_id: str) -> None:
+    """Drop a user's cached tokens (after their account is deleted)."""
+    for token, (_, user) in list(_token_cache.items()):
+        if user.get("id") == user_id:
+            _token_cache.pop(token, None)
+
+
 def _run(user_id: str, sql: str, params: tuple = ()) -> list[dict]:
     """Run SQL as the given user (row-level security sees only their rows)."""
     conn = get_db_connection()
@@ -205,11 +225,12 @@ def delete_note(user_id: str, note_id: int) -> bool:
 def review_summary(unitid: int, limit: int = 10) -> dict:
     """Average rating, count and recent reviews for a school (public; no user ids)."""
     totals = execute_sql(
-        "SELECT round(avg(rating), 1) AS average, count(*) AS count FROM user_reviews WHERE unitid = %s",
+        "SELECT round(avg(rating), 1) AS average, count(*) AS count FROM user_reviews "
+        "WHERE unitid = %s AND status = 'published'",
         (unitid,),
     )[0]
     recent = execute_sql(
-        "SELECT rating, review_text, created_at FROM user_reviews WHERE unitid = %s "
+        "SELECT id, rating, review_text, created_at FROM user_reviews WHERE unitid = %s AND status = 'published' "
         "ORDER BY created_at DESC LIMIT %s",
         (unitid, limit),
     )
@@ -217,24 +238,90 @@ def review_summary(unitid: int, limit: int = 10) -> dict:
 
 
 def my_review(user_id: str, unitid: int) -> dict | None:
-    rows = _run(user_id, "SELECT rating, review_text, created_at FROM user_reviews "
+    rows = _run(user_id, "SELECT rating, review_text, created_at, status FROM user_reviews "
                          "WHERE user_id = %s AND unitid = %s", (user_id, unitid))
     return rows[0] if rows else None
 
 
-def save_review(user_id: str, unitid: int, rating: int, text: str) -> dict:
-    """Add or replace the user's review of a school."""
+def save_review(user_id: str, unitid: int, rating: int, text: str, status: str = "published") -> dict:
+    """Add or replace the user's review of a school. A hidden review stays hidden when edited."""
     rows = _run(
         user_id,
         """
-        INSERT INTO user_reviews (user_id, unitid, rating, review_text) VALUES (%s, %s, %s, %s)
+        INSERT INTO user_reviews (user_id, unitid, rating, review_text, status) VALUES (%s, %s, %s, %s, %s)
         ON CONFLICT (user_id, unitid) DO UPDATE
-            SET rating = EXCLUDED.rating, review_text = EXCLUDED.review_text, created_at = NOW()
-        RETURNING rating, review_text, created_at
+            SET rating = EXCLUDED.rating, review_text = EXCLUDED.review_text, created_at = NOW(),
+                status = CASE WHEN user_reviews.status = 'hidden' THEN 'hidden' ELSE EXCLUDED.status END
+        RETURNING rating, review_text, created_at, status
         """,
-        (user_id, unitid, rating, text or None),
+        (user_id, unitid, rating, text or None, status),
     )
     return rows[0]
+
+
+def _review_owner(review_id: int) -> str | None:
+    rows = execute_sql("SELECT user_id FROM user_reviews WHERE id = %s", (review_id,))
+    return rows[0]["user_id"] if rows else None
+
+
+def report_review(user_id: str, review_id: int) -> bool:
+    """Report a published review (once per user); hidden after REPORTS_TO_HIDE reports. False if not found."""
+    rows = execute_sql("SELECT user_id FROM user_reviews WHERE id = %s AND status = 'published'", (review_id,))
+    if not rows:
+        return False
+    conn = get_db_connection()
+    try:
+        with conn, conn.cursor() as cursor:
+            cursor.execute("INSERT INTO review_reports (user_id, review_id) VALUES (%s, %s) ON CONFLICT DO NOTHING",
+                           (user_id, review_id))
+            if cursor.rowcount == 0:  # already reported by this user
+                return True
+            cursor.execute("SELECT count(*) FROM review_reports WHERE review_id = %s", (review_id,))
+            count = cursor.fetchone()[0]
+    finally:
+        conn.close()
+    # Updates run as the review's author: row-level security only lets authors change reviews.
+    _run(rows[0]["user_id"], "UPDATE user_reviews SET report_count = %s, "
+                             "status = CASE WHEN %s >= %s THEN 'hidden' ELSE status END WHERE id = %s",
+         (count, count, REPORTS_TO_HIDE, review_id))
+    return True
+
+
+def set_review_status(review_id: int, status: str) -> bool:
+    """Admin moderation: publish or hide a review."""
+    if status not in REVIEW_STATUSES:
+        raise ValueError(f"status must be one of {', '.join(REVIEW_STATUSES)}")
+    owner = _review_owner(review_id)
+    if not owner:
+        return False
+    return bool(_run(owner, "UPDATE user_reviews SET status = %s WHERE id = %s RETURNING id", (status, review_id)))
+
+
+def reviews_for_moderation(limit: int = 50) -> list[dict]:
+    """Pending and hidden reviews for the admin page (no user ids)."""
+    return execute_sql(
+        "SELECT r.id, r.unitid, s.name AS school, r.rating, r.review_text, r.status, r.report_count, r.created_at "
+        "FROM user_reviews r LEFT JOIN schools s ON s.id = r.unitid AND s.year = (SELECT max(year) FROM schools) "
+        "WHERE r.status IN ('pending', 'hidden') ORDER BY r.status, r.created_at DESC LIMIT %s",
+        (limit,),
+    )
+
+
+def delete_user_data(user_id: str) -> None:
+    """Delete a user's saved schools, notes, reviews and the reports they made."""
+    _run(user_id, "DELETE FROM user_notes WHERE user_id = %s", (user_id,))
+    _run(user_id, "DELETE FROM user_favorites WHERE user_id = %s", (user_id,))
+    _run(user_id, "DELETE FROM user_reviews WHERE user_id = %s", (user_id,))
+    execute_write_sql("DELETE FROM review_reports WHERE user_id = %s", (user_id,))
+
+
+def execute_write_sql(sql: str, params: tuple = ()) -> None:
+    conn = get_db_connection()
+    try:
+        with conn, conn.cursor() as cursor:
+            cursor.execute(sql, params)
+    finally:
+        conn.close()
 
 
 def delete_review(user_id: str, unitid: int) -> bool:

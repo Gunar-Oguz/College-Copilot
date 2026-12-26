@@ -83,6 +83,50 @@ SCORE_NOTE = ("Ranked by the CollegeCopilot Score: 40% graduation rate, 30% medi
 FEWER_NOTE = "Only {count} result{s} in the data {verb}, so this shows fewer than the {requested} you asked for."
 
 
+# Messages about self-harm, suicide or not being safe get crisis resources instead of an AI answer.
+# Strong phrases are always a crisis; topic words ("suicide", "self-harm") count unless the
+# question is clearly about research or campus programs ("suicide prevention programs").
+CRISIS_STRONG_RE = re.compile(
+    r"\b(?:kill(?:ing)?\s+my\s?self|end(?:ing)?\s+(?:my|it)\s+(?:own\s+)?(?:life|all)|end\s+it\s+all"
+    r"|take\s+my\s+(?:own\s+)?life|(?:want|wanna|going|ready|wish)\s+(?:to\s+)?(?:die|be\s+dead)"
+    r"|don'?t\s+want\s+to\s+(?:live|be\s+alive|exist|wake\s+up)|better\s+off\s+dead|no\s+reason\s+to\s+live"
+    r"|(?:hurt|harm|cut|cutting|hurting|harming|starve|starving)\s+my\s?self|i\s+(?:self[- ]?harm|cut\s+myself)"
+    r"|i'?m\s+suicidal|i\s+am\s+suicidal|feel(?:ing)?\s+suicidal|suicidal\s+thoughts"
+    r"|thinking\s+(?:about|of)\s+(?:suicide|killing\s+myself|ending\s+my\s+life))",
+    re.IGNORECASE,
+)
+CRISIS_TOPIC_RE = re.compile(r"\b(?:suicid(?:e|al)|self[- ]harm(?:ing)?|overdos(?:e|ing))\b", re.IGNORECASE)
+CRISIS_RESEARCH_RE = re.compile(
+    r"\b(?:prevention|program|programs|rate|rates|statistics|stats|awareness|research|study|studies|policy|"
+    r"policies|services|resources|training|data|course|courses|major|crime|safety|counseling)\b",
+    re.IGNORECASE,
+)
+UNSAFE_RE = re.compile(
+    r"\b(?:(?:not|don'?t\s+feel)\s+safe\s+(?:at|in\s+my)\s+home|unsafe\s+(?:at|in\s+my)\s+home"
+    r"|scared\s+to\s+go\s+home|afraid\s+(?:to\s+go\s+home|of\s+my\s+(?:dad|mom|father|mother|parents?|step\w+))"
+    r"|(?:dad|mom|father|mother|parents?|step\s?(?:dad|mom|father|mother|parent)|brother|sister|uncle|aunt|"
+    r"grandpa|grandfather|boyfriend|girlfriend|coach|teacher|someone)\s+(?:keeps\s+)?"
+    r"(?:hits?|beats?|abuses?|hurts?|touche[sd]|molests?|rapes?|raped|molested|abused|hit|beat)\s+me"
+    r"|(?:i'?m|i\s+am|i\s+was|i'?ve\s+been|i\s+have\s+been|getting|being)\s+(?:being\s+)?"
+    r"(?:abused|molested|raped|sexually\s+assaulted|beaten\s+up\s+at\s+home))",
+    re.IGNORECASE,
+)
+SUPPORT_MESSAGE = (
+    "It sounds like you might be going through something really hard, and I'm glad you said something. "
+    "You don't have to handle it alone. You can call or text 988 to reach the 988 Suicide and Crisis Lifeline "
+    "(US, free, 24/7), or text HOME to 741741 to reach the Crisis Text Line. If you're in danger right now, "
+    "call 911. Talking to a trusted adult, like a parent, school counselor or teacher, can help too. "
+    "I'm here for college questions whenever you want to come back."
+)
+
+
+def is_crisis(text: str) -> bool:
+    """True for messages about self-harm, suicide, wanting to die, abuse or not being safe at home."""
+    if CRISIS_STRONG_RE.search(text) or UNSAFE_RE.search(text):
+        return True
+    return bool(CRISIS_TOPIC_RE.search(text)) and not CRISIS_RESEARCH_RE.search(text)
+
+
 def is_vague(question: str) -> bool:
     """True for questions that give nothing to search by, like "Help me find a good school"."""
     return any(pattern.search(question.strip()) for pattern in VAGUE_RES)

@@ -71,13 +71,21 @@ too. If you like, also turn the Data API off: Project Settings → Data API. Sig
    | `DATABASE_URL` | the Supabase session pooler string from step 1 |
    | `ANTHROPIC_API_KEY` | the key from step 2 |
    | `SUPABASE_URL`, `SUPABASE_ANON_KEY` | same as your `.env` |
+   | `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Project Settings → API → `service_role` secret (see below) |
    | `APP_URL` | leave empty for now; set it after the first deploy (step 4) |
    | `SUPPORT_EMAIL` | the email address users should write to (shown on Terms and Privacy) |
    | `STRIPE_*` | leave empty to launch free; see step 6 |
    | `SENTRY_DSN` | see step 7, or leave empty |
 
    `ADMIN_TOKEN`, `USAGE_SALT` and `FEEDBACK_SECRET` are generated for you. `CLIENT_IP_HEADER`,
-   `FREE_QUESTIONS_DAILY_CAP` and `ANON_QUESTIONS_DAILY_CAP` are already set.
+   `FREE_QUESTIONS_DAILY_CAP` and `ANON_QUESTIONS_DAILY_CAP` and `RETENTION_CLEANUP` are already set.
+
+   **About `SUPABASE_SERVICE_ROLE_KEY`:** it lets the server delete a user's sign-in account when they
+   use "Delete my account". It can read and change everything in your Supabase project, so it goes
+   **only** in Render's environment (and your local `.env`): never in the browser, the frontend files, or
+   git. Without it, deleting an account still removes all app data and cancels Pro, and the user id is
+   listed on `/admin` under "Account deletions to finish" so you can delete the sign-in by hand
+   (Supabase → Authentication → Users).
 4. After the first deploy, copy the service URL (e.g. `https://collegecopilot.onrender.com`), set
    `APP_URL` to it, and save (Render redeploys).
 5. Open `https://<your-app>/health`. It should say `"status": "healthy"` with about 6,000 schools.

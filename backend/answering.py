@@ -29,7 +29,7 @@ MEMORY_CHARS = 300  # an answer's summary is cut to about this length
 
 class AskResponse(BaseModel):
     question: str
-    kind: str  # "result", "clarify", "cannot_answer" or "no_results"
+    kind: str  # "result", "clarify", "cannot_answer", "no_results", "limit" or "support"
     response: str  # short text answer (summary, clarifying question, or "I don't know")
     blocks: list[dict] = []
     notes: list[str] = []  # guardrail notes, e.g. what a "ranking" is ordered by

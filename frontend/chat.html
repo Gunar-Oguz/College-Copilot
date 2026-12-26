@@ -197,6 +197,11 @@
     .usage-line.empty { color: #b45309; }
     .limit-card { align-items: center; text-align: center; border: 2px solid #fde68a; background: linear-gradient(180deg, #fffbeb, #fff); }
     .limit-card h3 { font-size: 1.15rem; }
+    .support-card { border: 1px solid #bfdbfe; background: linear-gradient(180deg, #eff6ff, #fff); gap: 10px; }
+    .support-card h3 { font-size: 1.05rem; color: #1e3a8a; }
+    .support-card p { line-height: 1.55; }
+    .support-card ul { margin: 0; padding-left: 1.1rem; line-height: 1.7; }
+    .support-card a { color: #1d4ed8; font-weight: 600; }
     .limit-card p { max-width: 520px; line-height: 1.5; }
     .limit-icon { width: 48px; height: 48px; border-radius: 14px; background: #fcd34d; display: grid; place-items: center; font-size: 1.4rem; }
     .limit-actions { width: 100%; max-width: 320px; }
@@ -743,6 +748,19 @@
       </div>`;
     }
 
+    // Crisis resources for messages about self-harm or not being safe (kind "support").
+    function renderSupport(data) {
+      return `<div class="card support-card" role="note">
+        <h3>💙 You're not alone</h3>
+        <p>${escapeHtml(data.response)}</p>
+        <ul>
+          <li><b>988 Suicide and Crisis Lifeline</b>: call or text <a href="tel:988">988</a> (US, free, 24/7)</li>
+          <li><b>Crisis Text Line</b>: text HOME to <a href="sms:741741?&body=HOME">741741</a></li>
+          <li><b>Emergency</b>: call <a href="tel:911">911</a></li>
+        </ul>
+      </div>`;
+    }
+
     function feedbackButtons(logId, voteToken) {
       if (!logId || !voteToken) return "";
       return `<div class="feedback" data-log-id="${logId}" data-vote-token="${escapeHtml(voteToken)}">
@@ -877,6 +895,8 @@
         rememberTurn(question, data);
         if (data.kind === "limit") {
           addMessage("answer", renderLimit(data));
+        } else if (data.kind === "support") {
+          addMessage("answer", renderSupport(data));
         } else if (data.kind === "result") {
           addMessage("answer", renderAnswer(data));
         } else {
