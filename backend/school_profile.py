@@ -7,6 +7,7 @@ source tables (IPEDS, Clery, CollegeCopilot Score, deadlines, reviews, photos).
 
 import logging
 
+import federal_oversight
 from database import backend, execute_sql, get_data_sources, get_latest_year, table_exists
 from presentation import mark_deadlines
 from school_lookup import resolve_school
@@ -146,6 +147,9 @@ def school_profile(unitid: int, review_limit: int = 10) -> dict | None:
     profile["photo"] = get_photo(unitid)
     profile.update(profile_details(unitid))
     profile["data_years"] = data_years(deadlines=bool(profile["deadlines"])) + profile_data_years()
+    profile["oversight"] = federal_oversight.oversight([unitid]).get(unitid, [])
+    profile["oversight_checked"] = [{"source": s["source"], "year": s["year"], "url": s["url"]}
+                                    for s in federal_oversight.checked_sources()]
     return profile
 
 
@@ -324,5 +328,9 @@ def compare_schools(ids: list[int]) -> dict:
             "cells": [{"value": v, "best": v is not None and float(v) == best,
                        "worst": v is not None and float(v) == worst} for v in values],
         })
-    return {"schools": [{k: s[k] for k in ("id", "name", "city", "state", "type", "url")} for s in schools],
-            "rows": rows, "data_years": data_years()}
+    badges = federal_oversight.oversight(ids)
+    return {"schools": [{**{k: s[k] for k in ("id", "name", "city", "state", "type", "url")},
+                         "oversight": badges.get(s["id"], [])} for s in schools],
+            "rows": rows, "data_years": data_years(),
+            "oversight_checked": [{"source": s["source"], "year": s["year"], "url": s["url"]}
+                                  for s in federal_oversight.checked_sources()]}
