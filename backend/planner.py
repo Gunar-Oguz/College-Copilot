@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 import anthropic
 
 from database import DB_ERRORS, UnsafeQueryError, get_latest_year, get_schema, run_readonly_query
-from guardrails import missing_programs_year_error, programs_years, question_hints, requested_count
+from guardrails import missing_programs_year_error, programs_years, question_hints, requested_count, shape_hints
 from locations import resolve_location
 from school_lookup import resolve_school
 from similar_schools import find_similar_schools
@@ -76,19 +76,23 @@ COLUMN_NOTES = """
 - Common Data Set (each college's own yearly report; about 170 large colleges, one row per school):
   cds_admissions has high school GPA of enrolled first-years (gpa_average, gpa_pct_* bands), early decision and
   early action (ed_applicants, ed_admits, ea_applicants, ea_admits), waitlists (waitlist_offered/accepted/admitted),
-  class rank (rank_*_pct), how much each factor counts (factor_*: 'very_important' ... 'not_considered') and transfer
+  class rank (rank_*_pct), how much each factor counts (factor_*: 'very_important' ... 'not_considered'; only the
+  weight, never essay prompts, questions or requirements, which are not in the data: cannot_answer) and transfer
   admissions (transfer_applicants/admits/enrolled). cds_aid has aid generosity: pct_need_met_ftfy (average percent of
   need met for first-years with need), avg_aid_package_ftfy, avg_need_grant_ftfy, merit_recipients_ftfy and
   avg_merit_award_ftfy (merit aid to students without need), pct_ftfy_merit_aid_no_need. In both tables the *_pct,
   gpa_pct_* and pct_* columns are 0-100 (not decimals); compute rates as decimals, e.g.
-  round(ed_admits::numeric / NULLIF(ed_applicants, 0), 4) AS ed_admit_rate. Always select cds_year and source_url
-  from the CDS table used. Schools without a row have no CDS detail (use ipeds_admissions for their applicants).
+  round(ed_admits::numeric / NULLIF(ed_applicants, 0), 4) AS ed_admit_rate. Join them ON school_id = schools.id
+  only (cds_year is the CDS edition, e.g. '2025-26': never compare it with schools.year). Always select cds_year
+  and source_url from the CDS table used. Schools without a row have no CDS detail (use ipeds_admissions for
+  their applicants).
 - pseo_earnings (U.S. Census PSEO) has earnings 1, 5 and 10 years AFTER GRADUATION by school, degree level and
   field, in 2023 dollars: y1_earnings_median, y5_earnings_median, y10_earnings_median (plus _p25/_p75 and y*_cohort).
   Use degree_level = 'Bachelor''s' unless another level is asked; field_level = 'all' for all fields together, '4'
   for one major (cip_code 'NN.NN', same codes as programs), '2' for broad fields. Add school_id IS NOT NULL.
   programs.earnings_* and schools.earnings_* are College Scorecard figures (from when students started or
-  completed, current dollars); use pseo_earnings when the question says "after graduation" with 1, 5 or 10 years.
+  completed, current dollars); use pseo_earnings only when the question says "after graduation"; "10 years after
+  entry", "after enrolling" or "after starting college" is schools.earnings_median_10yr.
 - Federal Student Aid oversight: heightened_cash_monitoring (a school absent from it is not on the list),
   financial_responsibility_scores (composite_score -1.0 to 3.0: below 1.0 not financially responsible, 1.0-1.4 the
   'zone'; public schools are not scored), closed_schools (closed_date; school_id is set only for matched schools).
@@ -435,6 +439,8 @@ def _plan(question: str, history: list[dict] | None, usage: dict) -> Answer:
     # A follow-up ("only the public ones") keeps the scope of the question before it.
     if hints := question_hints(question) or (history and question_hints(history[-1]["question"])):
         content += f"\n\n{hints}"
+    if shape := shape_hints(question):
+        content += f"\n\n{shape}"
     messages = [{"role": "user", "content": content}]
     for _ in range(MAX_TOOL_ROUNDS):
         message = _get_client().messages.create(

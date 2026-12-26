@@ -89,19 +89,26 @@ CDS_AID_RE = re.compile(r"need\s+met|meets?\s+(?:full|100%|all)|full\s+need|perc
 CDS_HINT = (
     "This question needs Common Data Set detail: use cds_admissions (GPA, early decision/action, waitlist, class rank, "
     "factor_* admission factors, transfer_*) and/or cds_aid (pct_need_met_ftfy, avg_aid_package_ftfy, "
-    "avg_need_grant_ftfy, merit_recipients_ftfy, avg_merit_award_ftfy, pct_ftfy_merit_aid_no_need), joined with "
-    "school_id = schools.id and schools.year = the latest year. Always select the table's cds_year and source_url too. "
+    "avg_need_grant_ftfy, merit_recipients_ftfy, avg_merit_award_ftfy, pct_ftfy_merit_aid_no_need), joined ON "
+    "school_id = schools.id only (never join cds_year to schools.year) with schools.year = the latest year. "
+    "Always select the table's cds_year and source_url too. "
     "Their *_pct / gpa_pct_* / pct_* columns are already 0-100. Compute rates as decimals, e.g. "
     "round(ed_admits::numeric / NULLIF(ed_applicants, 0), 4) AS ed_admit_rate, "
     "round(transfer_admits::numeric / NULLIF(transfer_applicants, 0), 4) AS transfer_admit_rate. Only about 170 "
     "colleges have a row; for a named school without one, still run the query (it returns the school with NULLs) so "
     "the answer says not reported."
 )
+# Only "after graduation" earnings are PSEO; "10 years after entry/enrolling/starting" is College Scorecard.
 PSEO_RE = re.compile(
-    r"\b(?:earn\w*|salar\w*|income|pay|paid|make)\b.{0,60}\b(?:(?:1|one|5|five|10|ten)\s+years?\s+(?:after|out)|after\s+graduat\w*"
-    r"|out\s+of\s+college)|\bpseo\b|\b(?:1|one|5|five|10|ten)\s+years?\s+after\s+graduat\w*.{0,60}\b(?:earn|salar|pay|make)",
+    r"\b(?:earn\w*|salar\w*|income|pay|paid|make)\b.{0,60}\b(?:after\s+(?:they\s+)?graduat\w*|out\s+of\s+college)"
+    r"|\bpseo\b|\bafter\s+graduat\w*.{0,60}\b(?:earn|salar|pay|make)",
     re.IGNORECASE,
 )
+HOW_MANY_RE = re.compile(
+    r"\bhow\s+many\s+(?:[\w-]+\s+){0,4}(?:schools|colleges|universities|programs|campuses|locations)\b", re.IGNORECASE)
+HOW_MANY_HINT = ("This question asks how many: answer with one row that counts them, e.g. "
+                 "SELECT count(DISTINCT schools.id) AS count ... (count(*) for rows that are not schools).")
+LIMIT_HINT = "The question asks for {n} results: end the query with LIMIT {n}."
 PSEO_HINT = (
     "This question is about earnings after graduation: use pseo_earnings (Census PSEO, 2023 dollars) joined with "
     "pseo_earnings.school_id = schools.id: y1_earnings_median, y5_earnings_median, y10_earnings_median (1, 5 and 10 "
@@ -244,6 +251,15 @@ def question_hints(question: str) -> str:
     elif COLLEGES_RE.search(question):
         hints.append(COLLEGES_HINT)
     return "\n".join(hints)
+
+
+def shape_hints(question: str) -> str:
+    """Hints about the shape of the result: one count row for "how many schools", LIMIT n for "top n"."""
+    if HOW_MANY_RE.search(question):
+        return HOW_MANY_HINT
+    if (n := requested_count(question)) and not AGGREGATE_RE.search(question):
+        return LIMIT_HINT.format(n=n)
+    return ""
 
 
 # ---------- Years with program data ----------
