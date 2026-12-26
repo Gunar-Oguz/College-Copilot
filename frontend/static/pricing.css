@@ -1,0 +1,107 @@
+/* Pricing page (frontend/pricing.html). Tokens and components from common.css only (docs/design/DESIGN_SYSTEM.md).
+   The plan cards repeat the landing page's pricing cards so both pages look the same. */
+
+body.page { min-height: 100dvh; display: flex; flex-direction: column; background: var(--bg-page); }
+body.page > main { flex: 1 0 auto; }
+
+.pricing-hero { position: relative; isolation: isolate; overflow: hidden; padding: clamp(40px, 6vw, 80px) 0 clamp(48px, 6vw, 88px); }
+.pricing-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--border) 70%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--border) 70%, transparent) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, #000 25%, transparent 75%);
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, #000 25%, transparent 75%);
+}
+.banners { display: flex; flex-direction: column; gap: var(--sp-3); max-width: 920px; margin: 0 auto var(--sp-8); }
+.banners .callout { font-size: var(--fs-md); padding: 14px 16px; }
+.banners .callout:empty { display: none; }
+.pricing-head { max-width: 720px; margin-inline: auto; }
+.pricing-head h1 { margin-top: var(--sp-3); }
+.pricing-head .lead { margin-top: var(--sp-4); }
+.soon-note { display: inline-flex; margin-top: var(--sp-6); text-align: left; max-width: 560px; }
+
+/* Plan cards (same as the landing page) */
+.price-cards { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-5); max-width: 920px; margin: var(--sp-12) auto 0; align-items: stretch; }
+.price-card { position: relative; display: flex; flex-direction: column; gap: var(--sp-5); padding: var(--sp-8); border-radius: var(--r-xl); background: var(--bg-surface); border: 1px solid var(--border); box-shadow: var(--shadow-1); }
+.price-card.pro { border: 2px solid var(--primary); box-shadow: var(--shadow-3); }
+.price-ribbon { position: absolute; top: -13px; left: var(--sp-8); background: var(--accent); color: var(--c-ink-900); font-size: var(--fs-xs); font-weight: 750; letter-spacing: 0.04em; padding: 4px 12px; border-radius: var(--r-pill); }
+.price-top { display: flex; flex-direction: column; gap: var(--sp-2); }
+.price-name { display: flex; align-items: center; gap: 8px; font-size: var(--fs-lg); font-weight: 650; }
+.price-desc { color: var(--text-muted); font-size: var(--fs-sm); }
+.price-amount { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.price-amount b { font-family: var(--font-serif); font-size: 3.25rem; font-weight: 600; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: lining-nums; }
+.price-amount span { color: var(--text-muted); }
+body:not(.plan-ready) [data-pro-price] { visibility: hidden; }
+.price-soon { display: flex; gap: 6px; align-items: flex-start; margin-top: calc(var(--sp-3) * -1); font-size: var(--fs-sm); color: var(--accent-text); }
+.price-soon svg { width: 16px; height: 16px; margin-top: 2px; flex-shrink: 0; }
+.price-list { list-style: none; display: flex; flex-direction: column; gap: 10px; font-size: var(--fs-md); padding-top: var(--sp-5); border-top: 1px solid var(--border); }
+.price-list li { display: flex; gap: 10px; align-items: flex-start; line-height: 1.45; }
+.price-list .ok { display: grid; place-items: center; width: 20px; height: 20px; margin-top: 1px; border-radius: 50%; background: var(--primary-soft); color: var(--primary-text); flex-shrink: 0; }
+.price-list .ok svg { width: 13px; height: 13px; stroke-width: 2.4; }
+.price-list .lock { display: grid; place-items: center; width: 20px; height: 20px; margin-top: 1px; flex-shrink: 0; color: var(--text-subtle); }
+.price-list .lock svg { width: 15px; height: 15px; }
+.price-list li.locked { color: var(--text-muted); }
+.price-action { margin-top: auto; display: flex; flex-direction: column; gap: var(--sp-3); }
+.price-btn { width: 100%; }
+.price-btn.coming-soon, .price-btn.coming-soon:disabled { background: var(--bg-sunken); color: var(--text-muted); border: 1px dashed var(--border-strong); box-shadow: none; opacity: 1; cursor: not-allowed; }
+.page .pro-consent { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--r-md); background: var(--bg-sunken); font-size: var(--fs-sm); color: var(--text-body); line-height: 1.45; cursor: pointer; }
+.page .pro-consent input { width: 20px; height: 20px; margin-top: 0; flex-shrink: 0; }
+.plan-status { font-size: var(--fs-sm); color: var(--text-muted); text-align: center; }
+.plan-links { display: flex; justify-content: center; flex-wrap: wrap; gap: var(--sp-2) var(--sp-5); font-size: var(--fs-sm); }
+.plan-links .link-btn { min-height: 24px; }
+.price-fine { text-align: center; font-size: var(--fs-sm); color: var(--text-muted); }
+
+/* Full comparison */
+.plans-compare { max-width: 920px; margin: clamp(56px, 8vw, 96px) auto 0; display: flex; flex-direction: column; gap: var(--sp-5); }
+.plans-compare .section-head { gap: var(--sp-2); }
+.plan-table { table-layout: fixed; }
+.plan-table th, .plan-table td { padding: 14px 18px; font-size: var(--fs-md); vertical-align: middle; }
+.plan-table thead th { font-size: var(--fs-sm); color: var(--text-strong); background: var(--bg-sunken); }
+.plan-table thead th:first-child { width: 46%; }
+.plan-table thead th:not(:first-child), .plan-table td { text-align: center; }
+.plan-table thead th.pro-col { color: var(--primary-text); }
+.plan-table tbody th { text-align: left; font-weight: 500; color: var(--text-strong); }
+.plan-table td { color: var(--text-body); font-variant-numeric: tabular-nums; }
+.plan-table td.pro-col { background: var(--primary-softer); color: var(--text-strong); font-weight: 600; }
+.plan-table tbody tr:hover td.pro-col { background: var(--primary-soft); }
+.plan-table .mark { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; vertical-align: middle; }
+.plan-table .mark.yes { background: var(--primary-soft); color: var(--primary-text); }
+.plan-table .mark.no { color: var(--text-subtle); }
+.plan-table .mark svg { width: 15px; height: 15px; stroke-width: 2.2; }
+
+/* FAQ (same as the landing page) */
+.pricing-faq { margin-top: clamp(64px, 9vw, 112px); }
+.faq-grid { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: clamp(32px, 5vw, 72px); align-items: start; }
+.faq-list { border-top: 1px solid var(--border); }
+.faq-list details { border-bottom: 1px solid var(--border); }
+.faq-list summary { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); min-height: 64px; padding: var(--sp-4) 0; cursor: pointer; list-style: none; font-size: var(--fs-lg); font-weight: 600; color: var(--text-strong); border-radius: var(--r-xs); }
+.faq-list summary::-webkit-details-marker { display: none; }
+.faq-list summary:hover { color: var(--primary-text); }
+.faq-icon { flex-shrink: 0; transition: transform var(--dur-2) var(--ease-out); color: var(--text-muted); }
+.faq-list details[open] .faq-icon { transform: rotate(45deg); }
+.faq-list details p { padding: 0 var(--sp-10) var(--sp-5) 0; color: var(--text-body); max-width: 64ch; }
+
+/* Trust line */
+.trust-row { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-5); max-width: 920px; margin: clamp(56px, 8vw, 96px) auto clamp(56px, 8vw, 104px); padding: var(--sp-6); border-radius: var(--r-xl); background: var(--bg-surface); border: 1px solid var(--border); }
+.trust-row li { display: flex; gap: var(--sp-3); align-items: flex-start; font-size: var(--fs-sm); color: var(--text-muted); line-height: 1.5; }
+.trust-row b { display: block; color: var(--text-strong); font-size: var(--fs-md); font-weight: 650; }
+.trust-row .icon-tile { flex-shrink: 0; width: 40px; height: 40px; border-radius: var(--r-md); }
+
+@media (max-width: 960px) {
+  .faq-grid { grid-template-columns: 1fr; gap: var(--sp-6); }
+  .trust-row { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+  .price-cards { grid-template-columns: 1fr; gap: var(--sp-8); }
+  .price-card.pro { order: -1; }
+  .price-card { padding: var(--sp-6); }
+  .price-ribbon { left: var(--sp-6); }
+  .plan-table th, .plan-table td { padding: 12px 10px; font-size: var(--fs-sm); }
+  .plan-table thead th:first-child { width: 44%; }
+  .faq-list details p { padding-right: 0; }
+}
