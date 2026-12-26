@@ -4,6 +4,14 @@
 involved: every number is read from the database, and the rules below place each school. Code:
 [backend/school_list.py](../backend/school_list.py); tests: [tests/test_school_list.py](../tests/test_school_list.py).
 
+## Web page
+
+[/lists](../frontend/lists.html) ("Lists" in the main navigation) is the form and results page for this API:
+three groups with each school's facts, reasons, placement basis (it says plainly when a school is placed by
+acceptance rate only), net price with an "Estimate" tag, the notes, Save buttons and an upgrade prompt when
+`upgrade` is true. Signed-in users' saved profile (`GET /me/profile`) pre-fills the form; the page itself
+stores nothing.
+
 ## Who can use it
 
 Signed-in users (401 otherwise). Free users get 2 schools per group (6 in all) and `upgrade: true` when

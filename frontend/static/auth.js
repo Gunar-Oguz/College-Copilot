@@ -52,13 +52,15 @@ document.body.insertAdjacentHTML("beforeend", `
         <button type="button" class="auth-close" id="upgrade-close" aria-label="Close">×</button>
       </div>
       <p class="auth-reason" id="upgrade-reason"></p>
-      <ul class="upgrade-list">
+      <ul class="upgrade-list" id="upgrade-list">
         <li>Unlimited AI questions</li>
-        <li>Save unlimited schools and compare up to 10</li>
+        <li>Save unlimited schools and compare more side by side</li>
+        <li>Bigger reach, match and safety lists</li>
         <li>Deadline calendar, CSV export and application checklists</li>
         <li>"Why this school?" fit analysis and all student reviews</li>
       </ul>
-      <a class="upgrade-cta" id="upgrade-cta" href="/pricing">See Pro for $9/month →</a>
+      <p class="auth-reason" id="upgrade-free-note"></p>
+      <a class="upgrade-cta" id="upgrade-cta" href="/pricing">See what Pro includes →</a>
       <button type="button" class="link-btn upgrade-later" id="upgrade-later">Not now</button>
     </div>
   </dialog>
@@ -199,6 +201,67 @@ function isPro() {
   return plan.plan === "pro";
 }
 
+// "$9/month", from the price /api/subscription reports (the amount checkout charges); "" until it loads.
+function proPriceText() {
+  const price = plan.pro_price;
+  if (!price || price.amount_cents == null) return "";
+  const amount = price.amount_cents / 100;
+  const text = amount.toLocaleString("en-US", { style: "currency", currency: (price.currency || "usd").toUpperCase(),
+    minimumFractionDigits: Number.isInteger(amount) ? 0 : 2 });
+  return `${text}/${price.interval || "month"}`;
+}
+
+function proCtaText() {
+  const price = proPriceText();
+  return price ? `See Pro for ${price} →` : "See what Pro includes →";
+}
+
+// What each plan includes, from /api/subscription (null = unlimited).
+function planLimit(planName, key) {
+  const value = plan.plans?.[planName]?.[key];
+  return value === undefined ? undefined : value;
+}
+
+// Elements marked data-plan-value="free.saved_schools" or data-pro-price show the live values from
+// /api/subscription; the HTML keeps today's values as a fallback for search engines and slow loads.
+function applyPlanValues() {
+  if (plan.plans) {
+    document.querySelectorAll("[data-plan-value]").forEach(el => {
+      const [name, key] = el.dataset.planValue.split(".");
+      const value = planLimit(name, key);
+      if (value !== undefined) el.textContent = value == null ? "Unlimited" : String(value);
+    });
+  }
+  const price = plan.pro_price;
+  if (price && price.amount_cents != null) {
+    const amount = price.amount_cents / 100;
+    const text = amount.toLocaleString("en-US", { style: "currency", currency: (price.currency || "usd").toUpperCase(),
+      minimumFractionDigits: Number.isInteger(amount) ? 0 : 2 });
+    document.querySelectorAll("[data-pro-price]").forEach(el => { el.textContent = text; });
+  }
+}
+
+function renderUpgradeList() {
+  const list = document.getElementById("upgrade-list");
+  if (!list || !plan.plans) return;
+  const compare = planLimit("pro", "compare_schools");
+  const perGroup = planLimit("pro", "school_list_per_category");
+  list.innerHTML = [
+    "Unlimited AI questions",
+    `Save unlimited schools${compare ? ` and compare up to ${compare} side by side` : ""}`,
+    perGroup ? `Reach, match and safety lists with up to ${perGroup} schools per group` : "Bigger reach, match and safety lists",
+    "Deadline calendar, CSV export and application checklists",
+    '"Why this school?" fit analysis and all student reviews',
+  ].map(item => `<li>${escapeHtml(item)}</li>`).join("");
+  const free = plan.plans.free || {};
+  const note = document.getElementById("upgrade-free-note");
+  if (note) {
+    note.textContent = free.daily_questions
+      ? `Free stays free: ${free.daily_questions} questions a day, ${free.saved_schools} saved schools and school lists with ${free.school_list_per_category} per group.`
+      : "";
+  }
+}
+
 async function loadPlan() {
   try {
     const res = await fetch("/api/subscription", {
@@ -233,7 +296,8 @@ function showUpgrade(message) {
   document.getElementById("upgrade-reason").textContent =
     (message || "Get unlimited questions and every tool for building your college list.")
     + (proComingSoon() ? " Pro isn't available yet; everything on the Free plan keeps working." : "");
-  setUpgradeCta(document.getElementById("upgrade-cta"), "See Pro for $9/month →");
+  renderUpgradeList();
+  setUpgradeCta(document.getElementById("upgrade-cta"), proCtaText());
   const dialog = document.getElementById("upgrade-dialog");
   if (!dialog.open) dialog.showModal();
 }
@@ -281,7 +345,9 @@ function updatePlanUI() {
   }
   const upgrade = document.getElementById("upgrade-btn");
   if (upgrade) upgrade.hidden = isPro();
-  setUpgradeCta(document.getElementById("upgrade-cta"), "See Pro for $9/month →");
+  setUpgradeCta(document.getElementById("upgrade-cta"), proCtaText());
+  renderUpgradeList();
+  applyPlanValues();
   const avatar = document.getElementById("avatar-btn");
   if (avatar) avatar.classList.toggle("pro", isPro());
   const badge = document.getElementById("menu-plan");
@@ -725,6 +791,7 @@ document.getElementById("recovery-close").addEventListener("click", () => docume
 
 const NAV_TABS = [
   { key: "ask", label: "Ask", href: "/chat" },
+  { key: "lists", label: "Lists", href: "/lists" },
   { key: "compare", label: "Compare", href: "/compare" },
   { key: "saved", label: "My Schools", href: "/chat#saved" },
   { key: "pricing", label: "Pricing", href: "/pricing" },
@@ -732,6 +799,7 @@ const NAV_TABS = [
 
 function currentTab() {
   if (location.pathname === "/chat") return location.hash === "#saved" ? "saved" : "ask";
+  if (location.pathname === "/lists") return "lists";
   if (location.pathname === "/compare") return "compare";
   if (location.pathname === "/pricing") return "pricing";
   return null;  // school profiles: no tab is current
@@ -739,7 +807,7 @@ function currentTab() {
 
 function renderAppNav() {
   const inner = document.querySelector("header .header-inner");
-  const appPage = ["/chat", "/compare", "/pricing"].includes(location.pathname) || location.pathname.startsWith("/school/");
+  const appPage = ["/chat", "/lists", "/compare", "/pricing"].includes(location.pathname) || location.pathname.startsWith("/school/");
   if (!inner || !appPage || document.getElementById("app-nav")) return;
   const tabs = NAV_TABS.map(tab => `<a href="${tab.href}" data-tab="${tab.key}">${tab.label}${
     tab.key === "saved" ? `<span class="saved-count" id="saved-count" hidden>0</span>` : ""}</a>`).join("");

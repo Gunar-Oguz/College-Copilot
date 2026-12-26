@@ -632,7 +632,9 @@ def subscription(http: Request, sync: bool = False, authorization: str | None = 
     limits = plans.limits_for(user_id)
     used = plans.questions_today(user_id or plans.visitor_id(_client_ip(http)))
     return {**plan, "limits": limits, "questions_today": used, "signed_in": bool(user_id),
-            "payments_enabled": billing.configured()}
+            "payments_enabled": billing.configured(), "plans": plans.plan_catalog(),
+            # The price the upgrade screens show; it is the amount checkout charges (billing.PRICE_CENTS).
+            "pro_price": {"amount_cents": billing.PRICE_CENTS, "currency": "usd", "interval": "month"}}
 
 
 @app.post("/api/create-checkout-session")
@@ -899,6 +901,11 @@ def school_page(unitid: int):
 @app.get("/compare")
 def compare_page():
     return _page("compare.html")
+
+
+@app.get("/lists")
+def lists_page():
+    return _page("lists.html")
 
 
 @app.get("/pricing")

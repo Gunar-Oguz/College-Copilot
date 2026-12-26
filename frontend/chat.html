@@ -205,6 +205,28 @@
     .limit-card p { max-width: 520px; line-height: 1.5; }
     .limit-icon { width: 48px; height: 48px; border-radius: 14px; background: #fcd34d; display: grid; place-items: center; font-size: 1.4rem; }
     .limit-actions { width: 100%; max-width: 320px; }
+    .limit-still { font-size: 0.9rem; color: #374151; }
+    .limit-still a { color: var(--brand); font-weight: 600; }
+    .plan-table { width: 100%; max-width: 460px; text-align: left; }
+    .plan-table th[scope="row"] { background: none; font-weight: 500; }
+    .plan-table td:last-child { color: #065f46; font-weight: 650; }
+
+    /* First-visit question and the school list shortcut */
+    .onboarding { margin: 22px auto 0; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; max-width: 560px; }
+    .onboarding h3 { color: var(--text); font-size: 1.05rem; letter-spacing: -0.01em; }
+    .onboarding p { font-size: 0.88rem; margin-top: 2px; }
+    .role-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+    .role-options button { background: var(--brand-soft); color: var(--brand-dark); border: 1px solid #d6d9ff; align-self: stretch; white-space: normal; padding: 12px 10px; }
+    .role-options button:hover:not(:disabled) { background: #dfe2ff; opacity: 1; }
+    .skip-role { margin-top: 10px; font-size: 0.85rem; color: var(--muted); align-self: center; }
+    .role-line { margin-top: 14px; font-size: 0.82rem; }
+    .list-cta { display: flex; align-items: center; gap: 12px; margin: 22px auto 0; max-width: 560px; text-align: left; text-decoration: none;
+      color: var(--text); background: linear-gradient(120deg, #fffbeb, #fff); border: 1px solid #fde68a; border-radius: 14px; padding: 12px 14px; line-height: 1.35; }
+    .list-cta:hover { border-color: var(--accent); }
+    .list-cta b { display: block; font-size: 0.95rem; }
+    .list-cta-sub { font-size: 0.8rem; color: var(--muted); }
+    .list-cta-arrow { margin-left: auto; color: var(--brand); font-weight: 700; }
+    @media (max-width: 640px) { .role-options { grid-template-columns: 1fr; } }
     .pro-tools { display: flex; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
     .plan-hint { font-size: 0.8rem; color: var(--muted); }
     .pro-tools .plan-hint { margin-right: auto; }
@@ -535,6 +557,7 @@
   </style>
 </head>
 <body>
+  <a class="skip-link" href="#question">Skip to the question box</a>
   <header>
     <div class="header-inner">
       <a href="/" class="logo-link" aria-label="CollegeCopilot home"><svg class="logo" viewBox="0 0 40 40" aria-hidden="true">
@@ -562,13 +585,26 @@
   </header>
 
   <div class="sr-only" id="sr-status" role="status" aria-live="polite"></div>
-  <main id="chat">
+  <main id="chat" tabindex="-1">
     <div id="messages">
       <div class="empty-state" id="empty-state">
-        <h2>Find the right college, <span>with real data</span></h2>
-        Costs, admissions, graduation rates, earnings, majors, careers, campus safety and more.
-        <div class="examples-label">Try asking</div>
-        <div class="examples">
+        <h2 id="welcome-title">Find the right college, <span>with real data</span></h2>
+        <p id="welcome-text">Costs, admissions, graduation rates, earnings, majors, careers, campus safety and more.</p>
+        <section class="onboarding" id="onboarding" aria-labelledby="onboarding-title" hidden>
+          <h3 id="onboarding-title">Who's using CollegeCopilot today?</h3>
+          <p>We'll suggest questions that fit. You can change this any time.</p>
+          <div class="role-options" role="group" aria-labelledby="onboarding-title">
+            <button type="button" data-role="student"><span aria-hidden="true">🎒</span> I'm a student</button>
+            <button type="button" data-role="parent"><span aria-hidden="true">🏡</span> I'm a parent</button>
+            <button type="button" data-role="counselor"><span aria-hidden="true">🧭</span> I'm a counselor</button>
+          </div>
+          <button type="button" class="link-btn skip-role" data-role="skip">Skip for now</button>
+        </section>
+        <a class="list-cta" href="/lists"><span class="example-icon" aria-hidden="true">📋</span>
+          <span><b>Build a reach, match and safety list</b><span class="list-cta-sub">From test scores, budget and location. Doesn't use your daily questions.</span></span>
+          <span aria-hidden="true" class="list-cta-arrow">→</span></a>
+        <div class="examples-label" id="examples-label">Try asking</div>
+        <div class="examples" id="examples">
           <button type="button"><span class="example-icon" aria-hidden="true">🎓</span><span class="example-text">What is the graduation rate at UCLA?</span></button>
           <button type="button"><span class="example-icon" aria-hidden="true">🏆</span><span class="example-text">Top 10 universities in California by graduation rate</span></button>
           <button type="button"><span class="example-icon" aria-hidden="true">⚖️</span><span class="example-text">Compare Harvard and Yale on cost and outcomes</span></button>
@@ -576,6 +612,7 @@
           <button type="button"><span class="example-icon" aria-hidden="true">📈</span><span class="example-text">Which colleges have the highest economic mobility?</span></button>
           <button type="button"><span class="example-icon" aria-hidden="true">🛡️</span><span class="example-text">Show me campus crime at UC Berkeley</span></button>
         </div>
+        <p class="role-line" id="role-line" hidden></p>
         <p class="sources-line">Data from College Scorecard, IPEDS, Opportunity Insights, BLS, Census and more.</p>
       </div>
     </div>
@@ -769,22 +806,49 @@
           <div class="limit-icon" aria-hidden="true">⏳</div>
           <h3>${session ? "Free questions are paused for today" : "Sign in to keep asking"}</h3>
           <p>${escapeHtml(data.response)}</p>
+          <p class="limit-still">This isn't about anything you did. You can still
+            ${session ? `<a href="/lists">build a school list</a>, ` : ""}<a href="/compare">compare schools</a> and browse school profiles.</p>
           ${session ? "" : `<div class="limit-actions"><button type="button" class="upgrade-cta" data-auth="signup">Create a free account</button></div>`}
           <p class="plan-hint">Free questions come back ${limitResetTime()}.</p>
         </div>`;
       }
-      const signup = session ? "" : `<button type="button" class="link-btn" data-auth="signup">Create a free account</button> to save schools and keep notes. `;
+      const limit = data.usage?.limit || plan.plans?.free?.daily_questions;
+      const signup = session ? "" : `<button type="button" class="link-btn" data-auth="signup">Create a free account</button> to save schools and build school lists. `;
+      const price = proPriceText();
       return `<div class="card limit-card">
-        <div class="limit-icon" aria-hidden="true">⚡</div>
-        <h3>You've reached today's free limit</h3>
-        <p>${escapeHtml(data.response)}</p>
+        <div class="limit-icon" aria-hidden="true">🌙</div>
+        <h3>That's today's free questions</h3>
+        <p>${limit ? `The Free plan includes ${limit} AI questions a day, and you've used them all.` : escapeHtml(data.response)}
+          They come back <b>${limitResetTime()}</b>.</p>
+        <p class="limit-still">Still free right now, no questions needed:
+          <a href="/lists">build a school list</a>${session ? "" : " (with a free account)"}, <a href="/compare">compare schools</a> and browse school profiles.</p>
+        ${planCompareTable()}
         <div class="limit-actions">
           ${proComingSoon()
             ? `<span class="upgrade-cta coming-soon" aria-disabled="true">Pro is coming soon</span>`
-            : `<a class="upgrade-cta" href="/pricing">Upgrade to Pro: $9/month</a>`}
+            : `<a class="upgrade-cta" href="/pricing">${price ? `See Pro: ${price}` : "See what Pro includes"}</a>`}
         </div>
-        <p class="plan-hint">${signup}Your free questions come back ${limitResetTime()}.</p>
+        <p class="plan-hint">${signup}${proComingSoon() ? "Everything on the Free plan keeps working." : "Free stays free. Pro is optional and you can cancel any time."}</p>
       </div>`;
+    }
+
+    // Free vs Pro, from /api/subscription (null means unlimited).
+    function planCompareTable() {
+      const free = plan.plans?.free;
+      const pro = plan.plans?.pro;
+      if (!free || !pro) return "";
+      const show = (v, unit = "") => (v == null ? "Unlimited" : `${v}${unit}`);
+      const rows = [
+        ["AI questions", show(free.daily_questions, " a day"), show(pro.daily_questions, " a day")],
+        ["Saved schools", show(free.saved_schools), show(pro.saved_schools)],
+        ["Compare side by side", show(free.compare_schools, " schools"), show(pro.compare_schools, " schools")],
+        ["School list (per group)", show(free.school_list_per_category), `Up to ${show(pro.school_list_per_category)}`],
+      ];
+      return `<div class="table-wrap plan-table"><table>
+        <caption class="sr-only">What Free and Pro include</caption>
+        <thead><tr><th scope="col">Feature</th><th scope="col">Free</th><th scope="col">Pro</th></tr></thead>
+        <tbody>${rows.map(([label, f, p]) => `<tr><th scope="row">${label}</th><td>${f}</td><td>${p}</td></tr>`).join("")}</tbody>
+      </table></div>`;
     }
 
     // Crisis resources for messages about self-harm or not being safe (kind "support").
@@ -828,7 +892,8 @@
     }
 
     function scrollToBottom(smooth = true) {
-      chat.scrollTo({ top: chat.scrollHeight, behavior: smooth ? "smooth" : "instant" });
+      const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      chat.scrollTo({ top: chat.scrollHeight, behavior: smooth && !calm ? "smooth" : "instant" });
     }
 
     function addMessage(className, html) {
@@ -1237,8 +1302,96 @@
 
     sendBtn.addEventListener("click", () => sendQuestion());
 
-    document.querySelectorAll(".examples button").forEach(btn =>
-      btn.addEventListener("click", () => sendQuestion(btn.querySelector(".example-text").textContent)));
+    document.getElementById("examples").addEventListener("click", event => {
+      const btn = event.target.closest("button");
+      if (btn) sendQuestion(btn.querySelector(".example-text").textContent);
+    });
+
+    // ---------- First visit: who is this for? (kept on this device only) ----------
+
+    const ROLE_KEY = "cc-role";
+    const ROLES = {
+      student: {
+        noun: "students",
+        title: "Find colleges that fit <span>you</span>",
+        text: "Ask about admissions, costs, majors and careers. Every number comes from official public data.",
+        examples: [
+          ["🎯", "What SAT scores do students admitted to UCLA have?"],
+          ["💼", "What jobs can a computer science major get?"],
+          ["🏆", "Top 10 universities in California by graduation rate"],
+          ["🔎", "Schools like University of Michigan"],
+          ["📝", "Test-optional colleges in Ohio"],
+          ["🛡️", "Show me campus crime at UC Berkeley"],
+        ],
+      },
+      parent: {
+        noun: "parents",
+        title: "Understand cost and outcomes, <span>with real data</span>",
+        text: "See what families actually pay after grants, how many students graduate and what they earn later.",
+        examples: [
+          ["💵", "Which public universities in Virginia have the lowest net price?"],
+          ["⚖️", "Compare Harvard and Yale on cost and outcomes"],
+          ["🎓", "What is the graduation rate at UCLA?"],
+          ["📈", "Which colleges have the highest economic mobility?"],
+          ["🛡️", "Show me campus crime at UC Berkeley"],
+          ["💼", "Median earnings 10 years after enrolling at Ohio State"],
+        ],
+      },
+      counselor: {
+        noun: "counselors",
+        title: "Fast answers for every student, <span>backed by public data</span>",
+        text: "Look up admissions, net price and outcomes in seconds, and build balanced lists for each student.",
+        examples: [
+          ["📝", "Test-optional colleges in Texas with graduation rate above 60%"],
+          ["📈", "Which colleges have the highest economic mobility?"],
+          ["⚖️", "Compare UCLA and UC Berkeley on cost and outcomes"],
+          ["🎯", "What SAT scores do students admitted to UCLA have?"],
+          ["💵", "Which public universities in Virginia have the lowest net price?"],
+          ["🔎", "Schools like Purdue University"],
+        ],
+      },
+    };
+    const DEFAULT_WELCOME = {
+      title: document.getElementById("welcome-title").innerHTML,
+      text: document.getElementById("welcome-text").textContent,
+      examples: document.getElementById("examples").innerHTML,
+    };
+
+    function storedRole() {
+      try { return localStorage.getItem(ROLE_KEY); } catch { return "skip"; }  // storage blocked: don't ask every time
+    }
+
+    function renderWelcome() {
+      const role = storedRole();
+      const info = ROLES[role];
+      document.getElementById("onboarding").hidden = Boolean(role);
+      document.getElementById("welcome-title").innerHTML = info ? info.title : DEFAULT_WELCOME.title;
+      document.getElementById("welcome-text").textContent = info ? info.text : DEFAULT_WELCOME.text;
+      document.getElementById("examples").innerHTML = info
+        ? info.examples.map(([icon, q]) => `<button type="button"><span class="example-icon" aria-hidden="true">${icon}</span><span class="example-text">${escapeHtml(q)}</span></button>`).join("")
+        : DEFAULT_WELCOME.examples;
+      const line = document.getElementById("role-line");
+      line.hidden = !role;
+      line.innerHTML = info
+        ? `Suggestions for ${info.noun}. <button type="button" class="link-btn" id="change-role">Change</button>`
+        : `<button type="button" class="link-btn" id="change-role">Tailor these suggestions</button>`;
+    }
+
+    document.getElementById("empty-state").addEventListener("click", event => {
+      const choice = event.target.closest("[data-role]");
+      if (choice) {
+        try { localStorage.setItem(ROLE_KEY, choice.dataset.role); } catch { /* still works for this visit */ }
+        renderWelcome();
+        announce(choice.dataset.role === "skip" ? "Showing general suggestions" : `Showing suggestions for ${ROLES[choice.dataset.role].noun}`);
+        document.querySelector("#examples button")?.focus();
+      }
+      if (event.target.closest("#change-role")) {
+        try { localStorage.removeItem(ROLE_KEY); } catch { /* ignore */ }
+        renderWelcome();
+        document.querySelector("#onboarding button")?.focus();
+      }
+    });
+    renderWelcome();
 
     newChatBtn.addEventListener("click", () => {
       if (busy) return;
