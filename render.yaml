@@ -34,6 +34,8 @@ services:
         sync: false
       - key: STRIPE_WEBHOOK_SECRET
         sync: false
+      - key: STRIPE_PRICE_ID    # price_... of the Pro price; required in production (the app never creates live prices)
+        sync: false
       - key: SENTRY_DSN         # optional: error alerts by email
         sync: false
       - key: ADMIN_TOKEN        # open /admin and paste this value into the sign-in form (never put it in a URL)
