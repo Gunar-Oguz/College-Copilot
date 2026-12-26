@@ -83,6 +83,20 @@ def test_profile_has_cost_admissions_and_athletics_sections(client):
     assert any(d["source"] == "Equity in Athletics" for d in p["data_years"])
 
 
+def test_zero_that_means_not_reported_shows_as_missing(monkeypatch):
+    """College Scorecard writes 0 for suppressed transfer rates (e.g. Michigan): the page must say Not reported."""
+    import school_profile
+
+    monkeypatch.setattr(school_profile, "_table_exists", lambda name: False)
+    monkeypatch.setattr(school_profile, "_optional_rows",
+                        lambda sql, params: [{"transfer_rate": 0, "earnings_6yr": 50000, "part_time_rate": 0}])
+    details = school_profile.profile_details(170976)
+    assert details["outcomes"]["transfer_rate"] is None
+    assert details["outcomes"]["earnings_6yr"] == 50000
+    assert details["students"]["part_time_rate"] == 0  # a real zero stays a zero
+    assert school_profile._reported(0) is None and school_profile._reported(0.25) == 0.25
+
+
 def test_profile_404(client):
     assert client.get("/api/school/999999999").status_code == 404
 

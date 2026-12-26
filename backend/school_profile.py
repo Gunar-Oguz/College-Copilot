@@ -21,6 +21,13 @@ CREDENTIAL_LABELS = {
 }
 OWNERSHIP = {1: "Public", 2: "Private nonprofit", 3: "Private for-profit"}
 
+
+def _reported(value):
+    """Measures where a zero can only mean "not reported" (a real school never has 0 students, admits 0% or
+    has 0% of students transfer out; College Scorecard writes 0 for suppressed values). None shows "Not reported"."""
+    return None if value == 0 else value
+
+
 BASICS_SQL = """
 SELECT s.id, s.name, s.city, s.state, s.ownership, s.student_size, s.undergraduate_size,
        s.admission_rate, s.completion_rate, s.retention_rate, s.earnings_median_10yr,
@@ -94,11 +101,12 @@ def _shape(row: dict) -> dict:
         "locale": row["locale"], "carnegie": row["carnegie_basic"], "religious_affiliation": row["religious_affiliation"],  # noqa: E501
         "hbcu": row["hbcu"], "score": score,
         "stats": {
-            "graduation_rate": row["completion_rate"], "acceptance_rate": row["admission_rate"],
+            "graduation_rate": row["completion_rate"], "acceptance_rate": _reported(row["admission_rate"]),
             "retention_rate": row["retention_rate"], "median_earnings": row["earnings_median_10yr"],
             "net_price": row["cost_avg_net_price"], "tuition_in_state": row["tuition_fees_in_state"],
             "tuition_out_of_state": row["tuition_fees_out_of_state"], "room_board": row["room_board_on_campus_cost"],
-            "students": row["total_enrollment"] or row["student_size"], "undergraduates": row["undergraduate_size"],
+            "students": _reported(row["total_enrollment"] or row["student_size"]),
+            "undergraduates": _reported(row["undergraduate_size"]),
             "student_faculty_ratio": row["student_faculty_ratio"], "sat_average": row["sat_average"],
         },
     }
@@ -191,7 +199,8 @@ def profile_details(unitid: int) -> dict:
     details = {
         "net_price_by_income": [{"label": label, "value": row.get(key)} for key, label in INCOME_BRACKETS],
         "aid": {k: row.get(k) for k in ("pell_grant_rate", "federal_loan_rate", "median_debt")},
-        "outcomes": {k: row.get(k) for k in ("earnings_6yr", "earnings_8yr", "transfer_rate")},
+        "outcomes": {"earnings_6yr": row.get("earnings_6yr"), "earnings_8yr": row.get("earnings_8yr"),
+                     "transfer_rate": _reported(row.get("transfer_rate"))},
         "students": {k: row.get(k) for k in ("first_gen_rate", "part_time_rate", "female_share")},
         "admissions": None, "athletics": None, "athletics_sports": [],
     }
@@ -204,8 +213,9 @@ def profile_details(unitid: int) -> dict:
             if reading and math:
                 sat = [reading[0] + math[0], reading[1] + math[1]]
             details["admissions"] = {
-                **{k: adm[k] for k in ("applicants_total", "admitted_total", "enrolled_first_year_total",
-                                       "yield_rate", "sat_submit_rate", "act_submit_rate", "test_score_policy",
+                **{k: _reported(adm[k]) for k in ("applicants_total", "admitted_total",
+                                                  "enrolled_first_year_total", "yield_rate")},
+                **{k: adm[k] for k in ("sat_submit_rate", "act_submit_rate", "test_score_policy",
                                        "hs_gpa_policy", "recommendations_policy", "essay_policy")},
                 "sat_range": sat, "sat_reading_range": _pair(adm, "sat_reading_25th", "sat_reading_75th"),
                 "sat_math_range": _pair(adm, "sat_math_25th", "sat_math_75th"),
