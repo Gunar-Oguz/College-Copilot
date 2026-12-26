@@ -4,10 +4,16 @@ schools, nicknames and ZIP codes) in a temporary directory and points the app at
 DuckDB backend is tested without the real data file, PostgreSQL or the network.
 """
 
+import os
 import sys
 from pathlib import Path
 
 import pytest
+
+# Tests share one visitor key and run fast: the signed-out pool and the per-IP rate limit are off unless a
+# test turns them on (tests/test_security.py).
+os.environ.setdefault("ANON_QUESTIONS_DAILY_CAP", "0")
+os.environ.setdefault("RATE_LIMIT_PER_MINUTE", "0")
 
 BACKEND_DIR = Path(__file__).resolve().parents[1] / "backend"
 sys.path.insert(0, str(BACKEND_DIR))

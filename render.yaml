@@ -36,9 +36,13 @@ services:
         generateValue: true
       - key: USAGE_SALT
         generateValue: true
+      - key: FEEDBACK_SECRET    # signs the vote token that lets a visitor rate an answer they got
+        generateValue: true
       - key: CLIENT_IP_HEADER   # Render runs behind Cloudflare, which sets this header itself
         value: cf-connecting-ip
       - key: FREE_QUESTIONS_DAILY_CAP   # budget guard: free AI questions per day, all visitors together
         value: "25"                     # ~$0.01 each, so at most ~$8/month; raise it as Pro revenue comes in
+      - key: ANON_QUESTIONS_DAILY_CAP   # of those, questions from signed-out visitors (all together) per day;
+        value: "10"                     # past it they're asked to sign in free to keep asking
       - key: DB_POOL_SIZE
         value: "8"
