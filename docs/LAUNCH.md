@@ -107,11 +107,35 @@ You can launch free and turn on Pro later. Until Stripe keys are set, the Pro bu
 
 1. Activate your Stripe account (business details, bank account) and switch to **live mode**.
 2. Developers → API keys: create a **restricted key** (`rk_live_...`) and copy the publishable key.
-3. Developers → Webhooks → add endpoint `<APP_URL>/api/webhook` with the events listed in the README's
+   **Restricted key permissions** (everything else stays "None"):
+
+   | Resource | Permission |
+   |---|---|
+   | Customers | Write |
+   | Checkout Sessions | Write |
+   | Subscriptions | Write |
+   | Customer portal | Write |
+   | Refunds | Write (early fraud warnings are refunded automatically) |
+   | Prices | Read |
+   | Charges | Read |
+   | Invoices | Read |
+
+3. Product catalog → **Add product**: "CollegeCopilot Pro", $9.00 USD, recurring monthly. Copy the price id
+   (`price_...`). In production the app never creates prices by itself, so `STRIPE_PRICE_ID` is required.
+4. Developers → Webhooks → add endpoint `<APP_URL>/api/webhook` with the events listed in the README's
    "Plans and payments" section; copy its signing secret.
-4. Settings → Billing → **Customer portal**: save a configuration (allow cancel and payment-method updates).
-5. In Render, set `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`.
-6. Buy Pro once with your own card, check that the plan shows as Pro, then cancel and refund yourself in Stripe.
+5. Settings → Billing → **Customer portal**: save a configuration (allow cancel and payment-method updates).
+6. Settings → Billing → **Subscriptions and emails**:
+   - Under failed payments ("Manage failed payments"), turn on Smart Retries and set
+     **"If all retries for a payment fail" → cancel the subscription**. (The app also stops giving Pro to a
+     past-due subscription 7 days after the unpaid month started.)
+   - Under customer emails, turn on **emails for successful payments** (receipts) and **failed payments**,
+     so parents always get a Stripe receipt and a notice if a card is declined.
+7. In Render, set `STRIPE_SECRET_KEY` (the `rk_live_` key), `STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`
+   and `STRIPE_PRICE_ID`. `APP_URL` must be set too: without it the app refuses to open checkout. The
+   app checks that the price, the key and incoming webhooks are all in the same mode (live or test).
+8. Buy Pro once with your own card, check that the plan shows as Pro, then cancel and refund yourself in Stripe
+   (a full refund ends Pro right away).
 
 ## 7. Alerts: know before your users do
 

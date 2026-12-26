@@ -477,6 +477,9 @@ async def stripe_webhook(http: Request):
         raise HTTPException(status_code=400, detail="Invalid signature")
     except (billing.BillingError, ValueError) as e:
         raise HTTPException(status_code=400, detail=str(e))
+    except Exception:  # Stripe or database trouble: answer 500 so Stripe retries the event
+        logger.exception("Stripe webhook failed")
+        raise HTTPException(status_code=500, detail="Webhook processing failed")
     logger.info("Stripe webhook: %s", result)
     return {"received": True}
 

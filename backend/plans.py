@@ -14,7 +14,7 @@ import itertools
 import os
 import threading
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from database import execute_sql, get_db_connection
 
@@ -27,7 +27,10 @@ FREE_SAVED_SCHOOLS = 3
 FREE_COMPARE_SCHOOLS = 3
 PRO_COMPARE_SCHOOLS = 10
 FREE_VISIBLE_REVIEWS = 2
-PRO_STATUSES = {"active", "trialing", "past_due"}  # past_due: Stripe is still retrying the payment
+PRO_STATUSES = {"active", "trialing", "past_due"}  # live subscriptions; past_due: Stripe is retrying the payment
+# past_due keeps Pro for this long, so a failed card can't mean Pro forever. Stripe starts the new period
+# before charging for it, so the clock starts at the unpaid period's start (its end if that is unknown).
+PAST_DUE_GRACE = timedelta(days=7)
 
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS user_plans (
@@ -41,6 +44,7 @@ CREATE TABLE IF NOT EXISTS user_plans (
     cancel_at_period_end BOOLEAN DEFAULT FALSE,
     updated_at TIMESTAMP DEFAULT NOW()
 );
+ALTER TABLE user_plans ADD COLUMN IF NOT EXISTS current_period_start TIMESTAMP;
 
 CREATE TABLE IF NOT EXISTS usage_tracking (
     user_id TEXT NOT NULL,
@@ -75,7 +79,8 @@ def get_plan(user_id: str | None) -> dict:
     if user_id:
         rows = execute_sql("SELECT * FROM user_plans WHERE user_id = %s", (user_id,))
         row = rows[0] if rows else None
-    is_pro = bool(row and row["plan"] == "pro" and row["status"] in PRO_STATUSES)
+    is_pro = bool(row and row["plan"] == "pro"
+                  and status_is_pro(row["status"], row["current_period_end"], row.get("current_period_start")))
     return {
         "plan": "pro" if is_pro else "free",
         "status": row["status"] if row else None,
@@ -83,6 +88,17 @@ def get_plan(user_id: str | None) -> dict:
         "cancel_at_period_end": bool(row and row["cancel_at_period_end"]),
         "has_billing": bool(row and row["stripe_customer_id"]),
     }
+
+
+def status_is_pro(status: str | None, period_end: datetime | None, period_start: datetime | None = None) -> bool:
+    """active/trialing are Pro; past_due only for PAST_DUE_GRACE (times are naive UTC)."""
+    if status in ("active", "trialing"):
+        return True
+    if status == "past_due":
+        anchor = period_start or period_end
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        return bool(anchor and anchor + PAST_DUE_GRACE > now)
+    return False
 
 
 def is_pro(user_id: str | None) -> bool:
@@ -120,13 +136,14 @@ def user_for_customer(customer_id: str) -> str | None:
 
 
 def save_subscription(user_id: str, customer_id: str | None, subscription_id: str, status: str,
-                      period_end: datetime | None, cancel_at_period_end: bool) -> None:
+                      period_end: datetime | None, cancel_at_period_end: bool,
+                      period_start: datetime | None = None) -> None:
     plan = "pro" if status in PRO_STATUSES else "free"
     execute_write(
         """
         INSERT INTO user_plans (user_id, plan, stripe_customer_id, stripe_subscription_id, current_period_end,
-                                status, cancel_at_period_end)
-        VALUES (%s, %s, %s, %s, %s, %s, %s)
+                                status, cancel_at_period_end, current_period_start)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
         ON CONFLICT (user_id) DO UPDATE SET
             plan = EXCLUDED.plan,
             stripe_customer_id = COALESCE(EXCLUDED.stripe_customer_id, user_plans.stripe_customer_id),
@@ -134,9 +151,10 @@ def save_subscription(user_id: str, customer_id: str | None, subscription_id: st
             current_period_end = EXCLUDED.current_period_end,
             status = EXCLUDED.status,
             cancel_at_period_end = EXCLUDED.cancel_at_period_end,
+            current_period_start = EXCLUDED.current_period_start,
             updated_at = NOW()
         """,
-        (user_id, plan, customer_id, subscription_id, period_end, status, cancel_at_period_end),
+        (user_id, plan, customer_id, subscription_id, period_end, status, cancel_at_period_end, period_start),
     )
 
 
@@ -147,6 +165,25 @@ def first_time_event(event_id: str, event_type: str) -> bool:
         (event_id, event_type),
     )
     return bool(rows)
+
+
+def forget_event(event_id: str) -> None:
+    """Undo first_time_event (processing failed), so Stripe's retry is processed."""
+    execute_write("DELETE FROM stripe_events WHERE id = %s", (event_id,))
+
+
+def forget_customer(customer_id: str | None) -> None:
+    """The Stripe customer was deleted: back to Free, and a new customer is made at the next checkout."""
+    if not customer_id:
+        return
+    execute_write(
+        """
+        UPDATE user_plans SET plan = 'free', status = 'canceled', stripe_customer_id = NULL,
+            stripe_subscription_id = NULL, cancel_at_period_end = FALSE, updated_at = NOW()
+        WHERE stripe_customer_id = %s
+        """,
+        (customer_id,),
+    )
 
 
 def execute_write(sql: str, params: tuple) -> list[dict]:
