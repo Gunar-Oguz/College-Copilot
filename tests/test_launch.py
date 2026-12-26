@@ -126,6 +126,15 @@ def test_support_email_and_share_image_come_from_settings(client, monkeypatch):
     assert 'content="https://cc.example.org/static/og-image.png"' in page
 
 
+def test_landing_offers_a_support_email_only_when_one_is_set(client, monkeypatch):
+    monkeypatch.delenv("SUPPORT_EMAIL", raising=False)
+    page = client.get("/").text
+    assert "support@collegecopilot.com" not in page.split('id="faq"')[1].split("</section>")[0]
+    assert "support-email" not in page
+    monkeypatch.setenv("SUPPORT_EMAIL", "help@example.org")
+    assert 'href="mailto:help@example.org"' in client.get("/").text
+
+
 def test_health_and_home_answer_head_requests(client, monkeypatch):
     assert client.head("/").status_code == 200
     assert client.head("/health").status_code == 200
