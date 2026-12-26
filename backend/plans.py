@@ -128,6 +128,17 @@ def limits_for(user_id: str | None) -> dict:
     }
 
 
+def plan_catalog() -> dict:
+    """What Free and Pro each include, for the pricing page and upgrade screens (None = unlimited)."""
+    return {
+        "free": {"daily_questions": FREE_DAILY_QUESTIONS, "saved_schools": FREE_SAVED_SCHOOLS,
+                 "compare_schools": FREE_COMPARE_SCHOOLS, "school_list_per_category": FREE_LIST_PER_CATEGORY,
+                 "visible_reviews": FREE_VISIBLE_REVIEWS},
+        "pro": {"daily_questions": None, "saved_schools": None, "compare_schools": PRO_COMPARE_SCHOOLS,
+                "school_list_per_category": PRO_LIST_PER_CATEGORY_MAX, "visible_reviews": None},
+    }
+
+
 def save_customer(user_id: str, customer_id: str) -> None:
     execute_write(
         """

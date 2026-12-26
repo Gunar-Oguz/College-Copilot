@@ -126,7 +126,13 @@ def test_subscription_endpoint(client):
     assert free["plan"] == "free" and free["limits"]["saved_schools"] == 3
     pro = client.get("/api/subscription", headers=auth("tok-pro")).json()
     assert pro["plan"] == "pro" and pro["limits"]["compare_schools"] == 10
-    assert client.get("/api/subscription").json()["signed_in"] is False
+    signed_out = client.get("/api/subscription").json()
+    assert signed_out["signed_in"] is False
+    # The upgrade screens read both plans and the price from here instead of hard-coding them.
+    assert signed_out["plans"]["free"]["daily_questions"] == plans.FREE_DAILY_QUESTIONS
+    assert signed_out["plans"]["pro"]["daily_questions"] is None
+    assert signed_out["plans"]["free"]["school_list_per_category"] == plans.FREE_LIST_PER_CATEGORY
+    assert signed_out["pro_price"] == {"amount_cents": billing.PRICE_CENTS, "currency": "usd", "interval": "month"}
 
 
 def test_free_users_save_up_to_three(client):
