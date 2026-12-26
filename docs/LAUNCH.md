@@ -26,8 +26,8 @@ to sign in free, so one person can't use up everyone's free questions. Each IP a
 `RATE_LIMIT_PER_MINUTE` (default 20) requests a minute to the question, feedback and school endpoints. A whole
 classroom behind one school network shares an IP address: raise it if counselors run group sessions.
 
-The database copy is about 150 MB of Supabase's free 500 MB (schools for every year, programs for the
-latest two years). The app's health check queries the database every few seconds, so the free project is
+The database copy is about 270 MB of Supabase's free 500 MB (schools for every year, programs for the
+latest four years, so trend questions about majors work). The app's health check queries the database every few seconds, so the free project is
 never paused for inactivity.
 
 ---
@@ -183,8 +183,12 @@ Redirect URLs, the Stripe webhook URL, and the Google consent screen links.
 
   The college data itself can always be rebuilt with `scripts/copy_to_production.sh`. When revenue allows,
   Supabase Pro ($25/month) adds daily backups.
-- **Yearly data refresh:** reload locally (README "Load data"), update `data/school_deadlines.csv` for the
-  new cycle, then run `scripts/copy_to_production.sh` again.
+- **Data refresh:** `python scripts/refresh_data.py` reloads everything locally in the right order and stops
+  at the first error; then run `scripts/copy_to_production.sh` again. GitHub Actions also rebuilds the data
+  monthly in a throwaway database (`.github/workflows/data-refresh.yml`; add the free
+  `COLLEGE_SCORECARD_API_KEY` repository secret to turn it on). To publish from there, add the
+  `PRODUCTION_DATABASE_URL` secret and run the workflow by hand with "Copy to production" ticked. See
+  "Data refresh" in `docs/DATA_SOURCES.md`. Update `data/school_deadlines.csv` each admissions cycle.
 - **Security checks after deploy:**
   - The pages send a Content-Security-Policy that allows scripts only from this site and jsDelivr (supabase-js) and
     network calls only to this site and `SUPABASE_URL`. If you change `SUPABASE_URL`, redeploy so the policy follows.
@@ -198,4 +202,4 @@ Redirect URLs, the Stripe webhook URL, and the Google consent screen links.
   - Planner SQL runs as the `planner_ro` database role, created at startup, which can read only the college-data
     tables. If the logs say "Could not set up the planner_ro role", the database user lacks CREATEROLE.
 - **Growing:** raise `FREE_QUESTIONS_DAILY_CAP` as Pro revenue comes in. If the database passes ~400 MB,
-  lower `PROGRAM_YEARS` to 1 when copying, or move to Supabase Pro.
+  lower `PROGRAM_YEARS` to 2 when copying, or move to Supabase Pro.

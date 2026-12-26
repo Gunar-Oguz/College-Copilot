@@ -6,12 +6,14 @@
 # - Copies every data table (schools, IPEDS, careers, scores, ...). Accounts, saved schools, notes,
 #   reviews, plans, usage counts and logs are NOT copied and never touched on the target: the app
 #   creates those tables itself on first start, so running this again later only refreshes the data.
-# - programs (the biggest table) is copied for the most recent PROGRAM_YEARS years only (default 2),
-#   which keeps the database well under Supabase's free 500 MB. schools keeps every year.
+# - programs (the biggest table) is copied for the most recent PROGRAM_YEARS years only (default 4, so
+#   trend questions about programs work). Measured Dec 2026: 4 years = 842k rows, ~150-165 MB with
+#   indexes; with the other data tables (~100 MB) the database is ~270 MB of Supabase's free 500 MB.
+#   5 years would be ~310 MB. schools keeps every year.
 #
 # Options (environment variables):
 #   SOURCE_DATABASE_URL  default: postgresql:///collegecopilot (your local database)
-#   PROGRAM_YEARS        default: 2
+#   PROGRAM_YEARS        default: 4 (use 2 if the database ever nears 400 MB)
 #   PG_BIN               folder with pg_dump/pg_restore/psql matching your local server's major version
 set -euo pipefail
 
@@ -21,7 +23,11 @@ if [[ -z "$TARGET" ]]; then
   exit 1
 fi
 SOURCE="${SOURCE_DATABASE_URL:-postgresql:///collegecopilot}"
-PROGRAM_YEARS="${PROGRAM_YEARS:-2}"
+PROGRAM_YEARS="${PROGRAM_YEARS:-4}"
+if ! [[ "$PROGRAM_YEARS" =~ ^[1-9][0-9]*$ ]]; then
+  echo "PROGRAM_YEARS must be a positive whole number, got: $PROGRAM_YEARS" >&2
+  exit 1
+fi
 
 if [[ -z "${PG_BIN:-}" ]]; then
   major=$(psql "$SOURCE" -Atc "SHOW server_version_num" | cut -c1-2)
