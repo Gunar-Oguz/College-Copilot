@@ -106,7 +106,13 @@ Every column has a database comment (shown to the planner). Main points:
 - Coverage is 147 of the 500 largest; mostly selective private colleges and large public universities. Many colleges
   post the CDS only as web pages or images, or not at all; those are not covered.
 - A school's CDS can legitimately differ from IPEDS (different counting date); those schools were dropped rather than guessed.
-- The CDS is self-reported by each college; we copy it, we do not audit it.
+- The CDS is self-reported by each college; we copy it, we do not audit it. A few files are internally
+  inconsistent (for example Harvard 2025-26 reports more first-years with need fully met than with aid); the value is
+  stored as printed.
+- Aid year: section H2 describes the aid cohort the school chose to report, usually the fall before the CDS year
+  (Fall 2024 in most 2025-26 files), sometimes the same fall. Say "2025-26 Common Data Set", not "2025-26 aid".
+- Colleges that post the CDS section by section: `source_url` is the first file of the set (for example Carnegie
+  Mellon's section A file), not always the file that holds the value. See docs/data/AUDIT_CDS.md.
 
 ## Refresh (yearly)
 

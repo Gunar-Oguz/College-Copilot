@@ -122,6 +122,8 @@ def good_row(**changes):
 
 @pytest.mark.parametrize("changes", [
     {"source_url": "https://www.collegeboard.org/cds.pdf"},
+    {"source_url": "https://edu.example.com/cds.pdf"},
+    {"source_url": "https://ir.example.edu.example.com/cds.pdf"},
     {"admits_total": 101},
     {"rank_top_tenth_pct": 120.0},
     {"gpa_average": 6.0},
@@ -161,3 +163,11 @@ def test_is_document():
     assert check_urls.is_document(b"%PDF-1.7")
     assert check_urls.is_document(b"PK\x03\x04")
     assert not check_urls.is_document(b"<html>")
+
+
+def test_loader_refuses_a_shrunken_build(monkeypatch):
+    # An almost empty CSV must not replace the tables (nothing touches the database before this check).
+    monkeypatch.setattr(load_cds, "read_rows", lambda path, columns: [()] * 3)
+    monkeypatch.setattr(load_cds, "get_db_connection", lambda: pytest.fail("database must not be opened"))
+    with pytest.raises(SystemExit):
+        load_cds.main()

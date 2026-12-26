@@ -17,6 +17,7 @@ Usage (from backend/):
 
 import csv
 from datetime import date
+from urllib.parse import urlparse
 
 from dotenv import load_dotenv
 
@@ -24,6 +25,10 @@ from database import get_db_connection
 from source_data import DATA_DIR, ROOT_DIR, replace_table
 
 load_dotenv(ROOT_DIR / ".env")
+
+# A refresh that yields far fewer rows than the 147 loaded in December 2026 means the build went wrong:
+# refuse to replace the tables rather than silently shrink them.
+MIN_ROWS = 100
 
 ADMISSIONS_CSV = DATA_DIR / "cds_admissions.csv"
 AID_CSV = DATA_DIR / "cds_aid.csv"
@@ -191,7 +196,7 @@ AID_COLUMNS = (
         (
             "pct_ftfy_need_aid",
             "NUMERIC",
-            "need_aid_awarded_ftfy / degree_seeking_ftfy * 100: percent of first-time full-time first-years awarded need-based aid. The CDS has no 'any aid' total (it also excludes merit aid to students without need); use IPEDS for that",
+            "need_aid_awarded_ftfy / degree_seeking_ftfy * 100: percent of first-time full-time first-years who had financial need and were awarded any aid (H2 row D / row A). The CDS has no 'any aid' total (it also excludes merit aid to students without need); use IPEDS for that",
         ),
         (
             "pct_ftfy_merit_aid_no_need",
@@ -241,7 +246,7 @@ def check_row(row: dict, where: str) -> None:
     sid = row["school_id"]
     if not row.get("source_url", "").startswith("https://") and not row.get("source_url", "").startswith("http://"):
         raise ValueError(f"{where}: school {sid} has no source URL")
-    if ".edu" not in row["source_url"].split("/")[2]:
+    if not (urlparse(row["source_url"]).hostname or "").endswith(".edu"):
         raise ValueError(f"{where}: school {sid} source is not a .edu site")
     for name, value in row.items():
         if value is None or isinstance(value, (str, date)):
@@ -274,6 +279,11 @@ def year_range(rows, columns) -> str:
 def main():
     admissions = read_rows(ADMISSIONS_CSV, ADMISSIONS_COLUMNS)
     aid = read_rows(AID_CSV, AID_COLUMNS)
+    if len(admissions) < MIN_ROWS or len(aid) < MIN_ROWS:
+        raise SystemExit(
+            f"Refusing to load: only {len(admissions)} admissions / {len(aid)} aid rows (expected at least {MIN_ROWS}); "
+            "check the CDS build before replacing the tables"
+        )
     with get_db_connection() as conn:
         replace_table(
             conn,
@@ -297,7 +307,9 @@ def main():
             aid,
             "Common Data Set financial aid detail (section H2/H2A) for the same colleges: percent of need met, "
             "average aid package, average need-based grant, merit (non-need) aid recipients and average award, for "
-            "first-time full-time first-years (_ftfy) and all full-time undergraduates (_ft). One row per school.",
+            "first-time full-time first-years (_ftfy) and all full-time undergraduates (_ft). One row per school. "
+            "cds_year is the CDS edition; the H2 figures describe the aid cohort the school chose to report, "
+            "usually the fall before it (e.g. Fall 2024 in a 2025-26 CDS), sometimes the same fall.",
             {
                 "name": "Common Data Set, published by each college (institutional research office)",
                 "url": "https://commondataset.org/",
