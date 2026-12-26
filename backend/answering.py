@@ -16,7 +16,8 @@ from pydantic import BaseModel
 from database import MAX_ROWS, execute_sql, get_data_sources, get_latest_year
 from guardrails import (QUICK_REPLIES, VAGUE_MESSAGE, aid_note, check_answer, ranking_basis,
                         schools_named_in)
-from planner import MODEL, new_client, plan_answer
+from claude_models import default_model, effort_options, refused, response_text
+from planner import add_usage, new_client, plan_answer
 from presentation import attribution_problems, build_blocks, deadline_passed, unsupported_numbers
 from school_profile import school_basics
 
@@ -62,7 +63,8 @@ RULES:
 - If values the question needs are null, say they are not reported, but only when that exact column is null.
   Common Data Set waitlists: waitlist_offered = offered a spot, waitlist_accepted = accepted a spot on the list,
   waitlist_admitted = admitted from the waitlist (came off it).
-- Write numbers as digits. Never say "ranked", "#1" or "number one" (say "top by" the measure), and never
+- Write numbers as digits, counts too ("5 schools", never "five schools"). Never say "ranked", "#1" or
+  "number one" (say "top by" the measure), and never
   say "after graduation" or "starting salary": earnings are measured from when students started college.
   The one exception: y1_, y5_ and y10_earnings columns are Census PSEO earnings 1, 5 and 10 years after
   graduation in 2023 dollars; for those say "after graduation" and "2023 dollars".
@@ -173,8 +175,12 @@ def unique_rows(rows: list[dict]) -> list[dict]:
     return out
 
 
+SUMMARY_MAX_TOKENS = 1500
+SUMMARY_EFFORT = "low"
+
+
 def write_summary(question: str, rows: list[dict], context: str, order: str | None = None,
-                  capped: int | None = None) -> str:
+                  capped: int | None = None, stats: dict | None = None) -> str:
     """Claude's summary if every number in it is in the data and credited to the right school.
 
     A summary that fails is regenerated once with the problems listed; if that fails too, a plain
@@ -195,18 +201,32 @@ def write_summary(question: str, rows: list[dict], context: str, order: str | No
     }]
     aliases = school_aliases(rows)
     for attempt in range(2):
+        model = default_model()
+        # Newer models think first (counted in max_tokens), so the cap leaves room; low effort keeps it short.
         message = _get_client().messages.create(
-            model=MODEL, max_tokens=300, system=SUMMARY_SYSTEM_PROMPT, messages=messages)
+            model=model, max_tokens=SUMMARY_MAX_TOKENS, system=SUMMARY_SYSTEM_PROMPT, messages=messages,
+            **effort_options(model, SUMMARY_EFFORT))
+        if stats is not None:
+            stats["calls"] = stats.get("calls", 0) + 1
+            add_usage(stats.setdefault("usage", {}), getattr(message, "usage", None))
+        if refused(message):
+            if stats is not None:
+                stats["refused"] = True
+            break
         # Keep only the first paragraph: the data is shown below, so a table or list is redundant.
-        summary = message.content[0].text.strip().split("\n\n")[0].strip()
-        problems = count_claim_problems(summary, question, capped) or \
+        summary = response_text(message).split("\n\n")[0].strip()
+        problems = (["no summary text"] if not summary else []) or count_claim_problems(summary, question, capped) or \
             summary_problems(summary, rows, f"{question} {context}", aliases)
         if not problems:
+            if stats is not None:
+                stats["outcome"] = "passed_first" if attempt == 0 else "passed_retry"
             return summary
         logger.warning("Summary rejected (attempt %d): %s | %s", attempt + 1, problems, summary)
         messages += [{"role": "assistant", "content": summary},
                      {"role": "user", "content": "That summary has errors: " + "; ".join(problems)
                       + ". Rewrite it from the data, naming the school next to each number."}]
+    if stats is not None:
+        stats["outcome"] = "fallback"
     return fallback_summary(rows, capped)
 
 
@@ -329,9 +349,13 @@ def memory_of(response: AskResponse, rows: list[dict]) -> str:
     return text
 
 
-def answer_question(question: str, history: list[dict] | None = None) -> tuple[AskResponse, list[dict], str]:
-    """The answer, the rows behind it, and the SQL or tool call that produced them."""
-    answer = plan_answer(question, history)
+def answer_question(question: str, history: list[dict] | None = None, summary_stats: dict | None = None,
+                    plan=None) -> tuple[AskResponse, list[dict], str]:
+    """The answer, the rows behind it, and the SQL or tool call that produced them.
+
+    plan: an Answer already planned (the evals reuse theirs); summary_stats collects the summary's guardrail outcome.
+    """
+    answer = plan or plan_answer(question, history)
     logger.info("Plan: kind=%s, %d tool calls", answer.kind, len(answer.trace))  # not the trace: it quotes the question
     trace = "\n".join(answer.trace)
     if answer.kind == "cannot_answer":
@@ -355,7 +379,7 @@ def answer_question(question: str, history: list[dict] | None = None) -> tuple[A
     # Only the question and the source line may supply numbers; the SQL (LIMIT 10, thresholds) may not.
     summary_rows = [{**r, "deadline_passed": deadline_passed(r["deadline_date"])} if r.get("deadline_date") else r
                     for r in rows]
-    summary = write_summary(asked, summary_rows, source, ranking_basis(answer.source), capped)
+    summary = write_summary(asked, summary_rows, source, ranking_basis(answer.source), capped, summary_stats)
     if note := aid_note(asked, rows, summary):
         notes.append(note)
     notes += source_notes(answer.source, rows)
