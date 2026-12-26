@@ -8,7 +8,7 @@ adds notes when a "ranking" was asked for, or when fewer results came back than 
 
 import re
 
-from database import execute_sql
+from database import DB_ERRORS, database_token, execute_sql
 from presentation import column_meta
 from school_lookup import resolve_school
 
@@ -77,6 +77,24 @@ COLLEGES_HINT = (
     "This question asks about colleges: when listing or ranking schools, add schools.highest_degree >= 3 "
     "(bachelor's-granting; leaves out vocational, certificate-only and community college programs)."
 )
+# SAT/ACT score ranges and test policies live in ipeds_admissions; schools.sat_average is only an average.
+TEST_SCORES_RE = re.compile(
+    r"\b(?:sat|act)\b.{0,40}\b(?:range|ranges|percentile|25th|75th|middle\s+50|mid[- ]?50|scores?\s+of\s+admitted)"
+    r"|\b(?:range|percentile|25th|75th|middle\s+50|mid[- ]?50)\b.{0,40}\b(?:sat|act)\b"
+    r"|\b(?:sat|act)\b.{0,30}\badmitted\b"
+    r"|test[- ]optional|test[- ]blind|test[- ]free|test(?:ing)?[- ]polic|\b(?:require|requires|required|submit)\b"
+    r".{0,20}\b(?:sat|act|test\s+scores?)\b|\bsat\s+math\b|\bsat\s+(?:reading|verbal|ebrw)\b",
+    re.IGNORECASE,
+)
+TEST_SCORES_HINT = (
+    "This question is about SAT/ACT score ranges or test policy: use ipeds_admissions joined with "
+    "ipeds_admissions.school_id = schools.id (sat_reading_25th/75th, sat_math_25th/75th, act_composite_25th/75th, "
+    "test_score_policy), not schools.sat_average. Test optional = test_score_policy 'Considered but not required'; "
+    "test blind (scores not considered) = 'Not considered'; required = 'Required'. A composite SAT range is "
+    "reading + math at the same percentile."
+)
+PROGRAMS_GAP_NOTE = ("Program data has no {gap} year (it isn't in the federal files we load), so this trend "
+                     "goes straight from {before} to {after}.")
 NON_DEGREE_NOTE = "Left out {n} vocational or community college program{s}, since you asked about colleges."
 RANKING_NOTE = "There's no official ranking in this data, so results are ordered by {basis}."
 SCORE_NOTE = ("Ranked by the CollegeCopilot Score: 40% graduation rate, 30% median earnings, "
@@ -139,6 +157,8 @@ def is_vague(question: str) -> bool:
 def question_hints(question: str) -> str:
     """Scope instructions for the planner, decided from the question's wording."""
     hints = [AID_HINT] if _asks_about_aid(question) else []
+    if TEST_SCORES_RE.search(question):
+        hints.append(TEST_SCORES_HINT)
     if AGGREGATE_RE.search(question):
         return "\n".join(hints)
     if UNIVERSITY_RE.search(question) and SCHOOLS_MEASURE_RE.search(question):
@@ -146,6 +166,71 @@ def question_hints(question: str) -> str:
     elif COLLEGES_RE.search(question):
         hints.append(COLLEGES_HINT)
     return "\n".join(hints)
+
+
+# ---------- Years with program data ----------
+# programs (College Scorecard field of study) has no 2023-24 file; production keeps 2020-21, 2021-22, 2022-23 and
+# 2024-25. The years come from the database, so these rules follow whatever is loaded.
+
+YEAR_LITERAL_RE = re.compile(r"'(\d{4}-\d{2})'")
+_programs_years: dict[str, list[str]] = {}
+
+
+def programs_years() -> list[str]:
+    """Academic years present in programs, oldest first (cached per database)."""
+    token = database_token()
+    if token not in _programs_years:
+        try:
+            rows = execute_sql("SELECT DISTINCT year FROM programs ORDER BY year")
+        except DB_ERRORS:
+            return []
+        _programs_years[token] = [r["year"] for r in rows if r["year"]]
+    return _programs_years[token]
+
+
+def _next_year(year: str) -> str:
+    start = int(year[:4]) + 1
+    return f"{start}-{(start + 1) % 100:02d}"
+
+
+def missing_programs_years(years: list[str] | None = None) -> list[str]:
+    """Years between the first and last programs year that have no rows, e.g. ['2023-24']."""
+    years = sorted(programs_years() if years is None else years)
+    missing = []
+    for before, after in zip(years, years[1:]):
+        year = _next_year(before)
+        while year < after:
+            missing.append(year)
+            year = _next_year(year)
+    return missing
+
+
+def missing_programs_year_error(sql: str) -> str | None:
+    """An error for the planner when a programs query asks for a year with no program data."""
+    if not re.search(r"\bprograms\b", sql, re.IGNORECASE):
+        return None
+    available = programs_years()
+    asked = sorted({y for y in YEAR_LITERAL_RE.findall(sql) if available and y not in available})
+    if not asked:
+        return None
+    return (f"programs has no rows for {', '.join(asked)}. Years with program data: {', '.join(available)}. "
+            "If the question is only about a missing year, submit cannot_answer. For a trend, use the years that "
+            "exist and select programs.year.")
+
+
+def programs_gap_note(rows: list[dict], sql: str) -> str | None:
+    """A note when a programs trend spans a missing year (so the jump isn't read as one year's change)."""
+    if not rows or "year" not in rows[0] or not re.search(r"\bprograms\b", sql, re.IGNORECASE):
+        return None
+    shown = sorted({r["year"] for r in rows if isinstance(r.get("year"), str)})
+    if len(shown) < 2:
+        return None
+    for gap in missing_programs_years():
+        before = [y for y in shown if y < gap]
+        after = [y for y in shown if y > gap]
+        if before and after:
+            return PROGRAMS_GAP_NOTE.format(gap=gap, before=before[-1], after=after[0])
+    return None
 
 
 def requested_count(question: str) -> int | None:
@@ -202,6 +287,9 @@ def check_answer(question: str, rows: list[dict], sql: str) -> tuple[list[dict],
         one = len(rows) == 1
         notes.append(FEWER_NOTE.format(count=len(rows), s="" if one else "s", verb="matches" if one else "match",
                                        requested=requested))
+
+    if gap := programs_gap_note(rows, sql):
+        notes.append(gap)
 
     if len(rows) > 1 and RANKING_RE.search(question):
         basis = ranking_basis(sql)

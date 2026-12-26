@@ -14,6 +14,7 @@ RUN useradd --create-home --uid 10001 app
 USER app
 
 EXPOSE 8000
-# --proxy-headers: trust the host's HTTPS proxy so redirects and links use https://
-# --no-access-log: access lines pair visitors' IP addresses with what they did; errors are still logged
-CMD ["sh", "-c", "uvicorn main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*' --timeout-keep-alive 30 --no-access-log"]
+# serve.py runs uvicorn with WEB_CONCURRENCY worker processes (default from the container's memory:
+# 3 on 2 GB, 1 on 512 MB), behind the host's HTTPS proxy, without access logs (they pair visitors' IPs
+# with what they did; errors are still logged).
+CMD ["python", "serve.py"]

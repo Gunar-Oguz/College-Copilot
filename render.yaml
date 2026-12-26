@@ -1,6 +1,8 @@
 # Render Blueprint for CollegeCopilot. See docs/LAUNCH.md for the step-by-step launch guide.
 # Cost: the Starter web service (always on, no cold starts). The database is Supabase's free
 # Postgres (DATABASE_URL below), so there is no Render database on this blueprint.
+# For ~1,000 users, switch plan to standard (2 GB, $25/month; a cloud/owner decision): the server
+# (backend/serve.py) then starts 3 workers by itself; on starter it runs 1. WEB_CONCURRENCY overrides.
 services:
   - type: web
     name: collegecopilot
@@ -42,11 +44,16 @@ services:
         generateValue: true
       - key: CLIENT_IP_HEADER   # Render runs behind Cloudflare, which sets this header itself
         value: cf-connecting-ip
-      - key: FREE_QUESTIONS_DAILY_CAP   # budget guard: free AI questions per day, all visitors together
-        value: "25"                     # ~$0.01 each, so at most ~$8/month; raise it as Pro revenue comes in
+      # FREE_QUESTIONS_DAILY_CAP (free AI questions per day, all visitors together) is not set here on
+      # purpose: the launch default (100/day, ~$30/month at most) lives in backend/plans.py. To change it,
+      # add the variable in the Render dashboard (0 = no cap).
+      - key: REDIS_URL          # optional: Upstash Redis (free tier) rediss:// URL, shares rate limits across workers
+        sync: false
       - key: ANON_QUESTIONS_DAILY_CAP   # of those, questions from signed-out visitors (all together) per day;
         value: "10"                     # past it they're asked to sign in free to keep asking
       - key: RETENTION_CLEANUP  # deletes old question logs, feedback and counts daily (see privacy policy)
         value: "on"
-      - key: DB_POOL_SIZE
-        value: "8"
+      - key: DB_POOL_SIZE       # idle connections kept per worker
+        value: "4"
+      - key: DB_POOL_MAX        # connections open at once per worker; workers x this must stay under
+        value: "4"              # Supabase's session pooler limit (15), see backend/database.py

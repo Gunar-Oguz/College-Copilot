@@ -5,11 +5,10 @@ import logging
 import os
 import re
 import secrets
-import threading
 import time
-from collections import deque
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Annotated, Literal
 from urllib.parse import quote
 
 import anthropic
@@ -28,10 +27,12 @@ import accounts
 import admin_page
 import app_logs
 import billing
+import counters
 import moderation
 import photos
 import plans
 import pro_features
+import school_list
 import stripe
 import user_data
 from answering import (  # noqa: F401 (re-exported: tests and evals use main.<name>)
@@ -44,7 +45,7 @@ from answering import (  # noqa: F401 (re-exported: tests and evals use main.<na
     memory_of,
     vague_response,
 )
-from database import ensure_planner_role, execute_sql, get_latest_year, restrict_public_api
+from database import ensure_planner_role, execute_sql, get_latest_year, restrict_public_api, startup_lock
 from guardrails import SUPPORT_MESSAGE, VAGUE_MESSAGE, is_crisis, is_vague  # noqa: F401
 from school_profile import compare_schools, school_basics, school_profile, search_schools
 
@@ -80,17 +81,18 @@ if os.getenv("SENTRY_DSN"):  # optional error alerts (Sentry's free plan is enou
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    try:
-        user_data.ensure_user_tables()
-        app_logs.ensure_log_tables()
-        photos.ensure_photo_table()
-        plans.ensure_plan_tables()
-        pro_features.ensure_pro_tables()
-        accounts.ensure_account_tables()
-        restrict_public_api()
-    except psycopg2.Error as e:
-        logger.error("Could not create user or log tables: %s", e)
-    ensure_planner_role()  # after the tables exist, so the app tables are left out of its grants
+    with startup_lock():  # several workers start at once: one sets up the tables at a time
+        try:
+            user_data.ensure_user_tables()
+            app_logs.ensure_log_tables()
+            photos.ensure_photo_table()
+            plans.ensure_plan_tables()
+            pro_features.ensure_pro_tables()
+            accounts.ensure_account_tables()
+            restrict_public_api()
+        except psycopg2.Error as e:
+            logger.error("Could not create user or log tables: %s", e)
+        ensure_planner_role()  # after the tables exist, so the app tables are left out of its grants
     stop_cleanup = accounts.start_cleanup_thread()  # retention: daily, from startup
     yield
     if stop_cleanup:
@@ -150,33 +152,28 @@ async def security_headers(request: Request, call_next):
 
 
 class RateLimiter:
-    """At most `limit` requests per key in any `window`-second span (in memory, per server process)."""
+    """At most `limit` requests per key in any `window`-second span.
 
-    def __init__(self, limit: int, window: float = 60.0):
+    Counted in counters.get_store(): shared by every worker through Redis when REDIS_URL is set, else in
+    this process's memory. Pass `store` to use a private store (tests).
+    """
+
+    def __init__(self, limit: int, window: float = 60.0, store: counters.CounterStore | None = None):
         self.limit = limit
         self.window = window
-        self._hits: dict[str, deque] = {}
-        self._lock = threading.Lock()
+        self._store = store
+
+    @property
+    def store(self) -> counters.CounterStore:
+        return self._store or counters.get_store()
 
     def allow(self, key: str, limit: int | None = None) -> bool:
         limit = self.limit if limit is None else limit
-        if limit <= 0:  # 0 turns the limit off
-            return True
-        now = time.monotonic()
-        with self._lock:
-            if len(self._hits) > 10000:  # forget visitors who have gone quiet
-                self._hits = {k: q for k, q in self._hits.items() if q and q[-1] > now - self.window}
-            hits = self._hits.setdefault(key, deque())
-            while hits and hits[0] <= now - self.window:
-                hits.popleft()
-            if len(hits) >= limit:
-                return False
-            hits.append(now)
-            return True
+        # The window is part of the key, so limiters with different windows never share counts.
+        return self.store.allow(f"w{self.window:g}:{key}", limit, self.window)
 
     def clear(self) -> None:
-        with self._lock:
-            self._hits.clear()
+        self.store.clear()
 
 
 rate_limiter = RateLimiter(int(os.getenv("RATE_LIMIT_PER_MINUTE", "20")))
@@ -746,6 +743,47 @@ def my_fit(unitid: int, authorization: str | None = Header(default=None)):
             facts["summary"] = None
     facts["profile_complete"] = any(profile.get(k) for k in ("sat", "act", "family_income", "intended_major"))
     return facts
+
+
+class SchoolListRequest(BaseModel):
+    """A student profile for the reach / match / safety list. Every field is optional."""
+    gpa: float | None = Field(default=None, ge=0, le=5)  # accepted, but not used: no public data has GPAs
+    sat: int | None = Field(default=None, ge=400, le=1600)
+    act: int | None = Field(default=None, ge=1, le=36)
+    intended_major: str | None = Field(default=None, max_length=100)
+    home_zip: str | None = Field(default=None, pattern=r"^\d{5}$")
+    home_state: str | None = Field(default=None, pattern=r"^[A-Za-z]{2}$")
+    states: list[Annotated[str, Field(pattern=r"^[A-Za-z]{2}$")]] = Field(default=[], max_length=15)
+    max_distance_miles: int | None = Field(default=None, ge=1, le=3000)
+    budget: int | None = Field(default=None, ge=0, le=1_000_000)  # yearly net price the family can pay
+    family_income: int | None = Field(default=None, ge=0, le=10_000_000)
+    ownership: Literal["any", "public", "private", "private_nonprofit"] = "any"
+    size: Literal["any", "small", "medium", "large"] = "any"
+    test_optional: bool = False  # only schools that don't require SAT/ACT scores
+    per_category: int | None = Field(default=None, ge=1, le=plans.PRO_LIST_PER_CATEGORY_MAX)  # Pro only
+
+
+@app.post("/me/school-list")
+def my_school_list(request: SchoolListRequest, http: Request, authorization: str | None = Header(default=None)):
+    """Reach / match / safety schools for a student profile, from data only (no AI, no daily question used).
+
+    Free: plans.FREE_LIST_PER_CATEGORY schools per group; Pro: per_category (default
+    plans.PRO_LIST_PER_CATEGORY). The rules are in backend/school_list.py and docs/SCHOOL_LISTS.md.
+    """
+    _rate_limit(http, "lists")
+    user_id = _user_id(authorization)
+    pro = plans.is_pro(user_id)
+    per_category = (request.per_category or plans.PRO_LIST_PER_CATEGORY) if pro else plans.FREE_LIST_PER_CATEGORY
+    profile = request.model_dump()
+    profile["home_state"] = (profile["home_state"] or "").upper() or None
+    profile["states"] = [s.upper() for s in profile["states"]]
+    profile["intended_major"] = (profile["intended_major"] or "").strip() or None
+    try:
+        result = school_list.build_school_list(profile, per_category)
+    except school_list.ListError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    more = any(result["available"][c] > per_category for c in school_list.CATEGORIES)
+    return {**result, "plan": "pro" if pro else "free", "upgrade": bool(more and not pro)}
 
 
 @app.get("/me/checklist/{unitid}")

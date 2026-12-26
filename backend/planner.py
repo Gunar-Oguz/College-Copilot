@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 import anthropic
 
 from database import DB_ERRORS, UnsafeQueryError, get_latest_year, get_schema, run_readonly_query
-from guardrails import question_hints
+from guardrails import missing_programs_year_error, programs_years, question_hints, requested_count
 from locations import resolve_location
 from school_lookup import resolve_school
 from similar_schools import find_similar_schools
@@ -68,6 +68,11 @@ COLUMN_NOTES = """
   breakdowns (by race/gender/Pell, 4-year rates, room and board, endowment, faculty, test policy,
   crime, athletics, mobility, careers, ...).
 - school_designations has one row per (school, designation); to require two designations join it twice.
+- SAT/ACT score ranges and test policy come from ipeds_admissions (one row per school): sat_reading_25th/75th,
+  sat_math_25th/75th, act_composite_25th/75th (25th and 75th percentiles, the "middle 50%"), and
+  test_score_policy: 'Required', 'Considered but not required' (= test optional) or 'Not considered'
+  (= test blind). A composite SAT range is reading + math at the same percentile. schools.sat_average and
+  schools.act_median are only for "average SAT/ACT" questions.
 
 VOCABULARY (how to sort when the question uses these words and names no other measure):
 - "top ranked", "best", "top universities/colleges", "highest ranked": use our CollegeCopilot Score:
@@ -234,15 +239,20 @@ def net_price_column(family_income: float) -> dict:
     raise AssertionError("unreachable")
 
 
-def build_prompt(schema: str, latest_year: str) -> str:
+def build_prompt(schema: str, latest_year: str, program_years: list[str] | None = None) -> str:
     """System prompt: the same for every question, so it is cached."""
+    years_note = ""
+    if program_years:
+        years_note = (f"\n- programs has rows only for these years: {', '.join(program_years)}. For a programs "
+                      "trend, use those years and select programs.year; a question only about another year "
+                      "can't be answered from programs (submit cannot_answer).")
     return f"""Find the data that answers a question about U.S. colleges.
 
 SCHEMA:
 {schema}
 
 COLUMN NOTES:
-{COLUMN_NOTES}
+{COLUMN_NOTES}{years_note}
 
 RULES:
 - For every specific school named in the question, call resolve_school and use the returned ids
@@ -284,10 +294,11 @@ Finish by calling submit_answer."""  # noqa: E501
 class _Session:
     """Runs tool calls for one question and keeps their results by id."""
 
-    def __init__(self):
+    def __init__(self, question: str = ""):
         self.results: dict[str, tuple[str, list[dict]]] = {}
         self.trace: list[str] = []
         self.school_ids: list[int] = []
+        self.requested = requested_count(question) if question else None  # "5 schools like X"
 
     def _store(self, source: str, rows: list[dict]) -> str:
         result_id = f"r{len(self.results) + 1}"
@@ -312,9 +323,13 @@ class _Session:
             if name == "net_price_column":
                 return json.dumps(net_price_column(float(args["family_income"])))
             if name == "find_similar_schools":
+                if self.requested and self.requested <= 25:  # the number asked for, not the model's guess
+                    args = {**args, "limit": self.requested}
                 rows = find_similar_schools(**args)
                 return self._store(f"find_similar_schools({json.dumps(args)})", rows)
             if name == "run_query":
+                if error := missing_programs_year_error(args["sql"]):
+                    return json.dumps({"error": error})
                 rows = run_readonly_query(args["sql"])
                 # Schools need their id (for Save buttons and source checks).
                 if rows and "name" in rows[0] and not {"id", "school_id"} & rows[0].keys():
@@ -374,10 +389,10 @@ def plan_answer(question: str, history: list[dict] | None = None) -> Answer:
 
 
 def _plan(question: str, history: list[dict] | None, usage: dict) -> Answer:
-    session = _Session()
+    session = _Session(question)
     system = [{
         "type": "text",
-        "text": build_prompt(get_schema(), get_latest_year()),
+        "text": build_prompt(get_schema(), get_latest_year(), programs_years()),
         # 1h: at launch traffic, questions are often more than 5 minutes apart, and rewriting the cached
         # instructions for each one would cost about 3x more than reading them.
         "cache_control": {"type": "ephemeral", "ttl": os.getenv("PROMPT_CACHE_TTL", "1h")},

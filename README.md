@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Gunar-Oguz/College-Copilot/actions/workflows/ci.yml/badge.svg)](https://github.com/Gunar-Oguz/College-Copilot/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.11%20%7C%203.13-blue)
-![Tests](https://img.shields.io/badge/tests-331%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-572%20passing-brightgreen)
 ![Ruff](https://img.shields.io/badge/lint-ruff-261230)
 
 An AI college-search assistant for admissions counselors. You ask about U.S. colleges in plain
@@ -36,6 +36,9 @@ every number from the result rows.
 - **Clarifying questions** when a name is ambiguous ("UW": Washington or Wisconsin?), quick replies
   for vague questions, and honest "I don't know" answers with what *is* known about the school.
 - **CollegeCopilot Score**: a transparent ranking of about 3,100 degree-granting colleges.
+- **Personalized school lists** (full app): reach / match / safety schools for a student's scores, major,
+  distance, budget and preferences, placed by documented rules from admission rates, SAT/ACT ranges and net
+  prices, with a reason for each school and no AI involved ([docs/SCHOOL_LISTS.md](docs/SCHOOL_LISTS.md)).
 - **Demo limits and plans**: 5 questions per approved visitor per day, shown in the sidebar
   ("3 of 5 questions left"). When they run out, a Free vs Pro ($9/month) plan view replaces the chat
   input. Payments are not connected in the demo, so "Upgrade to Pro — coming soon" explains that and
@@ -106,9 +109,10 @@ placeholders and translated for DuckDB.
 
 ## Evaluation
 
-Two suites call the real model: `evals/run_eval.py` (70 questions with ground-truth SQL: lookups,
+Two suites call the real model: `evals/run_eval.py` (76 questions with ground-truth SQL: lookups,
 rankings, counts, net price by income, comparisons, aggregates, majors, trends, ambiguous names,
-similar schools, ZIP/city distance, the extra sources, and questions it must refuse) and
+similar schools, ZIP/city distance, the extra sources, SAT/ACT ranges and test policy, and questions it
+must refuse) and
 `backend/evals.py` (30 end-to-end behavior checks). The ground truth always comes from PostgreSQL;
 `--backend duckdb` runs the planner on the demo database, so the two backends are compared on the
 same questions and the same truth.
@@ -137,6 +141,19 @@ Five of those shared failures were stale ground truth, not wrong answers: since 
 "schools" or "colleges" are limited to bachelor's-granting institutions (`highest_degree >= 3`), and
 those truth queries still counted every institution. They now follow the rule. Each 70-question run
 costs about $0.50 in planner tokens.
+
+**Routing fixes, measured 2026-12-25** (DuckDB exported from the local PostgreSQL, Claude Haiku 4.5, 76
+questions: the 70 above plus 6 new ones on SAT/ACT ranges, test-optional counts and programs years):
+
+| | Before | After |
+|---|---|---|
+| `evals/run_eval.py`, 76 questions | 74 / 76 (97%) | **76 / 76 (100%)** |
+
+The two fixed failures: "5 schools like MIT but cheaper" returned 25 (the tool's limit now follows the number
+asked for), and "How many CS programs were reported in 2023-24?" answered 0 (programs has no 2023-24 file;
+queries for a missing programs year are now sent back to the planner, which says it can't answer, and
+trends across the gap get a note). Score-range and test-policy questions get a hint to use
+`ipeds_admissions` instead of `schools.sat_average`. Each run cost about $0.61.
 
 **Summary attribution, measured 2026-11-09.** Ten multi-school comparisons ("Compare UCLA, UC Berkeley
 and the University of Michigan on ...") were run twice through the whole pipeline with the real API.
@@ -172,7 +189,7 @@ summary that reached the UI was checked by hand against its rows: zero misattrib
 ```bash
 pip install -r requirements-dev.txt
 ruff check .
-python -m pytest            # 331 tests; PostgreSQL tests skip when no database is reachable
+python -m pytest            # 572 tests; PostgreSQL tests skip when no database is reachable
 ```
 
 - DuckDB backend tests run on a tiny synthetic database built in a temporary folder
@@ -334,7 +351,7 @@ python document_sources.py    # regenerate docs/DATA_SOURCES.md
 
 ```bash
 cd backend
-uvicorn main:app --reload --host 127.0.0.1 --port 8000
+uvicorn main:app --reload --host 127.0.0.1 --port 8000   # production runs python serve.py (several workers)
 ```
 
 Open **http://localhost:8000** for the landing page, or **/chat** for the chat. The API is on the same URL.
@@ -390,6 +407,7 @@ is robust to outliers, unlike min-max scaling; open-admission schools count as a
 | Saved schools | 3 | Unlimited |
 | Compare | 3 schools | 10 schools |
 | Reviews | Latest 2 per school | All |
+| Reach / match / safety school list | 2 schools per group | 5 per group (up to 10) |
 | Deadline calendar (.ics), CSV export, application checklists, "Why this school?" fit analysis | Locked | Included |
 
 - `plans.py`: `user_plans` (plan, Stripe ids, status, period end), `usage_tracking` (questions per user or
@@ -408,6 +426,8 @@ is robust to outliers, unlike min-max scaling; open-admission schools count as a
 - `pro_features.py`: application checklists (built from each school's deadlines and requirements), the
   student profile and fit analysis (deterministic checks plus a short AI summary that may only cite them),
   deadline calendar and CSV export.
+- `school_list.py`: reach / match / safety lists, `POST /me/school-list` (signed in; Free 2 per group, Pro 5-10).
+  Rules, request and response: [docs/SCHOOL_LISTS.md](docs/SCHOOL_LISTS.md).
 - Endpoints: `GET /api/subscription`, `POST /api/create-checkout-session`, `POST /api/billing-portal`,
   `POST /api/cancel-subscription`, `POST /api/webhook`; Pro-only endpoints answer 402 with
   `{"detail": {"message", "upgrade": true}}`, which the pages turn into an upgrade prompt.
@@ -478,14 +498,19 @@ Production settings (all optional locally):
 | `APP_URL` | Public URL: CORS, Stripe redirects, sitemap and share-image links |
 | `ADMIN_TOKEN` | Required for `/admin` in production (send it as `Authorization: Bearer ...`, or `?token=`) |
 | `CLIENT_IP_HEADER` | Header the host's edge proxy sets with the visitor IP (`cf-connecting-ip` on Render) |
-| `FREE_QUESTIONS_DAILY_CAP` | Free AI questions per day for all visitors together (budget guard; 0 = no cap) |
+| `FREE_QUESTIONS_DAILY_CAP` | **The budget dial**: free AI questions per day for all visitors together (launch default 100, about $30/month at most; 0 = no cap). Defined in `backend/plans.py` |
 | `ANON_QUESTIONS_DAILY_CAP` | Of those, questions from signed-out visitors together per day (default 10; past it they're asked to sign in free; 0 = no cap) |
 | `FREE_DAILY_QUESTIONS` | Free questions per person per day (default 10) |
 | `FEEDBACK_SECRET` | Signs the vote token `/ask` returns, which `/feedback` requires (falls back to `USAGE_SALT`) |
 | `RATE_LIMIT_PER_MINUTE` | Requests per IP per minute to `/ask`, `/feedback`, school, search, compare and review writes (default 20; search gets 3x; 0 = off) |
 | `SUPPORT_EMAIL` | Contact address shown on the Terms and Privacy pages |
 | `SENTRY_DSN` | Error alerts |
-| `DB_POOL_SIZE` | Database connections kept open for reuse (default 8) |
+| `DB_POOL_SIZE` | Database connections kept open for reuse, per worker (default 8; 4 in `render.yaml`) |
+| `DB_POOL_MAX` | Database connections open at once per worker; more requests wait (default 10; 4 in `render.yaml`). Keep workers x this under the database's limit |
+| `DB_POOL_TIMEOUT` | Seconds a request waits for a database connection (default 10) |
+| `WEB_CONCURRENCY` | Server worker processes (default from the container's memory: 3 on 2 GB, 1 on 512 MB; see `backend/serve.py`) |
+| `REDIS_URL` | Optional Redis (Upstash free tier works) so rate limits are shared by all workers and survive redeploys; without it each worker counts in memory |
+| `AI_CONCURRENCY` | AI requests answered at once per worker (default 4; Pro first when busy) |
 | `PROMPT_CACHE_TTL` | How long Claude caches the planner instructions (default `1h`) |
 
 Also in production: security headers, `/robots.txt`, `/sitemap.xml` (every ranked school page),
