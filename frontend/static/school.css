@@ -281,3 +281,16 @@ details.checklist .progress { margin-left: auto; font-size: var(--fs-xs); color:
   header, .site-footer, .sec-nav, .hero-actions, .profile-side .side-card:not(.score-card), .skip-link { display: none !important; }
   .profile-sec { break-inside: avoid; box-shadow: none; }
 }
+
+/* Release v2: closed-school banner, Common Data Set admission factors */
+.closed-banner { display: flex; gap: var(--sp-3); align-items: flex-start; margin: var(--sp-4) 0 0; padding: var(--sp-4) var(--sp-5);
+  border-radius: var(--radius-lg, 12px); background: var(--negative-soft); color: var(--negative); border: 1px solid currentColor; }
+.closed-banner p { margin: 0 0 var(--sp-1); color: var(--text, inherit); }
+.closed-banner .closed-title { font-size: var(--fs-lg, 1.125rem); color: var(--negative); }
+.closed-banner .closed-icon svg { width: 24px; height: 24px; }
+.closed-banner .source-note { margin-top: var(--sp-2); }
+.factor-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px var(--sp-4); margin: 0 0 var(--sp-4); }
+.factor-list > div { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-2); padding: 6px 0; border-bottom: 1px solid var(--border, rgba(0,0,0,.08)); }
+.factor-list dt { font-size: var(--fs-sm); }
+.factor-list dd { margin: 0; }
+#sec-cds .stat-grid + .block-title, #sec-cds .rank-bars + .stat-grid { margin-top: var(--sp-4); }

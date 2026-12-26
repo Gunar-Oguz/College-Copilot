@@ -42,7 +42,7 @@ Within each group, schools are ordered by CollegeCopilot Score, then graduation 
 
 import re
 
-from database import execute_sql
+from database import execute_sql, table_exists
 from planner import INCOME_BRACKETS
 
 REACH, MATCH, SAFETY = "reach", "match", "safety"
@@ -103,6 +103,13 @@ def home_coordinates(zip_code: str) -> dict:
 
 # ---------- SQL ----------
 
+def _has_closed_table() -> bool:
+    try:
+        return table_exists("closed_schools")
+    except Exception:  # noqa: BLE001 - no table, no filter
+        return False
+
+
 def build_query(profile: dict) -> tuple[str, list]:
     """One SELECT returning every candidate school with the columns classify() and reasons need."""
     price_column, _ = income_column(profile.get("family_income"))
@@ -138,6 +145,8 @@ def build_query(profile: dict) -> tuple[str, list]:
         params += ids
     else:
         where.append("s.highest_degree >= 3")
+        if _has_closed_table():  # schools FSA lists as closed are never suggested (they stay findable elsewhere)
+            where.append("NOT EXISTS (SELECT 1 FROM closed_schools cl WHERE cl.school_id = s.id)")
     if profile.get("ownership") in OWNERSHIP:
         codes = OWNERSHIP[profile["ownership"]]
         where.append(f"s.ownership IN ({', '.join(['%s'] * len(codes))})")

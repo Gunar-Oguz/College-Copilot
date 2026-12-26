@@ -69,6 +69,75 @@ AID_HINT = (
     "out-of-state tuition too."
 )
 
+# Common Data Set (each college's own report): GPA, early decision/action, waitlists, class rank, admission factors,
+# transfer admissions and aid generosity (share of need met, merit aid).
+CDS_RE = re.compile(
+    r"\bgpas?\b|grade[- ]point|early\s+decision|early\s+action"
+    r"|\b(?:ed|ea|ed\s?ii|rea|scea)\b(?:\s+(?:admit|acceptance|rate))?"
+    r"|wait[- ]?list|class\s+rank|admissions?\s+factors?"
+    r"|(?:what|how)\s+(?:does|do)\s+.{0,40}\b(?:consider|value|look\s+at)\b"
+    r"|\blegacy\b|demonstrated\s+interest|\binterviews?\b|transfer\s+(?:admission|admit|acceptance|applicants?|students?)"
+    r"|\btransfers?\s+(?:in|into|to)\b|accept(?:s|ing)?\s+transfers?"
+    r"|need\s+met|meets?\s+(?:full|100%|all)\s+(?:demonstrated\s+)?need|full\s+need|percent(?:age)?\s+of\s+need"
+    r"|merit\s+(?:aid|scholarships?|awards?|money)|aid\s+packages?|need[- ]based\s+(?:grants?|aid)\s+average"
+    r"|average\s+(?:need[- ]based\s+)?(?:grant|aid\s+package)|common\s+data\s+set|\bcds\b",
+    re.IGNORECASE,
+)
+CDS_AID_RE = re.compile(r"need\s+met|meets?\s+(?:full|100%|all)|full\s+need|percent(?:age)?\s+of\s+need|merit"
+                        r"|aid\s+packages?"
+                        r"|average\s+(?:need[- ]based\s+)?(?:grant|aid)", re.IGNORECASE)
+CDS_HINT = (
+    "This question needs Common Data Set detail: use cds_admissions (GPA, early decision/action, waitlist, class rank, "
+    "factor_* admission factors, transfer_*) and/or cds_aid (pct_need_met_ftfy, avg_aid_package_ftfy, "
+    "avg_need_grant_ftfy, merit_recipients_ftfy, avg_merit_award_ftfy, pct_ftfy_merit_aid_no_need), joined with "
+    "school_id = schools.id and schools.year = the latest year. Always select the table's cds_year and source_url too. "
+    "Their *_pct / gpa_pct_* / pct_* columns are already 0-100. Compute rates as decimals, e.g. "
+    "round(ed_admits::numeric / NULLIF(ed_applicants, 0), 4) AS ed_admit_rate, "
+    "round(transfer_admits::numeric / NULLIF(transfer_applicants, 0), 4) AS transfer_admit_rate. Only about 170 "
+    "colleges have a row; for a named school without one, still run the query (it returns the school with NULLs) so "
+    "the answer says not reported."
+)
+PSEO_RE = re.compile(
+    r"\b(?:earn\w*|salar\w*|income|pay|paid|make)\b.{0,60}\b(?:(?:1|one|5|five|10|ten)\s+years?\s+(?:after|out)|after\s+graduat\w*"
+    r"|out\s+of\s+college)|\bpseo\b|\b(?:1|one|5|five|10|ten)\s+years?\s+after\s+graduat\w*.{0,60}\b(?:earn|salar|pay|make)",
+    re.IGNORECASE,
+)
+PSEO_HINT = (
+    "This question is about earnings after graduation: use pseo_earnings (Census PSEO, 2023 dollars) joined with "
+    "pseo_earnings.school_id = schools.id: y1_earnings_median, y5_earnings_median, y10_earnings_median (1, 5 and 10 "
+    "years after graduation) and the matching y*_cohort. degree_level = 'Bachelor''s' unless another level is asked; "
+    "field_level = 'all' for all majors together, field_level = '4' with cip_code 'NN.NN' for one major, '2' for broad "
+    "fields. Select field_name and degree_level too."
+)
+OVERSIGHT_RE = re.compile(
+    r"cash\s+monitoring|\bhcm\d?\b|financial(?:ly)?\s+(?:responsib\w*|stab\w*|risk\w*|health\w*|trouble\w*|strength)"
+    r"|composite\s+scores?|\b(?:closed|closing|closure|shut\s+down|shutting\s+down)\b|at\s+risk\s+of\s+clos",
+    re.IGNORECASE,
+)
+OVERSIGHT_HINT = (
+    "This question is about federal financial oversight or closures (Federal Student Aid): heightened_cash_monitoring "
+    "(monitoring_level, reason, as_of_date; a school absent from it is not on the list), "
+    "financial_responsibility_scores (composite_score -1.0 to 3.0, financial_responsibility, fiscal_year_end; public "
+    "schools are not scored) and closed_schools (closed_date, is_main_campus; school_id is set only for matched "
+    "schools, so for a state or name list use closed_schools.state / school_name). Join on school_id = schools.id and "
+    "select the date column. For one named school, LEFT JOIN from schools so the school comes back even when it is not "
+    "listed."
+)
+STATE_AID_RE = re.compile(
+    r"state\s+(?:grants?|aid|scholarships?|financial\s+aid|programs?)|cal\s+grant|\btap\b|bright\s+futures|\bhope\s+scholarship"
+    r"|\bmap\s+grant|louisiana\s+tops|\btops\s+(?:award|scholarship|program)|excelsior|grants?\s+(?:from|in|for)\s+(?:the\s+)?state|(?:texas|california|new\s+york|florida|georgia)"
+    r"\s+(?:grant|scholarship)",
+    re.IGNORECASE,
+)
+STATE_AID_HINT = (
+    "This question is about state grant programs: use state_aid_programs (one row per program; state, program_name, "
+    "aid_basis, eligibility, award_amount, award_year, application_deadline, source_url). award_amount is text as the "
+    "state publishes it ('Not reported' when the page could not be read). It has no school_id: no join to schools."
+)
+CLOSED_NOTE = "Left out {n} school{s} listed as closed by Federal Student Aid."
+CLOSED_SCHOOL_NOTE = "Federal Student Aid lists {name} as closed{when}. These numbers are from before the closure."
+CLOSED_WORDS_RE = re.compile(r"\b(?:closed|closing|closure|closures|shut\s+down)\b", re.IGNORECASE)
+
 UNIVERSITY_HINT = (
     "This question asks about universities or four-year colleges: when listing or ranking schools, add "
     "schools.carnegie_class BETWEEN 15 AND 23 (doctoral, master's and baccalaureate institutions)."
@@ -156,9 +225,18 @@ def is_vague(question: str) -> bool:
 
 def question_hints(question: str) -> str:
     """Scope instructions for the planner, decided from the question's wording."""
-    hints = [AID_HINT] if _asks_about_aid(question) else []
+    cds = bool(CDS_RE.search(question))
+    hints = [AID_HINT] if _asks_about_aid(question) and not CDS_AID_RE.search(question) else []
     if TEST_SCORES_RE.search(question):
         hints.append(TEST_SCORES_HINT)
+    if cds:
+        hints.append(CDS_HINT)
+    if PSEO_RE.search(question):
+        hints.append(PSEO_HINT)
+    if OVERSIGHT_RE.search(question):
+        hints.append(OVERSIGHT_HINT)
+    if STATE_AID_RE.search(question):
+        hints.append(STATE_AID_HINT)
     if AGGREGATE_RE.search(question):
         return "\n".join(hints)
     if UNIVERSITY_RE.search(question) and SCHOOLS_MEASURE_RE.search(question):
@@ -272,6 +350,15 @@ def _non_degree_ids(ids: list[int]) -> set[int]:
     return {r["id"] for r in rows}
 
 
+def _closed(ids: list[int]) -> dict[int, dict]:
+    try:
+        import federal_oversight
+
+        return federal_oversight.closed_schools(ids)
+    except Exception:  # noqa: BLE001 - no closed list, nothing to leave out
+        return {}
+
+
 def check_answer(question: str, rows: list[dict], sql: str) -> tuple[list[dict], list[str]]:
     """Rows to show (non-degree programs removed for college questions) and notes for the user."""
     notes = []
@@ -281,6 +368,21 @@ def check_answer(question: str, rows: list[dict], sql: str) -> tuple[list[dict],
         if drop:
             rows = [r for r in rows if r.get("id") not in drop or r.get("role") == "reference"]
             notes.append(NON_DEGREE_NOTE.format(n=len(drop), s="" if len(drop) == 1 else "s"))
+
+    # Schools Federal Student Aid lists as closed are left out of lists and rankings (a named school stays).
+    if school_ids and not CLOSED_WORDS_RE.search(question):
+        closed = _closed(school_ids)
+        if closed and len(rows) > 1:
+            drop = {i for i in closed if not any(r.get("id") == i and r.get("role") == "reference" for r in rows)}
+            if drop:
+                rows = [r for r in rows if r.get("id") not in drop]
+                notes.append(CLOSED_NOTE.format(n=len(drop), s="" if len(drop) == 1 else "s"))
+        elif closed:
+            sid, info = next(iter(closed.items()))
+            name = next((r.get("name") for r in rows if r.get("id") == sid), "This school")
+            when = info.get("closed_date")
+            notes.append(CLOSED_SCHOOL_NOTE.format(
+                name=name, when=f" on {when:%B} {when.day}, {when.year}" if hasattr(when, "year") else ""))
 
     requested = requested_count(question)
     if requested and 0 < len(rows) < requested:

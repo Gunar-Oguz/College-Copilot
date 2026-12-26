@@ -40,6 +40,7 @@ class AskResponse(BaseModel):
     usage: dict | None = None  # {"used", "limit", "plan"} for today's questions
     quick_replies: list[dict] = []  # [{"label", "question"}] buttons for vague questions
     memory: str | None = None  # short summary the chat sends back with follow-up questions
+    source_links: list[dict] = []  # [{"label", "url"}]: each college's own file (CDS) or official page behind the rows
 
 
 SUMMARY_SYSTEM_PROMPT = """You are CollegeCopilot. Write a one- or two-sentence summary that
@@ -61,6 +62,10 @@ RULES:
 - If values the question needs are null, say they are not reported.
 - Write numbers as digits. Never say "ranked", "#1" or "number one" (say "top by" the measure), and never
   say "after graduation" or "starting salary": earnings are measured from when students started college.
+  The one exception: y1_, y5_ and y10_earnings columns are Census PSEO earnings 1, 5 and 10 years after
+  graduation in 2023 dollars; for those say "after graduation" and "2023 dollars".
+- Rows with cds_year come from that college's own Common Data Set: give the year with the number (e.g. "in its
+  2025-26 Common Data Set"). Their *_pct, gpa_pct_* and pct_* values are already percentages (45.2 means 45.2%).
 - If the question asks about financial aid, scholarships or grants and the data has net price, explain
   the link in a short clause: net price is what students pay after financial aid, so a lower net price
   means more aid. Never call net price an aid amount.
@@ -194,6 +199,62 @@ def write_summary(question: str, rows: list[dict], context: str, order: str | No
 
 
 SUMMARY_ROW_LIMIT = 100
+CDS_TABLES = ("cds_admissions", "cds_aid")
+MAX_SOURCE_LINKS = 12
+PSEO_NOTE = ("PSEO earnings are for graduates, measured 1, 5 and 10 years after graduation, in 2023 dollars "
+             "(U.S. Census Bureau).")
+CDS_NOTE = ("Common Data Set figures are each college's own report for the year shown; colleges publish a new one "
+            "each year.")
+
+
+def _row_school_id(row: dict):
+    value = row.get("id", row.get("school_id", row.get("unitid")))
+    return value if isinstance(value, int) else None
+
+
+def with_cds_sources(rows: list[dict], sql: str | None) -> list[dict]:
+    """Common Data Set answers always carry each school's CDS year and the college's own file, even when the
+    query did not select them (code adds them, so no CDS number is shown without its source and year)."""
+    used = [t for t in CDS_TABLES if re.search(rf"\b{t}\b", sql or "")]
+    if not used or not rows or all(r.get("cds_year") and r.get("source_url") for r in rows):
+        return rows
+    ids = [i for i in {_row_school_id(r) for r in rows} if i is not None]
+    if not ids:
+        return rows
+    meta = {r["school_id"]: r for r in execute_sql(
+        f"SELECT school_id, cds_year, source_url FROM {used[0]} WHERE school_id = ANY(%s)", (ids,))}
+    out = []
+    for row in rows:
+        found = meta.get(_row_school_id(row), {})
+        out.append({**row, "cds_year": row.get("cds_year") or found.get("cds_year"),
+                    "source_url": row.get("source_url") or found.get("source_url")})
+    return out
+
+
+def source_links(rows: list[dict]) -> list[dict]:
+    """Links to the official file or page behind each row (a college's CDS file, a state agency page)."""
+    links, seen = [], set()
+    for row in rows:
+        url = row.get("source_url")
+        if not isinstance(url, str) or not url.startswith(("https://", "http://")) or url in seen:
+            continue
+        seen.add(url)
+        who = row.get("name") or row.get("program_name") or row.get("state") or "Source"
+        label = f"{who}: Common Data Set {row['cds_year']}" if row.get("cds_year") else f"{who}: official page"
+        links.append({"label": str(label), "url": url})
+        if len(links) >= MAX_SOURCE_LINKS:
+            break
+    return links
+
+
+def source_notes(sql: str | None, rows: list[dict]) -> list[str]:
+    notes = []
+    first = rows[0] if rows else {}
+    if re.search(r"\bpseo_earnings\b", sql or "") and any(re.match(r"y(1|5|10)_", k) for k in first):
+        notes.append(PSEO_NOTE)
+    if any(r.get("cds_year") for r in rows):
+        notes.append(CDS_NOTE)
+    return notes
 
 
 def cannot_answer_response(question: str, school_ids: list[int]) -> AskResponse:
@@ -271,7 +332,7 @@ def answer_question(question: str, history: list[dict] | None = None) -> tuple[A
     asked = answer.standalone_question or question  # what a follow-up means on its own
     rows, notes = check_answer(asked, answer.rows, answer.source)
     capped = capped_at(answer.source, len(rows))
-    rows = with_deadline_cycle(with_school_names(rows[:SUMMARY_ROW_LIMIT]))
+    rows = with_cds_sources(with_deadline_cycle(with_school_names(rows[:SUMMARY_ROW_LIMIT])), answer.source)
     logger.info("Results: %d rows", len(rows))
     if not rows:
         return AskResponse(question=question, kind="no_results", response=NO_RESULTS_MESSAGE), [], answer.source
@@ -283,6 +344,7 @@ def answer_question(question: str, history: list[dict] | None = None) -> tuple[A
     summary = write_summary(asked, summary_rows, source, ranking_basis(answer.source), capped)
     if note := aid_note(asked, rows, summary):
         notes.append(note)
+    notes += source_notes(answer.source, rows)
     response = AskResponse(
         question=question,
         kind="result",
@@ -291,5 +353,6 @@ def answer_question(question: str, history: list[dict] | None = None) -> tuple[A
         notes=notes,
         source=source,
         schools_considered=len(rows),
+        source_links=source_links(rows),
     )
     return response, rows, answer.source

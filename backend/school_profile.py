@@ -148,6 +148,10 @@ def school_profile(unitid: int, review_limit: int = 10) -> dict | None:
     profile.update(profile_details(unitid))
     profile["data_years"] = data_years(deadlines=bool(profile["deadlines"])) + profile_data_years()
     profile["oversight"] = federal_oversight.oversight([unitid]).get(unitid, [])
+    closed = federal_oversight.closed_schools([unitid]).get(unitid)
+    profile["closed"] = federal_oversight.closed_banner(closed, profile["name"]) if closed else None
+    profile["cds"] = cds_details(unitid)
+    profile["pseo"] = pseo_details(unitid)
     profile["oversight_checked"] = [{"source": s["source"], "year": s["year"], "url": s["url"]}
                                     for s in federal_oversight.checked_sources()]
     return profile
@@ -245,7 +249,127 @@ DATA_YEAR_SOURCES = [
 PROFILE_YEAR_SOURCES = [
     ("ipeds_admissions", "IPEDS admissions", "applicants, SAT/ACT ranges, test policy"),
     ("athletics", "Equity in Athletics", "teams and athletes"),
+    ("pseo_earnings", "Census PSEO", "earnings by major after graduation"),
 ]
+
+
+# ---------- Common Data Set (each college's own file) and Census PSEO earnings by major ----------
+
+CDS_FACTOR_LABELS = [
+    ("rigor", "Rigor of high school record"), ("gpa", "Academic GPA"), ("class_rank", "Class rank"),
+    ("test_scores", "Standardized test scores"), ("essay", "Application essay"),
+    ("recommendations", "Recommendations"), ("interview", "Interview"),
+    ("extracurricular", "Extracurricular activities"),
+    ("talent", "Talent or ability"), ("character", "Character and personal qualities"),
+    ("first_generation", "First-generation status"), ("alumni_relation", "Alumni relation (legacy)"),
+    ("geographical_residence", "Geographic residence"), ("state_residency", "State residency"),
+    ("religious_affiliation", "Religious affiliation"), ("volunteer_work", "Volunteer work"),
+    ("work_experience", "Work experience"), ("applicant_interest", "Demonstrated interest"),
+]
+CDS_LEVELS = {"very_important": "Very important", "important": "Important", "considered": "Considered",
+              "not_considered": "Not considered"}
+GPA_BANDS = [("gpa_pct_4_0", "4.0"), ("gpa_pct_375_399", "3.75-3.99"), ("gpa_pct_375_plus", "3.75 and higher"),
+             ("gpa_pct_350_374", "3.50-3.74"), ("gpa_pct_325_349", "3.25-3.49"), ("gpa_pct_300_324", "3.00-3.24"),
+             ("gpa_pct_250_299", "2.50-2.99"), ("gpa_pct_200_249", "2.00-2.49"), ("gpa_pct_100_199", "1.00-1.99"),
+             ("gpa_pct_below_100", "Below 1.0")]
+
+
+def _rate(part, whole):
+    """part / whole as a decimal 0-1, or None when either is missing (never a guess)."""
+    if part is None or not whole:
+        return None
+    return round(float(part) / float(whole), 4)
+
+
+def cds_details(unitid: int) -> dict | None:
+    """The school's Common Data Set sections (GPA, early decision/action, waitlist, admission factors, transfers,
+    aid generosity), each value as printed in the college's own file; None when the school has no CDS row."""
+    if not _table_exists("cds_admissions"):
+        return None
+    adm = (_optional_rows("SELECT * FROM cds_admissions WHERE school_id = %s", (unitid,)) or [None])[0]
+    aid = (_optional_rows("SELECT * FROM cds_aid WHERE school_id = %s", (unitid,)) or [None])[0] \
+        if _table_exists("cds_aid") else None
+    if not adm and not aid:
+        return None
+    adm = adm or {}
+    bands = [{"label": label, "pct": adm.get(key)} for key, label in GPA_BANDS
+             if not (key == "gpa_pct_375_plus" and adm.get("gpa_pct_4_0") is not None)
+             and not (key in ("gpa_pct_4_0", "gpa_pct_375_399") and adm.get("gpa_pct_4_0") is None)]
+    out = {
+        "year": adm.get("cds_year") or (aid or {}).get("cds_year"),
+        "source_url": adm.get("source_url"), "transfer_source_url": adm.get("transfer_source_url"),
+        "retrieved_on": adm.get("retrieved_on") or (aid or {}).get("retrieved_on"),
+        "federal_check": adm.get("federal_check"),
+        "applicants": adm.get("applicants_total"), "admits": adm.get("admits_total"),
+        "enrolled": adm.get("enrolled_total"), "admit_rate": adm.get("admit_rate"),
+        "gpa": {"average": adm.get("gpa_average"), "submitted_pct": adm.get("gpa_submitted_pct"),
+                "bands": bands if any(b["pct"] is not None for b in bands) else []},
+        "class_rank": {k: adm.get(k) for k in ("rank_top_tenth_pct", "rank_top_quarter_pct", "rank_top_half_pct",
+                                                "rank_submitted_pct")},
+        "early_decision": {"applicants": adm.get("ed_applicants"), "admits": adm.get("ed_admits"),
+                           "rate": _rate(adm.get("ed_admits"), adm.get("ed_applicants"))},
+        "early_action": {"applicants": adm.get("ea_applicants"), "admits": adm.get("ea_admits"),
+                         "rate": _rate(adm.get("ea_admits"), adm.get("ea_applicants"))},
+        "waitlist": {"offered": adm.get("waitlist_offered"), "accepted": adm.get("waitlist_accepted"),
+                     "admitted": adm.get("waitlist_admitted"),
+                     "admitted_rate": _rate(adm.get("waitlist_admitted"), adm.get("waitlist_accepted"))},
+        "factors": [{"label": label, "level": CDS_LEVELS.get(adm.get("factor_" + key))}
+                    for key, label in CDS_FACTOR_LABELS if adm.get("factor_" + key)],
+        "transfers": {"applicants": adm.get("transfer_applicants"), "admits": adm.get("transfer_admits"),
+                      "enrolled": adm.get("transfer_enrolled"),
+                      "rate": _rate(adm.get("transfer_admits"), adm.get("transfer_applicants"))},
+        "aid": None,
+    }
+    if aid:
+        out["aid"] = {
+            "year": aid.get("cds_year"), "source_url": aid.get("source_url"),
+            **{k: aid.get(k) for k in ("pct_need_met_ftfy", "pct_need_met_ft", "avg_aid_package_ftfy",
+                                       "avg_need_grant_ftfy", "need_fully_met_ftfy", "with_need_ftfy",
+                                       "degree_seeking_ftfy", "merit_recipients_ftfy", "avg_merit_award_ftfy",
+                                       "pct_ftfy_need_aid", "pct_ftfy_merit_aid_no_need")},
+        }
+    return out
+
+
+PSEO_LEVEL_ORDER = ["Bachelor's", "Associate's", "Master's", "Doctoral - professional practice",
+                    "Doctoral - research/scholarship"]
+PSEO_SQL = """
+SELECT degree_level, field_level, cip_code, field_name,
+       y1_earnings_median, y5_earnings_median, y10_earnings_median,
+       y1_graduates_employed, y5_graduates_employed, y10_graduates_employed, y1_cohort, y5_cohort, y10_cohort
+FROM pseo_earnings WHERE school_id = %s AND field_level IN ('all', '2')
+"""
+
+
+def pseo_details(unitid: int, limit: int = 12) -> dict | None:
+    """Census PSEO median earnings 1, 5 and 10 years after graduation (2023 dollars) for the school's main degree
+    level: all fields together plus the broad fields of study (2-digit CIP). None when not covered."""
+    if not _table_exists("pseo_earnings"):
+        return None
+    rows = _optional_rows(PSEO_SQL, (unitid,))
+    if not rows:
+        return None
+    levels = {r["degree_level"] for r in rows}
+    level = next((lv for lv in PSEO_LEVEL_ORDER if lv in levels), sorted(levels)[0])
+    mine = [r for r in rows if r["degree_level"] == level]
+    overall = next((r for r in mine if r["field_level"] == "all"), None)
+
+    def shape(r):
+        return {"field": r["field_name"], "cip_code": r["cip_code"], "y1": r["y1_earnings_median"],
+                "y5": r["y5_earnings_median"], "y10": r["y10_earnings_median"],
+                "graduates": r["y1_graduates_employed"] or r["y5_graduates_employed"] or r["y10_graduates_employed"]}
+
+    fields = sorted((shape(r) for r in mine if r["field_level"] == "2"
+                     and any(r[k] is not None for k in ("y1_earnings_median", "y5_earnings_median",
+                                                       "y10_earnings_median"))),
+                    key=lambda f: -(f["y5"] or f["y1"] or f["y10"] or 0))
+    cohorts = overall or (mine[0] if mine else {})
+    return {"degree_level": level, "levels": sorted(levels, key=lambda lv: (lv not in PSEO_LEVEL_ORDER, lv)),
+            "overall": shape(overall) if overall else None, "fields": fields[:limit],
+            "more_fields": max(0, len(fields) - limit),
+            "cohorts": {k: cohorts.get(k + "_cohort") for k in ("y1", "y5", "y10")},
+            "dollars": "2023 dollars", "source": "U.S. Census Bureau, Post-Secondary Employment Outcomes (PSEO)",
+            "url": "https://lehd.ces.census.gov/data/pseo_experimental.html"}
 
 
 def data_years(deadlines: bool = False) -> list[dict]:
@@ -253,7 +377,7 @@ def data_years(deadlines: bool = False) -> list[dict]:
     years = {s["table_name"]: s["data_year"] for s in get_data_sources()}
     out = [{"source": "College Scorecard", "year": get_latest_year(),
             "covers": "graduation, retention, acceptance, earnings, net price"}]
-    sources = DATA_YEAR_SOURCES + ([("school_deadlines", "Application deadlines", "Common App and admissions pages")]
+    sources = DATA_YEAR_SOURCES + ([("school_deadlines", "Application deadlines", "colleges' own admissions pages")]
                                    if deadlines else [])
     for table, name, covers in sources:
         if years.get(table):

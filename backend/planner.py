@@ -73,6 +73,31 @@ COLUMN_NOTES = """
   test_score_policy: 'Required', 'Considered but not required' (= test optional) or 'Not considered'
   (= test blind). A composite SAT range is reading + math at the same percentile. schools.sat_average and
   schools.act_median are only for "average SAT/ACT" questions.
+- Common Data Set (each college's own yearly report; about 170 large colleges, one row per school):
+  cds_admissions has high school GPA of enrolled first-years (gpa_average, gpa_pct_* bands), early decision and
+  early action (ed_applicants, ed_admits, ea_applicants, ea_admits), waitlists (waitlist_offered/accepted/admitted),
+  class rank (rank_*_pct), how much each factor counts (factor_*: 'very_important' ... 'not_considered') and transfer
+  admissions (transfer_applicants/admits/enrolled). cds_aid has aid generosity: pct_need_met_ftfy (average percent of
+  need met for first-years with need), avg_aid_package_ftfy, avg_need_grant_ftfy, merit_recipients_ftfy and
+  avg_merit_award_ftfy (merit aid to students without need), pct_ftfy_merit_aid_no_need. In both tables the *_pct,
+  gpa_pct_* and pct_* columns are 0-100 (not decimals); compute rates as decimals, e.g.
+  round(ed_admits::numeric / NULLIF(ed_applicants, 0), 4) AS ed_admit_rate. Always select cds_year and source_url
+  from the CDS table used. Schools without a row have no CDS detail (use ipeds_admissions for their applicants).
+- pseo_earnings (U.S. Census PSEO) has earnings 1, 5 and 10 years AFTER GRADUATION by school, degree level and
+  field, in 2023 dollars: y1_earnings_median, y5_earnings_median, y10_earnings_median (plus _p25/_p75 and y*_cohort).
+  Use degree_level = 'Bachelor''s' unless another level is asked; field_level = 'all' for all fields together, '4'
+  for one major (cip_code 'NN.NN', same codes as programs), '2' for broad fields. Add school_id IS NOT NULL.
+  programs.earnings_* and schools.earnings_* are College Scorecard figures (from when students started or
+  completed, current dollars); use pseo_earnings when the question says "after graduation" with 1, 5 or 10 years.
+- Federal Student Aid oversight: heightened_cash_monitoring (a school absent from it is not on the list),
+  financial_responsibility_scores (composite_score -1.0 to 3.0: below 1.0 not financially responsible, 1.0-1.4 the
+  'zone'; public schools are not scored), closed_schools (closed_date; school_id is set only for matched schools).
+  Select the as_of_date, fiscal_year_end or closed_date that dates the status. Schools in closed_schools are closed:
+  leave them out of school lists and rankings with NOT EXISTS (SELECT 1 FROM closed_schools cl WHERE cl.school_id =
+  schools.id), but answer questions about a named closed school normally.
+- state_aid_programs lists state grant programs (state, program_name, aid_basis, eligibility, award_amount as
+  published, award_year, application_deadline, source_url); it has no school_id.
+- school_deadlines dates come from each college's own admissions page (source_url) for the cycle in cycle.
 
 VOCABULARY (how to sort when the question uses these words and names no other measure):
 - "top ranked", "best", "top universities/colleges", "highest ranked": use our CollegeCopilot Score:
@@ -89,8 +114,10 @@ VOCABULARY (how to sort when the question uses these words and names no other me
   (credential_level = 3) unless another level is asked, programs.year = the latest year.
 - "safest", "lowest crime": join campus_crime, ORDER BY criminal_offenses_per_1000_students ASC and
   only include schools with at least 1,000 students (schools.student_size >= 1000).
+- "meets full need", "percent of need met", "merit aid", "merit scholarships", "average aid package": cds_aid
+  (ORDER BY pct_need_met_ftfy DESC, or merit/aid package columns), selecting cds_year and source_url.
 - "financial aid", "aid", "scholarships", "grants", "most generous", "need-based": there is no aid amount
-  per school; aid shows up as a lower net price (what families pay after grants and scholarships). Use
+  per school for most colleges; aid shows up as a lower net price (what families pay after grants and scholarships). Use
   net price: ORDER BY schools.cost_avg_net_price ASC with cost_avg_net_price > 0 (or the
   net_price_column for a family income, also > 0) and also select ipeds_costs.tuition_fees_in_state
   and tuition_fees_out_of_state so the sticker price shows next to it.

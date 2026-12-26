@@ -166,6 +166,42 @@ def oversight(ids: list[int]) -> dict[int, list[dict]]:
     return found
 
 
+def closed_schools(ids: list[int] | None = None) -> dict[int, dict]:
+    """{school id: {closed_date, is_main_campus}} for schools Federal Student Aid lists as closed (most recent
+    closure), all of them when ids is None. Empty when the closed_schools table is not loaded."""
+    if not _safe_exists(CLOSED):
+        return {}
+    where, params = ("school_id = ANY(%s)", (list(ids),)) if ids is not None else ("school_id IS NOT NULL", None)
+    try:
+        rows = execute_sql(f"SELECT school_id, closed_date, is_main_campus FROM {CLOSED} WHERE {where} "
+                           "ORDER BY closed_date DESC NULLS LAST", params)
+    except Exception as e:  # noqa: BLE001 - an older layout means no closed flags, not a broken page
+        logger.warning("Closed-school query failed: %s", type(e).__name__)
+        return {}
+    found: dict[int, dict] = {}
+    for row in rows:
+        found.setdefault(row["school_id"], {"closed_date": row["closed_date"], "is_main_campus": row["is_main_campus"]})
+    return found
+
+
+def closed_ids() -> set[int]:
+    """Every school id Federal Student Aid lists as closed (left out of lists, rankings and similar schools)."""
+    return set(closed_schools())
+
+
+def closed_banner(row: dict, name: str | None = None) -> dict:
+    """The banner for a closed school's profile: plain words, the date, the source and its link."""
+    when = _date_text(row.get("closed_date"))
+    who = name or "This school"
+    what = "this campus location" if row.get("is_main_campus") is False else who
+    text = (f"Federal Student Aid lists {what} as closed" + (f" on {when}" if when else "") + ". "
+            "It is left out of school lists, rankings and similar-school results. The numbers below are from "
+            "before the closure. Former students may qualify for a closed school loan discharge.")
+    return {"closed_date": row.get("closed_date"), "date_text": when, "text": text,
+            "discharge_url": "https://studentaid.gov/manage-loans/forgiveness-cancellation/closed-school",
+            **SOURCES[CLOSED]}
+
+
 def checked_sources() -> list[dict]:
     """The oversight lists that exist here, with their data years, for 'what we checked' notes."""
     have, years = available(), _years()

@@ -293,8 +293,13 @@
         return `<details class="more-data"><summary>${icon("chevron")}<span>Show the full table</span>
           <span class="more-count">${b.rows.length} rows · ${b.columns.length} columns</span></summary>${html}</details>`;
       }).join("");
-      const source = data.source
-        ? `<p class="source-note">${icon("database")}<span>Source: ${escapeHtml(data.source)}</span></p>` : "";
+      const links = (data.source_links || []).filter(l => /^https?:\/\//.test(l.url || ""));
+      const source = (data.source
+        ? `<p class="source-note">${icon("database")}<span>Source: ${escapeHtml(data.source)}</span></p>` : "")
+        + (links.length
+          ? `<p class="source-note source-links">${icon("external")}<span>Official sources: ${links.map(l =>
+            `<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener">${escapeHtml(l.label)}<span class="sr-only"> (opens in a new tab)</span></a>`).join(" · ")}</span></p>`
+          : "");
       const hasSchools = blocks.includes("save-btn");
       const hint = hasSchools && authReady
         ? `<p class="sign-in-hint">${icon("heart", "icon icon-sm")}<span><button type="button" class="link-btn" data-auth="signin">Sign in</button> to save schools to your list</span></p>`

@@ -26,6 +26,8 @@ load_dotenv(ROOT_DIR / ".env")
 
 WEIGHTS = {"graduation": 0.40, "earnings": 0.30, "selectivity": 0.20, "student_faculty": 0.10}
 
+CLOSED_FILTER = "AND NOT EXISTS (SELECT 1 FROM closed_schools cl WHERE cl.school_id = s.id)"
+
 SCORES_SQL = f"""
 WITH metrics AS (
     SELECT s.id,
@@ -43,6 +45,7 @@ WITH metrics AS (
       AND s.earnings_median_10yr IS NOT NULL
       AND e.student_faculty_ratio IS NOT NULL
       AND (s.admission_rate > 0 OR p.open_admission)
+      {{closed_filter}}
 ),
 components AS (
     SELECT *,
@@ -86,7 +89,10 @@ COLUMNS = [
 def main():
     with get_db_connection() as conn:
         with conn.cursor() as cursor:
-            cursor.execute(SCORES_SQL)
+            cursor.execute("SELECT to_regclass('public.closed_schools') IS NOT NULL")
+            has_closed = bool(cursor.fetchone()[0])
+            # Schools Federal Student Aid lists as closed are not scored or ranked (their profiles stay findable).
+            cursor.execute(SCORES_SQL.replace("{closed_filter}", CLOSED_FILTER if has_closed else ""))
             rows = cursor.fetchall()
         replace_table(
             conn, "copilot_scores", COLUMNS, rows,
