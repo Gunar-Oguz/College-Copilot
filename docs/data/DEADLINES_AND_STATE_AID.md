@@ -10,11 +10,12 @@ Both are loaded into the local database only; the lead copies them to production
 
 | | Before | Now |
 |---|---|---|
-| Rows | 213 | 879 |
-| Schools | 116 | 455 |
-| Of the 1,500 four-year colleges with the most applicants | about 110 | 452 (30%) |
-| Of the top 100 by applicants | | 85 |
+| Rows | 213 | 784 (879 before the Common App re-sourcing below) |
+| Schools | 116 | 410 |
+| Of the 1,500 four-year colleges with the most applicants | about 110 | 408 (27%; 452 before re-sourcing) |
+| Of the top 100 by applicants | | 63 (85 before re-sourcing) |
 
+Coverage figures in this paragraph and the next are from the first run (before the follow-up below).
 Rows by type: regular 237, early action 232, rolling 151, early decision 127, early decision II 73,
 priority 54, restrictive early action 6. 725 rows come from official pages read on 2026-12-26; 156
 are earlier rows (Common App 2026-27 grid and admissions pages) that no newer official page contradicted.
@@ -76,19 +77,59 @@ coverage later.
   2027 is Aug 1, 2027 (outside this cycle's window), not a date that has already passed.
 - So 879 rows / 454 schools; the counts by type above are from before these fixes (early decision now 126,
   priority 53).
-- Merge rule to fix before the next run: a second date of the same type from a different page is not a
-  second round; and Aug dates "for fall" belong to the cycle year.
+- Merge rules fixed in the follow-up below (so the next run cannot recreate these errors).
+
+### Follow-up: Common App rows re-sourced, collection script fixed (2026-12-26)
+
+**The 130 rows that cited the Common App requirements grid** (76 schools) broke the round 2 rule (colleges'
+own pages only). Each school's own admissions pages were read again (robots.txt obeyed, one request per
+second per site, generic client name; known admissions URLs given as start points with `--seeds`, then
+their deadline links), and the same two-method rule applied: HTML parser and Claude must agree on type and
+date, the quote must be on the page and must contain the date. Result, recorded row by row in
+`data/school_deadlines_changes.csv` (appended to the earlier changes):
+
+| Outcome | Rows |
+|---|---|
+| Confirmed on the college's own page (source updated) | 29 |
+| Replaced: the college's page gives another date (Rutgers-New Brunswick regular: Jul 1 -> Dec 1, 2026) | 1 |
+| Dropped: not confirmed on the college's own page | 100 |
+| Added from the college's page (types the grid did not list: Kennesaw State, Alabama, Arkansas, Oklahoma) | 5 |
+
+No row cites the Common App any more. Dropped rows are mostly schools whose pages block automated readers
+(HTTP 403 or robots.txt: Columbia, Dartmouth, Johns Hopkins, Michigan, Buffalo, West Virginia, Ole Miss),
+build dates with JavaScript (Vanderbilt, UChicago, Notre Dame, CU Boulder) or do not state a date. Some of
+these are well-known selective schools; they now have no deadline row rather than an unofficial one.
+Claude API cost: USD 0.33 + 0.36 (two batch runs, Opus 5.6, batch price).
+
+**Result: 784 rows / 410 schools.** By type: early action 210, regular 208, rolling 123, early decision 116,
+early decision II 67, priority 56, restrictive early action 4. 549 rows have an inferred year (noted).
+
+**Collection script fixes** (`scripts/collect_deadlines.py`, `backend/deadline_extract.py`, regression tests in
+`tests/test_deadlines_state_aid.py`):
+- Promotions are not deadlines: a text block with a fee-waiver, promo or discount code ("Apply Early
+  Decision by December 1 using fee waiver code 1948", Stonehill) is never read for dates; the Claude prompt
+  says the same.
+- Year rule: a date without a year is Sep-Dec 2026 or Jan-Aug 2027. "Apply by Aug. 1 for fall" (Eastern New
+  Mexico) is Aug 1, 2027, which the cycle window drops, instead of Aug 1, 2026.
+- Second dates: a second date of one type is round II only for early action / early decision, on the same
+  page, when its quote names round II ("Early Action II"). Otherwise (Cooper Union's two schools, an offer's
+  date, two regular dates) every date of that type is dropped instead of guessed.
+- Non-official sources: a merge keeps an existing row from a non-college source (anything but .edu and the
+  hand-checked college-owned `mitadmissions.org`) only when a college page confirms it; otherwise it is
+  dropped and the change recorded.
+- The agreed quote must contain the date itself, and the note shows the quoted line with that date.
+- Dates written before their label ("Nov. 15: Early action deadline", "NOV1") are now read by the parser.
+- The changes file is appended, not overwritten. New options: `crawl --unitids FILE --seeds FILE --max-pages N`.
 
 ### Caveats
 
-- 524 of 881 rows come from pages that do not write the year ("Early Action: November 1"); the year is
-  inferred for the Fall 2027 cycle (Aug-Dec = 2026, Jan-Jul = 2027) and the note says so. Pages naming
+- 549 of 784 rows come from pages that do not write the year ("Early Action: November 1"); the year is
+  inferred for the Fall 2027 cycle (Sep-Dec = 2026, Jan-Aug = 2027) and the note says so. Pages naming
   another cycle were excluded.
 - Deadlines can change during the cycle (George Mason extended its EA). Always show "confirm on the school's
   site" (the app already does).
-- Earlier rows (verification = earlier research) come from the Common App 2026-27 grid; they were kept because
-  the task said to keep existing rows unless contradicted. New rows never use the Common App grid or any
-  third-party list.
+- 26 earlier rows (verification = earlier research) remain; all cite the college's own page. The Common App
+  grid rows were re-sourced or dropped (see the follow-up above).
 - One school name can map to two IPEDS ids (St. John's College, Annapolis and Santa Fe share one page).
 - Rows are checked against the page as read on the check date, not against the school by phone or e-mail.
 
@@ -100,7 +141,7 @@ coverage later.
 | deadline_type | early_decision, early_decision_2, early_action, restrictive_early_action, regular, rolling, priority |
 | deadline_date | Last day to apply; NULL for rolling |
 | notes | "Early Action II" when a second round, the quoted sentence ("Page says: ..."), and "year not written on the page" when inferred |
-| source_url | The official page (older rows: the Common App grid) |
+| source_url | The college's own page (.edu, or mitadmissions.org for MIT) |
 | cycle | Fall 2027 |
 | application_fee | US dollars when the page states one amount; NULL = not reported |
 | fee_waiver_note | Fee waiver sentence from the page; NULL = not reported |
@@ -136,9 +177,18 @@ Result on 2026-12-26: **14 programs verified** (all quotes found): Cal Grant A a
 Excelsior, Bright Futures FAS and FMS, FSAG, GA HOPE and Zell Miller (hours only; the per-hour dollar table is
 not machine-readable), NJ TAG, Next NC, Michigan Achievement Scholarship, Arizona Promise, MASSGrant Plus.
 
-**9 programs have "Not reported" amounts and deadlines** because the official page blocks automated readers or
+**Tennessee HOPE (updated 2026-12-26):** the old tn.gov/collegepays link returns 404. The current page on the
+state agency's site, https://www.tn.gov/thec/students-families/financial-aid/tn-hope-scholarship-program.html
+(Tennessee Higher Education Commission / TSAC), redirects to THEC's College for TN page
+https://www.collegefortn.org/tennessee-hope-scholarship-3/, which is stored as source_url because tn.gov
+refuses the verify script's plain request (HTTP 403) while the redirect target serves it. Every number is on
+that page and verified by the script: up to $2,250 per full-time semester (freshman and sophomore) and
+$2,850 (junior and senior) at four-year colleges, $1,600 at two-year colleges; FAFSA deadline 09/01 for fall
+(03/01 spring, 05/01 summer); no award year is stated. **15 programs verified** now.
+
+**8 programs have "Not reported" amounts and deadlines** because the official page blocks automated readers or
 shows its content only with JavaScript: IL MAP, PA State Grant, OH OCOG, VA VTAG, VA Commonwealth Award/VGAP,
-WA College Grant, TN HOPE, LA TOPS (the only readable LOSFA page is a rules page from 2000, not used). They keep
+WA College Grant, LA TOPS (the only readable LOSFA page is a rules page from 2000, not used). They keep
 program name, agency, need/merit, a plain eligibility summary without numbers, and the official URL. A person
 with a normal browser can fill these in a few minutes each; run the verify script afterwards.
 

@@ -145,10 +145,108 @@ def test_only_agreeing_and_quoted_deadlines_are_kept():
     assert [(b["type"], b["date"]) for b in both] == [("early_action", "2026-11-01")]  # January 20 disagrees
 
 
-def old_row(kind, day):
+def old_row(kind, day, source="https://www.test.edu/old-deadlines"):
     return {k: "" for k in collect.CSV_FIELDS} | {"unitid": "1", "school_name": "Test College", "deadline_type": kind,
-                                                  "deadline_date": day, "source_url": "https://grid.example/old.pdf",
-                                                  "cycle": "Fall 2027"}
+                                                  "deadline_date": day, "source_url": source, "cycle": "Fall 2027"}
+
+
+# ---------------------------------------------------------------- Data QA audit round 2 regressions
+
+def test_fee_waiver_promo_is_not_a_deadline():
+    """Stonehill College: 'Apply Early Decision by December 1 using fee waiver code 1948' became an ED II row."""
+    html = """<p>Apply Early Decision by December 1 using fee waiver code 1948.</p>
+              <table><tr><th>Plan</th><th>Application deadline</th></tr>
+              <tr><td>Early Decision</td><td>November 15</td></tr>
+              <tr><td>Early Decision II</td><td>February 1</td></tr></table>"""
+    assert found(html) == {("early_decision", date(2026, 11, 15)), ("early_decision_2", date(2027, 2, 1))}
+    assert found("<p>Early action: apply by Nov. 1 with promo code FALL27 and pay no fee.</p>") == set()
+
+
+def test_august_without_a_year_is_next_fall_not_this_august():
+    """Eastern New Mexico: 'apply by Aug. 1 for fall' was stored as Aug 1, 2026 (already passed)."""
+    assert found("<p>Regular admission: apply by Aug. 1 for fall.</p>") == set()
+    m = dx.DATE_RE.search("Aug. 1")
+    assert dx.to_date(m) == (date(2027, 8, 1), False)
+    assert dx.to_date(dx.DATE_RE.search("Sept. 15"))[0] == date(2026, 9, 15)
+    assert dx.to_date(dx.DATE_RE.search("August 1, 2026")) == (date(2026, 8, 1), True)  # a written year wins
+
+
+def test_date_first_lines_and_compact_dates():
+    html = """<div>Nov. 15</div><div>Fall and summer early action deadline</div>
+              <div>Jan. 15</div><div>Fall and summer regular decision deadline</div>
+              <div>Dec. 15</div><div>Early action decisions released</div>"""
+    assert found(html) == {("early_action", date(2026, 11, 15)), ("regular", date(2027, 1, 15))}
+    assert found("<div>NOV1</div><div>Restrictive Early Action Standard Application</div>") == {
+        ("restrictive_early_action", date(2026, 11, 1))}
+
+
+def item(kind, day, url="https://admissions.test.edu/d", quote="x"):
+    return {"type": kind, "date": day, "url": url, "quote": quote, "year_stated": False,
+            "fetched_at": "2026-12-26T10:00:00"}
+
+
+def test_a_second_date_is_round_two_only_when_the_page_says_so():
+    # Cooper Union: two schools' Early Decision dates on two pages are not ED I and ED II
+    rows = collect.school_rows(1, "T", [item("early_decision", "2026-11-01", "https://a.test.edu/eng", "ED: Nov 1"),
+                                        item("early_decision", "2026-12-01", "https://a.test.edu/arch", "ED: Dec 1")],
+                               None, None)
+    assert rows == []
+    # an unexplained second regular date is dropped too
+    assert collect.school_rows(1, "T", [item("regular", "2027-01-05"), item("regular", "2027-02-01")], None, None) == []
+    rows = collect.school_rows(1, "T", [item("early_action", "2026-11-01", quote="Early Action I: Nov 1"),
+                                        item("early_action", "2027-01-15", quote="Early Action II: Jan 15")],
+                               None, None)
+    assert [(r["deadline_date"], r["notes"].split(";")[0]) for r in rows] == [
+        ("2026-11-01", 'Page says: "Early Action I: Nov 1"'), ("2027-01-15", "Early Action II")]
+
+
+def test_non_official_sources_are_dropped_unless_a_college_page_confirms_them():
+    grid = "https://content.commonapp.org/Files/ReqGrid.pdf"
+    old = [old_row("early_action", "2026-11-01", grid), old_row("regular", "2027-01-05", grid),
+           old_row("priority", "2026-12-01", grid), old_row("rolling", "", grid)]
+    fresh = collect.school_rows(1, "Test College", [item("early_action", "2026-11-01", quote="EA: Nov 1"),
+                                                    item("regular", "2027-01-15", quote="RD: Jan 15")], None, None)
+    final, changes = collect.merge_existing(old, {1: fresh})
+    assert {(r["deadline_type"], r["deadline_date"]) for r in final} == {
+        ("early_action", "2026-11-01"), ("regular", "2027-01-15")}
+    assert all(collect.official(r["source_url"]) for r in final)
+    kinds = sorted(c["change"].split(":")[0] for c in changes)
+    assert kinds == ["confirmed by official page (source updated)", "dropped", "dropped", "replaced"]
+    # a school with no fresh page loses its non-official rows, keeps its official ones
+    final, _ = collect.merge_existing([old_row("regular", "2027-01-05", grid), old_row("early_action", "2026-11-01")],
+                                      {})
+    assert [(r["deadline_type"], r["source_url"]) for r in final] == [
+        ("early_action", "https://www.test.edu/old-deadlines")]
+    assert collect.official("https://mitadmissions.org/apply/firstyear/deadlines-requirements/")
+    assert not collect.official(grid) and not collect.official("https://www.niche.com/x")
+
+
+def test_the_quote_must_contain_the_date():
+    school = {"pages": [{"url": "https://a.test.edu/d", "fetched_at": "2026-12-26T10:00:00+00:00",
+                         "deadlines": [["early_action", "2026-11-01", False]], "excerpt": "", "fee": None}]}
+    claude = [{"deadline_type": "early_action", "month": 11, "day": 1, "year": None, "url": "https://a.test.edu/d",
+               "quote": "Early Action deadline: October 15"}]
+    assert collect.agreed(school, claude) == []
+    claude[0]["quote"] = "Early Action deadline: November 1"
+    assert [b["date"] for b in collect.agreed(school, claude)] == ["2026-11-01"]
+
+
+def test_note_shows_the_line_with_the_date():
+    quote = ("Restrictive Early Action\nApplication with Optional Arts Portfolio - October 15\n"
+             "Materials can be submitted by November 1.\nStandard Application Deadline - November 1")
+    assert collect.quote_for_note(quote, "2026-11-01") == (
+        "Restrictive Early Action ... Standard Application Deadline - November 1")
+    assert collect.quote_for_note("February 1\nRegular admission deadline.", "2027-02-01") == (
+        "February 1 Regular admission deadline.")
+
+
+def test_changes_are_appended(tmp_path):
+    path = tmp_path / "changes.csv"
+    row = {k: "x" for k in collect.CHANGE_FIELDS}
+    collect.write_changes(path, [row])
+    collect.write_changes(path, [row])
+    lines = path.read_text().splitlines()
+    assert lines[0].startswith("unitid,") and len(lines) == 3
 
 
 def test_merge_keeps_old_rows_and_records_changes():

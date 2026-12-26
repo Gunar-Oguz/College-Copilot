@@ -33,7 +33,7 @@ MONTHS = {m: i for i, names in enumerate(
      ("november", "nov"), ("december", "dec")], 1) for m in names}
 _MONTH_RE = "|".join(sorted(MONTHS, key=len, reverse=True))
 DATE_RE = re.compile(
-    rf"\b(?P<month>{_MONTH_RE})\.?\s+(?P<day>[0-3]?\d)(?:st|nd|rd|th)?\b(?:,?\s+(?P<year>20\d\d))?"
+    rf"\b(?P<month>{_MONTH_RE})\.?\s*(?P<day>[0-3]?\d)(?:st|nd|rd|th)?\b(?:,?\s+(?P<year>20\d\d))?"
     r"|\b(?P<nm>1[0-2]|0?[1-9])/(?P<nd>[0-3]?\d)/(?P<ny>20\d\d|\d\d)\b",
     re.IGNORECASE)
 DASH = r"[-/\N{EN DASH}\N{EM DASH}]"
@@ -59,6 +59,11 @@ EXCLUDE = re.compile(
     r"report|video|supplement|recommend|transcript|agreement|counselor|essay|arts?\s+|music|theat|dance|"
     r"athlet|\bcss\b|profile|verification|appeal|waitlist|wait\s+list",
     re.I)
+# Promotional sentences ("Apply Early Decision by December 1 using fee waiver code 1948") give an offer's
+# date, not the deadline: a block with one of these is never read for dates (Stonehill College, Data QA
+# audit round 2).
+PROMO = re.compile(r"fee[-\s]+waiver|waiver\s+code|promo(?:tion(?:al)?)?\s+code|discount\s+code|"
+                   r"\bcode\s*[:#]?\s*[A-Z]*\d{2,}", re.I)
 DEADLINE_WORDS = re.compile(r"deadline|\bdue\b|apply\s+by|submit|application|postmark|\bby\b|file\s+by", re.I)
 CURRENT = re.compile(rf"fall\s+(?:semester\s+)?2027|2026\s*{DASH}\s*(?:20)?27\b|entering\s+(?:in\s+)?2027|"
                      r"class\s+of\s+2031", re.I)
@@ -225,7 +230,10 @@ def to_date(m: re.Match) -> tuple[date | None, bool]:
         if year and len(year) == 2:
             year = "20" + year
     stated = bool(year)
-    y = int(year) if year else (2026 if month >= 8 else 2027)
+    # No year written: September-December means 2026, January-August 2027. An August date without a year
+    # ("apply by Aug. 1 for fall") is the coming fall, Aug 2027, which plausible() drops as outside the
+    # cycle (Eastern New Mexico, Data QA audit round 2: it was stored as Aug 1, 2026, already passed).
+    y = int(year) if year else (2026 if month >= 9 else 2027)
     try:
         return date(y, month, day), stated
     except ValueError:
@@ -273,6 +281,8 @@ def parse_deadlines(blocks: list[Block]) -> list[Found]:
     for i, block in enumerate(blocks):
         text = block.text
         dates = list(DATE_RE.finditer(text))
+        if dates and PROMO.search(text):
+            continue  # an offer or fee waiver code, not a deadline
         if block.cells:
             out += _parse_row(block)
             kind = deadline_type(block.cells[0]) if block.cells else None
@@ -303,6 +313,14 @@ def parse_deadlines(blocks: list[Block]) -> list[Found]:
                 prefix = text[max(0, start - 40):start]
                 if EXCLUDE.search(prefix):
                     continue
+            elif m.start() <= 12 and (after := [s for s in spans if s[0] >= m.end()]):
+                # The line starts with the date and names the deadline after it ("Nov. 15: Early action deadline").
+                start, end, kind = after[0]
+                between, rest = text[m.end():start], text[m.end():]
+                if len(between) > 40 or DATE_RE.search(between) or EXCLUDE.search(rest) \
+                        or not DEADLINE_WORDS.search(rest):
+                    continue
+                label = text[start:end]
             elif recent_type and i - recent_type[0] <= 3 and not spans:
                 _, kind, label = recent_type
                 left = text[:m.start()]

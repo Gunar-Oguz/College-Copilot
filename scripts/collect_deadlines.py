@@ -45,8 +45,8 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT_DIR / "backend"))
 
 from deadline_extract import (  # noqa: E402
-    CYCLE, TYPES, cycle_signals, find_fee, html_to_blocks, mentions_fee_waiver, page_text, parse_deadlines,
-    plausible, relevant_excerpt,
+    CYCLE, DATE_RE, TYPES, cycle_signals, deadline_type, find_fee, html_to_blocks, mentions_fee_waiver, page_text,
+    parse_deadlines, plausible, relevant_excerpt, to_date,
 )
 
 USER_AGENT = "ResearchDataClient/1.0 (education data research; obeys robots.txt)"
@@ -86,6 +86,24 @@ def top_schools(limit: int) -> list[dict]:
                 ORDER BY a.applicants_total DESC
                 LIMIT %s
                 """, (limit,))
+            return [dict(r) for r in cur.fetchall()]
+    finally:
+        conn.close()
+
+
+def read_unitids(path: str) -> list[int]:
+    return [int(x) for x in Path(path).read_text().split() if x.strip().isdigit()]
+
+
+def schools_by_id(unitids: list[int]) -> list[dict]:
+    import psycopg2
+    import psycopg2.extras
+
+    conn = psycopg2.connect(os.getenv("SOURCE_DATABASE_URL", "postgresql:///collegecopilot"))
+    try:
+        with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+            cur.execute("""SELECT s.id AS unitid, s.name, s.state, s.school_url FROM schools s
+                           WHERE s.id = ANY(%s) AND s.year = (SELECT max(year) FROM schools)""", (unitids,))
             return [dict(r) for r in cur.fetchall()]
     finally:
         conn.close()
@@ -232,11 +250,18 @@ def crawl_school(school: dict, fetcher: Fetcher) -> dict:
             return None
         return (fetcher.pages_dir / rec["file"]).read_text("utf-8", "replace")
 
-    home = get(url)
+    for seed in school.get("seeds", []):  # known admissions pages first, then follow their deadline links
+        if len(pages) >= MAX_PAGES or seed in seen:
+            continue
+        html = get(seed)
+        if html:
+            queue_b += ranked(links(html, pages[-1]["final_url"]), DEADLINE_LINK,
+                              site_of(urlparse(pages[-1]["final_url"]).hostname or ""), seen)[:3]
+    home = get(url) if len(pages) < MAX_PAGES else None
     if home:
         found = links(home, pages[-1]["final_url"])
         queue_a = ranked(found, ADMISSION_LINK, site, seen)[:2]
-        queue_b = ranked(found, DEADLINE_LINK, site, seen)
+        queue_b = queue_b + ranked(found, DEADLINE_LINK, site, seen)
     best = 0
     for u in queue_a:
         if len(pages) >= MAX_PAGES:
@@ -263,10 +288,21 @@ def safe_crawl(school: dict, fetcher: Fetcher) -> dict:
         return {**school, "pages": [], "status": f"crawl error {type(error).__name__}"}
 
 
+def read_seeds(path: str | None) -> dict[int, list[str]]:
+    """unitid -> extra start URLs (the college's own admissions pages, .edu only) from a JSON file."""
+    if not path:
+        return {}
+    seeds = json.loads(Path(path).read_text())
+    return {int(k): [u for u in v if is_edu(u)] for k, v in seeds.items()}
+
+
 def cmd_crawl(args):
     work = Path(args.work)
     (work / "pages").mkdir(parents=True, exist_ok=True)
-    schools = top_schools(args.limit)
+    schools = top_schools(args.limit) if not args.unitids else schools_by_id(read_unitids(args.unitids))
+    seeds = read_seeds(args.seeds)
+    for s in schools:
+        s["seeds"] = seeds.get(int(s["unitid"]), [])
     done_path = work / "crawl.jsonl"
     done = set()
     if done_path.exists():
@@ -397,7 +433,8 @@ SYSTEM = (
     "(honors, nursing, arts) or supporting-document dates. Every item must include an exact quote copied "
     "character for character from the text that contains both the deadline name and the date. If the year is "
     "not written, set year to null. Report the first-year application fee and a fee waiver note only when the "
-    "text states them, with exact quotes. If nothing qualifies, return empty lists."
+    "text states them, with exact quotes. Ignore promotional offers such as 'apply by December 1 with fee "
+    "waiver code 1948': they are not deadlines. If nothing qualifies, return empty lists."
 )
 SCHEMA = {
     "type": "object",
@@ -497,6 +534,39 @@ def claude_items(row: dict, school: dict) -> tuple[list[dict], dict]:
     return items, data
 
 
+def quote_dates(quote: str) -> set[tuple[int, int]]:
+    """(month, day) pairs written in a quote."""
+    out = set()
+    for m in DATE_RE.finditer(quote or ""):
+        day, _ = to_date(m)
+        if day:
+            out.add((day.month, day.day))
+    return out
+
+
+def quote_for_note(quote: str, day: str | None) -> str:
+    """The quoted line that holds the date (with the line naming the deadline when it is another one),
+    so a long quote never shows only a different date in the notes."""
+    lines = [" ".join(x.split()) for x in (quote or "").splitlines() if x.strip()]
+    if not lines:
+        return ""
+    if day:
+        d = date.fromisoformat(day)
+        hits = [x for x in lines if (d.month, d.day) in quote_dates(x)]
+        if hits:
+            # prefer a line naming the deadline type, then one saying "deadline" or "due"
+            line = max(hits, key=lambda x: (bool(deadline_type(x)), bool(re.search(r"deadline|\bdue\b", x, re.I))))
+            if deadline_type(line):
+                return line[:200]
+            i = lines.index(line)
+            if i + 1 < len(lines) and deadline_type(lines[i + 1]):  # "February 1" / "Regular admission deadline."
+                return f"{line[:100]} {lines[i + 1][:100]}"
+            if i > 0:
+                return f"{lines[0][:90]} ... {line[:100]}"
+            return line[:200]
+    return " ".join(lines)[:200]
+
+
 def agreed(school: dict, claude: list[dict]) -> list[dict]:
     """Deadlines found by both passes on the same page, plus their quote."""
     out = {}
@@ -511,6 +581,8 @@ def agreed(school: dict, claude: list[dict]) -> list[dict]:
                                          "year_stated": False, "fetched_at": page["fetched_at"]}
                 continue
             d = date.fromisoformat(day)
+            if (d.month, d.day) not in quote_dates(c["quote"]):
+                continue  # the quote must contain the date itself
             if c["month"] == d.month and c["day"] == d.day and (c["year"] in (None, d.year)):
                 item = out.setdefault((kind, day), {"type": kind, "date": day, "url": c["url"], "quote": c["quote"],
                                                     "year_stated": False, "fetched_at": page["fetched_at"]})
@@ -523,9 +595,39 @@ def read_existing() -> list[dict]:
         return [{k: row.get(k, "") or "" for k in CSV_FIELDS} for row in csv.DictReader(f)]
 
 
+ROUND_TWO = re.compile(r"(?:early\s+(?:decision|action)|\bE[DA])\s*(?:II|2|two)\b", re.I)
+
+
+def ambiguous_types(items: list[dict]) -> set[str]:
+    """Deadline types with more than one date that the quotes do not explain.
+
+    A second date of the same type is kept as round II only for early action / early decision, when the
+    later date's quote names round II ("Early Action II") and the earlier one's does not. Anything else
+    (two schools' deadlines on different pages, as at Cooper Union; an offer's date) is ambiguous, and
+    every date of that type is dropped rather than guessed (Data QA audit round 2)."""
+    by_type: dict[str, list[dict]] = {}
+    for item in items:
+        if item["type"] != "rolling" and item["date"]:
+            by_type.setdefault(item["type"], []).append(item)
+    out = set()
+    for kind, group in by_type.items():
+        if len(group) < 2:
+            continue
+        group = sorted(group, key=lambda x: x["date"])
+        round_two = (kind in ("early_action", "early_decision") and len(group) == 2
+                     and group[0]["url"] == group[1]["url"]
+                     and ROUND_TWO.search(group[1]["quote"]) and not ROUND_TWO.search(group[0]["quote"]))
+        if not round_two:
+            out.add(kind)
+    return out
+
+
 def school_rows(unitid: int, name: str, both: list[dict], fee, waiver) -> list[dict]:
     rows = []
+    unclear = ambiguous_types(both)
     for item in sorted(both, key=lambda x: (x["date"] or "9999", x["type"])):
+        if item["type"] in unclear:
+            continue
         same = [r for r in rows if r["deadline_type"] == item["type"]]
         if item["type"] == "rolling":
             if same:
@@ -536,7 +638,7 @@ def school_rows(unitid: int, name: str, both: list[dict], fee, waiver) -> list[d
         label = {"early_action": "Early Action", "early_decision": "Early Decision"}.get(item["type"], "")
         note = f"{label} II" if same and label else ""
         year_note = "" if item["year_stated"] else "year not written on the page (Fall 2027 cycle assumed)"
-        quote = " ".join(item["quote"].split())[:200]
+        quote = quote_for_note(item["quote"], item["date"])
         rows.append({
             "unitid": unitid, "school_name": name, "deadline_type": item["type"], "deadline_date": item["date"] or "",
             "notes": "; ".join(x for x in (note, f'Page says: "{quote}"', year_note) if x),
@@ -547,8 +649,22 @@ def school_rows(unitid: int, name: str, both: list[dict], fee, waiver) -> list[d
     return rows
 
 
+# Colleges' own admissions sites outside .edu (checked by hand: MIT's admissions office runs mitadmissions.org).
+COLLEGE_OWNED_HOSTS = {"mitadmissions.org"}
+
+
+def official(url: str) -> bool:
+    """A college's own page (.edu, or a college-owned host above). Other sources (e.g. the Common App
+    requirements grid) break the round 2 rule and are never kept by a merge."""
+    host = (urlparse(url or "").hostname or "").lower()
+    return is_edu(url or "") or host in COLLEGE_OWNED_HOSTS or any(host.endswith("." + h) for h in COLLEGE_OWNED_HOSTS)
+
+
 def merge_existing(old_rows: list[dict], new_rows: dict[int, list[dict]]) -> tuple[list[dict], list[dict]]:
-    """Existing rows stay unless a newer official page gives another date for the same deadline type."""
+    """Existing rows stay unless a newer official page gives another date for the same deadline type.
+
+    An existing row whose source is not a college's own page is kept only if a fresh official page
+    confirms it (then the fresh row replaces it); otherwise it is dropped, and the change is recorded."""
     by_school: dict[int, list[dict]] = {}
     for row in old_rows:
         by_school.setdefault(int(row["unitid"]), []).append(row)
@@ -572,7 +688,12 @@ def merge_existing(old_rows: list[dict], new_rows: dict[int, list[dict]]) -> tup
             # date is contradicted only by a remaining fresh date of the same type, in date order; old dates left
             # over (e.g. an Early Action II the page does not mention) are kept.
             for i, r in enumerate(unmatched_old):
-                if i < len(unmatched_new):
+                if not official(r["source_url"]) and i >= len(unmatched_new):
+                    changes.append({"unitid": unitid, "school_name": r["school_name"], "deadline_type": kind,
+                                    "old_date": r["deadline_date"], "new_date": "", "old_source": r["source_url"],
+                                    "new_source": "", "change": "dropped: not confirmed on the college's own page "
+                                    "(source was not an official college page)"})
+                elif i < len(unmatched_new):
                     changes.append({"unitid": unitid, "school_name": r["school_name"], "deadline_type": kind,
                                     "old_date": r["deadline_date"], "new_date": unmatched_new[i],
                                     "old_source": r["source_url"], "new_source": fresh_types[kind][0]["source_url"],
@@ -597,6 +718,20 @@ def merge_existing(old_rows: list[dict], new_rows: dict[int, list[dict]]) -> tup
         final += rows
     final.sort(key=lambda r: (r["school_name"], r["deadline_date"] or "9999", r["deadline_type"]))
     return final, changes
+
+
+CHANGE_FIELDS = ["unitid", "school_name", "deadline_type", "old_date", "new_date", "old_source", "new_source",
+                 "change"]
+
+
+def write_changes(path: Path, changes: list[dict]) -> None:
+    """Append this run's changes (earlier runs' changes are kept as the audit trail)."""
+    new_file = not path.exists() or path.stat().st_size == 0
+    with path.open("a", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, CHANGE_FIELDS)
+        if new_file:
+            w.writeheader()
+        w.writerows(changes)
 
 
 def cmd_merge(args):
@@ -634,11 +769,7 @@ def cmd_merge(args):
         w = csv.DictWriter(f, CSV_FIELDS)
         w.writeheader()
         w.writerows(final)
-    with (out_dir / CHANGES_PATH.name).open("w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, ["unitid", "school_name", "deadline_type", "old_date", "new_date", "old_source",
-                               "new_source", "change"])
-        w.writeheader()
-        w.writerows(changes)
+    write_changes(out_dir / CHANGES_PATH.name, changes)
     stats.update(rows=len(final), schools=len({str(r["unitid"]) for r in final}),
                  schools_from_official_pages=len(new_rows), changes=len(changes))
     (work / "merge_stats.json").write_text(json.dumps(stats, indent=2))
@@ -657,6 +788,7 @@ def cmd_sample(args):
 
 
 def main(argv=None):
+    global MAX_PAGES
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("step", choices=["crawl", "deepen", "pass1", "pass2", "merge", "sample"])
     parser.add_argument("--work", required=True, help="scratch folder for pages and intermediate files")
@@ -665,7 +797,11 @@ def main(argv=None):
     parser.add_argument("--seed", type=int, default=2027)
     parser.add_argument("--data-dir", help="merge: write the CSVs here instead of data/ (for trial runs)")
     parser.add_argument("--env-file", help="file with ANTHROPIC_API_KEY (default: the repository's .env)")
+    parser.add_argument("--unitids", help="crawl: only these schools (file of UNITIDs) instead of the top --limit")
+    parser.add_argument("--seeds", help="crawl: JSON {unitid: [admissions page URLs]} to start from (.edu only)")
+    parser.add_argument("--max-pages", type=int, default=8, help="crawl: pages per school")
     args = parser.parse_args(argv)
+    MAX_PAGES = args.max_pages
     steps = {"crawl": cmd_crawl, "deepen": cmd_deepen, "pass1": cmd_pass1, "pass2": cmd_pass2, "merge": cmd_merge,
              "sample": cmd_sample}
     steps[args.step](args)
