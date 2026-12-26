@@ -59,7 +59,9 @@ RULES:
 - Put the school's name right next to every number about it ("Yale's graduation rate is 96.0%"), and
   before calling a school the highest, lowest, cheapest or most selective, check every row for that
   column. With three or more schools, prefer one short clause per school.
-- If values the question needs are null, say they are not reported.
+- If values the question needs are null, say they are not reported, but only when that exact column is null.
+  Common Data Set waitlists: waitlist_offered = offered a spot, waitlist_accepted = accepted a spot on the list,
+  waitlist_admitted = admitted from the waitlist (came off it).
 - Write numbers as digits. Never say "ranked", "#1" or "number one" (say "top by" the measure), and never
   say "after graduation" or "starting salary": earnings are measured from when students started college.
   The one exception: y1_, y5_ and y10_earnings columns are Census PSEO earnings 1, 5 and 10 years after
@@ -122,7 +124,7 @@ def fallback_summary(rows: list[dict], capped: int | None = None) -> str:
     if len(rows) == 1 and rows[0].get("name"):
         return f"Here is the data for {rows[0]['name']}."
     names = [str(r["name"]) for r in rows if r.get("name")]
-    if 2 <= len(names) == len(rows) <= 6:
+    if 2 <= len(names) == len(rows) <= 6 and len(set(names)) == len(names):
         return f"Here is how {', '.join(names[:-1])} and {names[-1]} compare."
     if capped:
         return f"Here are the first {len(rows)} results."
@@ -158,6 +160,17 @@ def describe_sources(query: str) -> str:
             if source not in sources:
                 sources.append(source)
     return "; ".join(sources)
+
+
+def unique_rows(rows: list[dict]) -> list[dict]:
+    """Drops exact repeats (e.g. a join with every year of schools when no year column is shown), keeping order."""
+    seen, out = set(), []
+    for row in rows:
+        key = json.dumps(row, sort_keys=True, default=str)
+        if key not in seen:
+            seen.add(key)
+            out.append(row)
+    return out
 
 
 def write_summary(question: str, rows: list[dict], context: str, order: str | None = None,
@@ -332,6 +345,7 @@ def answer_question(question: str, history: list[dict] | None = None) -> tuple[A
     asked = answer.standalone_question or question  # what a follow-up means on its own
     rows, notes = check_answer(asked, answer.rows, answer.source)
     capped = capped_at(answer.source, len(rows))
+    rows = unique_rows(rows)
     rows = with_cds_sources(with_deadline_cycle(with_school_names(rows[:SUMMARY_ROW_LIMIT])), answer.source)
     logger.info("Results: %d rows", len(rows))
     if not rows:

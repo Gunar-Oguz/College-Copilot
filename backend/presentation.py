@@ -8,7 +8,8 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
 HIDDEN_COLUMNS = {"id", "school_id", "unitid", "role", "year", "latitude", "longitude", "carnegie_class", "highest_degree",  # noqa: E501
-                  "source_url", "transfer_source_url", "deadline_source_url", "source_page", "retrieved_on", "opeid"}
+                  "source_url", "transfer_source_url", "deadline_source_url", "source_page", "retrieved_on", "opeid",
+                  "field_level"}
 TEXT_COLUMNS = {"name", "title", "soc_code", "city", "state", "program_name", "credential_name", "cip_code", "school_url"}  # noqa: E501
 MAX_BARS = 25
 MAX_COMPARE_SCHOOLS = 6
@@ -429,11 +430,16 @@ def build_blocks(rows: list[dict], highlight: str | None = None) -> list[dict]:
         return [_stats_block(rows[0], columns)]
 
     is_similarity = any(r.get("role") == "reference" for r in rows)
-    if not is_similarity and len(rows) <= MAX_COMPARE_SCHOOLS and len(metrics) >= MIN_COMPARE_METRICS:
+    # Several rows for one school (e.g. earnings by major) are labeled by school name, so compare cards and
+    # bars would show the same name twice: show them as a table, where field_name tells them apart.
+    ids = [r.get("id") for r in rows]
+    one_school_per_row = None in ids or len(set(ids)) == len(ids)
+    if (not is_similarity and one_school_per_row and len(rows) <= MAX_COMPARE_SCHOOLS
+            and len(metrics) >= MIN_COMPARE_METRICS):
         return [_compare_block(rows, metrics)]
 
     blocks = []
-    if highlight in metrics:
+    if highlight in metrics and one_school_per_row:
         bars = _bars_block(rows, highlight)
         if bars:
             blocks.append(bars)
@@ -520,9 +526,12 @@ def unsupported_numbers(summary: str, rows: list[dict], context: str) -> list[st
     bad = [token for token, norm in _tokens(summary) if norm not in allowed]
     # "percent" after digits ("92.6 percent") is a number already checked above.
     text = re.sub(r"(\d)\s+percent\b", r"\1%", summary, flags=re.IGNORECASE)
-    bad += [m.group(0) for m in _NUMBER_WORD_RE.finditer(text) if m.group(0).lower() not in allowed_words]
-    # PSEO earnings are measured after graduation, so that phrase is true for them (and only for them).
+    # PSEO earnings are measured 1, 5 and 10 years after graduation, so "five years"/"ten-year" names a column.
     after_graduation_ok = any(re.match(r"y(1|5|10)_earnings", k) for k in keys)
+    words_text = (re.sub(r"\b(?:five|ten)(?=[\s-]+years?\b)", "", text, flags=re.IGNORECASE)
+                  if after_graduation_ok else text)
+    bad += [m.group(0) for m in _NUMBER_WORD_RE.finditer(words_text) if m.group(0).lower() not in allowed_words]
+    # PSEO earnings are measured after graduation, so that phrase is true for them (and only for them).
     bad += [m.group(0) for m in _CLAIM_RE.finditer(summary)
             if not (after_graduation_ok and m.group(0).lower() == "after graduation")]
     return bad + mislabeled_percentages(text, rows)

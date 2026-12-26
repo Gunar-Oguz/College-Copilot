@@ -114,7 +114,8 @@ PSEO_HINT = (
     "pseo_earnings.school_id = schools.id: y1_earnings_median, y5_earnings_median, y10_earnings_median (1, 5 and 10 "
     "years after graduation) and the matching y*_cohort. degree_level = 'Bachelor''s' unless another level is asked; "
     "field_level = 'all' for all majors together, field_level = '4' with cip_code 'NN.NN' for one major, '2' for broad "
-    "fields. Select field_name and degree_level too."
+    "fields (e.g. cip_code '11' computer science, '14' engineering: use these for a major named in general terms). "
+    "Filter schools.year = the latest year so each field appears once. Select field_name and degree_level too."
 )
 OVERSIGHT_RE = re.compile(
     r"cash\s+monitoring|\bhcm\d?\b|financial(?:ly)?\s+(?:responsib\w*|stab\w*|risk\w*|health\w*|trouble\w*|strength)"
