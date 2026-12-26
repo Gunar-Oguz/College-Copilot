@@ -8,7 +8,7 @@ among schools offering the same highest degree, with penalties when ownership
 import math
 from functools import lru_cache
 
-from database import database_token, execute_sql, get_latest_year
+from database import database_token, execute_sql, get_latest_year, table_exists
 
 # column -> (weight, label)
 FEATURES = {
@@ -83,6 +83,17 @@ def _distance(target: dict, other: dict, stats) -> tuple[float, list[str]] | Non
     return distance, close
 
 
+@lru_cache(maxsize=4)
+def _closed_ids(_db: str) -> frozenset[int]:
+    try:
+        if not table_exists("closed_schools"):
+            return frozenset()
+        rows = execute_sql("SELECT DISTINCT school_id FROM closed_schools WHERE school_id IS NOT NULL")
+    except Exception:  # noqa: BLE001 - no closed list, no filter
+        return frozenset()
+    return frozenset(r["school_id"] for r in rows)
+
+
 def find_similar_schools(
     school_id: int,
     limit: int = 10,
@@ -105,10 +116,13 @@ def find_similar_schools(
     if cheaper and target["cost_avg_net_price"] is None:
         raise ValueError(f"{target['name']} does not report a net price")
     wanted_states = {s.upper() for s in states} if states else None
+    closed = _closed_ids(database_token())
 
     matches = []
     for other in schools.values():
         if other["id"] == school_id or other["highest_degree"] != target["highest_degree"]:
+            continue
+        if other["id"] in closed:  # listed as closed by Federal Student Aid: never suggested
             continue
         if wanted_states and other["state"] not in wanted_states:
             continue

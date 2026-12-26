@@ -9,15 +9,17 @@ framework, billing or account dependencies.
 import json
 import logging
 import re
+from datetime import date
 
 import anthropic
 from pydantic import BaseModel
 
 from database import MAX_ROWS, execute_sql, get_data_sources, get_latest_year
-from guardrails import (QUICK_REPLIES, VAGUE_MESSAGE, aid_note, check_answer, ranking_basis,
+from guardrails import (QUESTION_WORDS, QUICK_REPLIES, VAGUE_MESSAGE, aid_note, check_answer, ranking_basis,
                         schools_named_in)
-from planner import MODEL, new_client, plan_answer
-from presentation import attribution_problems, build_blocks, deadline_passed, unsupported_numbers
+from claude_models import default_model, effort_options, refused, response_text
+from planner import add_usage, new_client, plan_answer
+from presentation import attribution_problems, build_blocks, deadline_passed, today, unsupported_numbers
 from school_profile import school_basics
 
 logger = logging.getLogger(__name__)
@@ -40,6 +42,7 @@ class AskResponse(BaseModel):
     usage: dict | None = None  # {"used", "limit", "plan"} for today's questions
     quick_replies: list[dict] = []  # [{"label", "question"}] buttons for vague questions
     memory: str | None = None  # short summary the chat sends back with follow-up questions
+    source_links: list[dict] = []  # [{"label", "url"}]: each college's own file (CDS) or official page behind the rows
 
 
 SUMMARY_SYSTEM_PROMPT = """You are CollegeCopilot. Write a one- or two-sentence summary that
@@ -58,13 +61,23 @@ RULES:
 - Put the school's name right next to every number about it ("Yale's graduation rate is 96.0%"), and
   before calling a school the highest, lowest, cheapest or most selective, check every row for that
   column. With three or more schools, prefer one short clause per school.
-- If values the question needs are null, say they are not reported.
-- Write numbers as digits. Never say "ranked", "#1" or "number one" (say "top by" the measure), and never
+- If values the question needs are null, say they are not reported, but only when that exact column is null.
+  Common Data Set waitlists: waitlist_offered = offered a spot, waitlist_accepted = accepted a spot on the list,
+  waitlist_admitted = admitted from the waitlist (came off it).
+- Write numbers as digits, counts too ("5 schools", never "five schools"). Never say "ranked", "#1" or
+  "number one" (say "top by" the measure), and never
   say "after graduation" or "starting salary": earnings are measured from when students started college.
+  The one exception: y1_, y5_ and y10_earnings columns are Census PSEO earnings 1, 5 and 10 years after
+  graduation in 2023 dollars; for those say "after graduation" and "2023 dollars".
+- Rows with cds_year come from that college's own Common Data Set: give the year with the number (e.g. "in its
+  2025-26 Common Data Set"). Their *_pct, gpa_pct_* and pct_* values are already percentages (45.2 means 45.2%).
+  gpa_average is the average high school GPA of enrolled first-year students, not of everyone admitted.
 - If the question asks about financial aid, scholarships or grants and the data has net price, explain
   the link in a short clause: net price is what students pay after financial aid, so a lower net price
   means more aid. Never call net price an aid amount.
 - A row with "deadline_passed": true is a deadline that has already passed for this cycle: say so.
+- TODAY is given with the question. A closed_date on or before TODAY means the school has already closed:
+  say it closed on that date, never that it is open, "has not closed" or "scheduled to close".
 - No advice, opinions, markdown, or lists."""
 
 NO_ANSWER_MESSAGE = (
@@ -72,6 +85,8 @@ NO_ANSWER_MESSAGE = (
     "(College Scorecard, IPEDS and other public sources)."
 )
 NO_ANSWER_FOR_SCHOOL = "I don't have data to answer that, but here's what I do know about {name}."
+NO_ANSWER_CLOSEST = ("I couldn't find a college by that exact name in the federal data. The closest name I know is "
+                     "{name}; here's what I know about it.")
 GENERAL_SUGGESTIONS = [
     "Top 10 universities in California by graduation rate",
     "Which colleges have the highest economic mobility?",
@@ -117,7 +132,7 @@ def fallback_summary(rows: list[dict], capped: int | None = None) -> str:
     if len(rows) == 1 and rows[0].get("name"):
         return f"Here is the data for {rows[0]['name']}."
     names = [str(r["name"]) for r in rows if r.get("name")]
-    if 2 <= len(names) == len(rows) <= 6:
+    if 2 <= len(names) == len(rows) <= 6 and len(set(names)) == len(names):
         return f"Here is how {', '.join(names[:-1])} and {names[-1]} compare."
     if capped:
         return f"Here are the first {len(rows)} results."
@@ -144,6 +159,23 @@ def summary_problems(summary: str, rows: list[dict], context: str, aliases: dict
     return attribution_problems(summary, rows, context, aliases)
 
 
+_NOT_CLOSED_RE = re.compile(r"\b(?:not\s+(?:yet\s+)?closed|hasn'?t\s+(?:yet\s+)?closed"
+                            r"|(?:scheduled|set|planning|plans)\s+to\s+close"
+                            r"|will\s+close|is\s+(?:still\s+)?open|remains\s+open)\b", re.IGNORECASE)
+
+
+def closure_problems(summary: str, rows: list[dict]) -> list[str]:
+    """A school whose closed_date has passed must not be described as open or about to close."""
+    def passed(value) -> bool:
+        try:
+            return date.fromisoformat(str(value)[:10]) <= today()
+        except ValueError:
+            return False
+    if any(passed(r.get("closed_date")) for r in rows if r.get("closed_date")) and _NOT_CLOSED_RE.search(summary):
+        return [f"the closed_date has already passed (today is {today().isoformat()}): the school has closed"]
+    return []
+
+
 def describe_sources(query: str) -> str:
     """Name the datasets behind an answer, based on the tables its query used."""
     sources = [f"U.S. Department of Education College Scorecard, {get_latest_year()} data"]
@@ -155,8 +187,23 @@ def describe_sources(query: str) -> str:
     return "; ".join(sources)
 
 
+def unique_rows(rows: list[dict]) -> list[dict]:
+    """Drops exact repeats (e.g. a join with every year of schools when no year column is shown), keeping order."""
+    seen, out = set(), []
+    for row in rows:
+        key = json.dumps(row, sort_keys=True, default=str)
+        if key not in seen:
+            seen.add(key)
+            out.append(row)
+    return out
+
+
+SUMMARY_MAX_TOKENS = 1500
+SUMMARY_EFFORT = "low"
+
+
 def write_summary(question: str, rows: list[dict], context: str, order: str | None = None,
-                  capped: int | None = None) -> str:
+                  capped: int | None = None, stats: dict | None = None) -> str:
     """Claude's summary if every number in it is in the data and credited to the right school.
 
     A summary that fails is regenerated once with the problems listed; if that fails too, a plain
@@ -172,28 +219,112 @@ def write_summary(question: str, rows: list[dict], context: str, order: str | No
                        f"many schools match in total or call these \"{capped} schools\"; describe them as examples.")
     messages = [{
         "role": "user",
-        "content": f'QUESTION: "{question}"{order_line}\n\nDATA ({len(rows)} rows):\n'
+        "content": f'TODAY: {today().isoformat()}\nQUESTION: "{question}"{order_line}\n\nDATA ({len(rows)} rows):\n'
                    f"{json.dumps(rows, default=str)}",
     }]
     aliases = school_aliases(rows)
     for attempt in range(2):
+        model = default_model()
+        # Newer models think first (counted in max_tokens), so the cap leaves room; low effort keeps it short.
         message = _get_client().messages.create(
-            model=MODEL, max_tokens=300, system=SUMMARY_SYSTEM_PROMPT, messages=messages)
+            model=model, max_tokens=SUMMARY_MAX_TOKENS, system=SUMMARY_SYSTEM_PROMPT, messages=messages,
+            **effort_options(model, SUMMARY_EFFORT))
+        if stats is not None:
+            stats["calls"] = stats.get("calls", 0) + 1
+            add_usage(stats.setdefault("usage", {}), getattr(message, "usage", None))
+        if refused(message):
+            if stats is not None:
+                stats["refused"] = True
+            break
         # Keep only the first paragraph: the data is shown below, so a table or list is redundant.
-        summary = message.content[0].text.strip().split("\n\n")[0].strip()
-        problems = count_claim_problems(summary, question, capped) or \
+        summary = response_text(message).split("\n\n")[0].strip()
+        problems = (["no summary text"] if not summary else []) or count_claim_problems(summary, question, capped) or \
+            closure_problems(summary, rows) or \
             summary_problems(summary, rows, f"{question} {context}", aliases)
         if not problems:
+            if stats is not None:
+                stats["outcome"] = "passed_first" if attempt == 0 else "passed_retry"
             return summary
         logger.warning("Summary rejected (attempt %d): %s | %s", attempt + 1, problems, summary)
         messages += [{"role": "assistant", "content": summary},
                      {"role": "user", "content": "That summary has errors: " + "; ".join(problems)
                       + ". Rewrite it from the data, naming the school next to each number."}]
+    if stats is not None:
+        stats["outcome"] = "fallback"
     return fallback_summary(rows, capped)
 
 
 
 SUMMARY_ROW_LIMIT = 100
+CDS_TABLES = ("cds_admissions", "cds_aid")
+MAX_SOURCE_LINKS = 12
+PSEO_NOTE = ("PSEO earnings are for graduates, measured 1, 5 and 10 years after graduation, in 2023 dollars "
+             "(U.S. Census Bureau).")
+CDS_NOTE = ("Common Data Set figures are each college's own report for the year shown; colleges publish a new one "
+            "each year.")
+
+
+def _row_school_id(row: dict):
+    value = row.get("id", row.get("school_id", row.get("unitid")))
+    return value if isinstance(value, int) else None
+
+
+def with_cds_sources(rows: list[dict], sql: str | None) -> list[dict]:
+    """Common Data Set answers always carry each school's CDS year and the college's own file, even when the
+    query did not select them (code adds them, so no CDS number is shown without its source and year)."""
+    used = [t for t in CDS_TABLES if re.search(rf"\b{t}\b", sql or "")]
+    if not used or not rows or all(r.get("cds_year") and r.get("source_url") for r in rows):
+        return rows
+    ids = [i for i in {_row_school_id(r) for r in rows} if i is not None]
+    if not ids:
+        return rows
+    meta = {r["school_id"]: r for r in execute_sql(
+        f"SELECT school_id, cds_year, source_url FROM {used[0]} WHERE school_id = ANY(%s)", (ids,))}
+    out = []
+    for row in rows:
+        found = meta.get(_row_school_id(row), {})
+        out.append({**row, "cds_year": row.get("cds_year") or found.get("cds_year"),
+                    "source_url": row.get("source_url") or found.get("source_url")})
+    return out
+
+
+def source_links(rows: list[dict]) -> list[dict]:
+    """Links to the official file or page behind each row (a college's CDS file, a state agency page)."""
+    links, seen = [], set()
+    for row in rows:
+        url = row.get("source_url")
+        if not isinstance(url, str) or not url.startswith(("https://", "http://")) or url in seen:
+            continue
+        seen.add(url)
+        who = row.get("name") or row.get("program_name") or row.get("state") or "Source"
+        label = f"{who}: Common Data Set {row['cds_year']}" if row.get("cds_year") else f"{who}: official page"
+        links.append({"label": str(label), "url": url})
+        if len(links) >= MAX_SOURCE_LINKS:
+            break
+    return links
+
+
+def source_notes(sql: str | None, rows: list[dict]) -> list[str]:
+    notes = []
+    first = rows[0] if rows else {}
+    if re.search(r"\bpseo_earnings\b", sql or "") and any(re.match(r"y(1|5|10)_", k) for k in first):
+        notes.append(PSEO_NOTE)
+    if any(r.get("cds_year") for r in rows):
+        notes.append(CDS_NOTE)
+    return notes
+
+
+def _named_alone(question: str, name: str) -> bool:
+    """False when the school's name sits inside a longer proper name in the question ("Northbridge Polytechnic
+    University of Vermont" holds "University of Vermont"), so the answer doesn't pass one off as the other."""
+    match = re.search(re.escape(name), question, re.IGNORECASE)
+    if not match:
+        return True  # named by a nickname, or found by the planner
+    before = question[:match.start()].split()
+    if len(before) < 2:
+        return True  # the name starts the question (or follows its first word)
+    word = before[-1].strip("\"'(")
+    return not (word[:1].isupper() and word.lower() not in QUESTION_WORDS)
 
 
 def cannot_answer_response(question: str, school_ids: list[int]) -> AskResponse:
@@ -203,13 +334,14 @@ def cannot_answer_response(question: str, school_ids: list[int]) -> AskResponse:
         return AskResponse(question=question, kind="cannot_answer", response=NO_ANSWER_MESSAGE,
                            fallback={"school": None, "suggestions": GENERAL_SUGGESTIONS})
     name = school[0]["name"]
+    message = NO_ANSWER_FOR_SCHOOL if _named_alone(question, name) else NO_ANSWER_CLOSEST
     suggestions = [
         f"What is the graduation rate at {name}?",
         f"How much does {name} cost for a family making $75,000?",
         f"Find 5 schools similar to {name}",
         f"Show me campus crime at {name}",
     ]
-    return AskResponse(question=question, kind="cannot_answer", response=NO_ANSWER_FOR_SCHOOL.format(name=name),
+    return AskResponse(question=question, kind="cannot_answer", response=message.format(name=name),
                        fallback={"school": school[0], "suggestions": suggestions})
 
 
@@ -255,9 +387,13 @@ def memory_of(response: AskResponse, rows: list[dict]) -> str:
     return text
 
 
-def answer_question(question: str, history: list[dict] | None = None) -> tuple[AskResponse, list[dict], str]:
-    """The answer, the rows behind it, and the SQL or tool call that produced them."""
-    answer = plan_answer(question, history)
+def answer_question(question: str, history: list[dict] | None = None, summary_stats: dict | None = None,
+                    plan=None) -> tuple[AskResponse, list[dict], str]:
+    """The answer, the rows behind it, and the SQL or tool call that produced them.
+
+    plan: an Answer already planned (the evals reuse theirs); summary_stats collects the summary's guardrail outcome.
+    """
+    answer = plan or plan_answer(question, history)
     logger.info("Plan: kind=%s, %d tool calls", answer.kind, len(answer.trace))  # not the trace: it quotes the question
     trace = "\n".join(answer.trace)
     if answer.kind == "cannot_answer":
@@ -271,7 +407,8 @@ def answer_question(question: str, history: list[dict] | None = None) -> tuple[A
     asked = answer.standalone_question or question  # what a follow-up means on its own
     rows, notes = check_answer(asked, answer.rows, answer.source)
     capped = capped_at(answer.source, len(rows))
-    rows = with_deadline_cycle(with_school_names(rows[:SUMMARY_ROW_LIMIT]))
+    rows = unique_rows(rows)
+    rows = with_cds_sources(with_deadline_cycle(with_school_names(rows[:SUMMARY_ROW_LIMIT])), answer.source)
     logger.info("Results: %d rows", len(rows))
     if not rows:
         return AskResponse(question=question, kind="no_results", response=NO_RESULTS_MESSAGE), [], answer.source
@@ -280,9 +417,10 @@ def answer_question(question: str, history: list[dict] | None = None) -> tuple[A
     # Only the question and the source line may supply numbers; the SQL (LIMIT 10, thresholds) may not.
     summary_rows = [{**r, "deadline_passed": deadline_passed(r["deadline_date"])} if r.get("deadline_date") else r
                     for r in rows]
-    summary = write_summary(asked, summary_rows, source, ranking_basis(answer.source), capped)
+    summary = write_summary(asked, summary_rows, source, ranking_basis(answer.source), capped, summary_stats)
     if note := aid_note(asked, rows, summary):
         notes.append(note)
+    notes += source_notes(answer.source, rows)
     response = AskResponse(
         question=question,
         kind="result",
@@ -291,5 +429,6 @@ def answer_question(question: str, history: list[dict] | None = None) -> tuple[A
         notes=notes,
         source=source,
         schools_considered=len(rows),
+        source_links=source_links(rows),
     )
     return response, rows, answer.source

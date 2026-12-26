@@ -991,7 +991,7 @@ def my_fit(unitid: int, authorization: str | None = Header(default=None)):
 
 class SchoolListRequest(BaseModel):
     """A student profile for the reach / match / safety list. Every field is optional."""
-    gpa: float | None = Field(default=None, ge=0, le=5)  # accepted, but not used: no public data has GPAs
+    gpa: float | None = Field(default=None, ge=0, le=5)  # accepted, not used to place schools (no federal GPA data)
     sat: int | None = Field(default=None, ge=400, le=1600)
     act: int | None = Field(default=None, ge=1, le=36)
     intended_major: str | None = Field(default=None, max_length=100)

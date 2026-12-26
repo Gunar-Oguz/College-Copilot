@@ -20,6 +20,8 @@ from datetime import date, datetime, timedelta
 
 from psycopg2.extras import RealDictCursor
 
+from app_logs import scrub_personal
+
 from database import execute_sql, get_db_connection
 
 SCHEMA_SQL = """
@@ -59,6 +61,7 @@ def clean_text(value: str | None) -> str | None:
     if value is None:
         return None
     text = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", str(value)).strip()
+    text = scrub_personal(text) or ""  # no SSNs, phone numbers or street addresses in stored feedback text
     return text[:TEXT_MAX] or None
 
 

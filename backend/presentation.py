@@ -7,7 +7,9 @@ import re
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
-HIDDEN_COLUMNS = {"id", "school_id", "unitid", "role", "year", "latitude", "longitude", "carnegie_class", "highest_degree"}  # noqa: E501
+HIDDEN_COLUMNS = {"id", "school_id", "unitid", "role", "year", "latitude", "longitude", "carnegie_class", "highest_degree",  # noqa: E501
+                  "source_url", "transfer_source_url", "deadline_source_url", "source_page", "retrieved_on", "opeid",
+                  "field_level"}
 TEXT_COLUMNS = {"name", "title", "soc_code", "city", "state", "program_name", "credential_name", "cip_code", "school_url"}  # noqa: E501
 MAX_BARS = 25
 MAX_COMPARE_SCHOOLS = 6
@@ -67,6 +69,100 @@ COLUMNS = {
     "criminal_offenses_per_1000_students": ("Crimes per 1,000 students", "number", "lower"),
     "similarity": ("Similarity", "score", "higher"),
     "similar_on": ("Similar on", "list", None),
+    # Common Data Set (each college's own report; percents are 0-100)
+    "cds_year": ("Common Data Set year", "text", None),
+    "admit_rate": ("Acceptance rate (CDS)", "percent", None),
+    "applicants_total": ("Applicants", "int", None),
+    "admits_total": ("Admitted", "int", None),
+    "enrolled_total": ("Enrolled first-years", "int", None),
+    "gpa_average": ("Average high school GPA", "gpa", None),
+    "gpa_submitted_pct": ("First-years who sent a GPA", "pct100", None),
+    "gpa_pct_4_0": ("First-years with a 4.0 GPA", "pct100", None),
+    "gpa_pct_375_399": ("GPA 3.75-3.99", "pct100", None),
+    "gpa_pct_375_plus": ("GPA 3.75 and higher", "pct100", None),
+    "gpa_pct_350_374": ("GPA 3.50-3.74", "pct100", None),
+    "gpa_pct_325_349": ("GPA 3.25-3.49", "pct100", None),
+    "gpa_pct_300_324": ("GPA 3.00-3.24", "pct100", None),
+    "gpa_pct_250_299": ("GPA 2.50-2.99", "pct100", None),
+    "gpa_pct_200_249": ("GPA 2.00-2.49", "pct100", None),
+    "gpa_pct_100_199": ("GPA 1.00-1.99", "pct100", None),
+    "gpa_pct_below_100": ("GPA below 1.0", "pct100", None),
+    "rank_top_tenth_pct": ("In top 10% of high school class", "pct100", None),
+    "rank_top_quarter_pct": ("In top 25% of high school class", "pct100", None),
+    "rank_top_half_pct": ("In top half of high school class", "pct100", None),
+    "rank_submitted_pct": ("First-years who sent a class rank", "pct100", None),
+    "ed_applicants": ("Early decision applicants", "int", None),
+    "ed_admits": ("Admitted early decision", "int", None),
+    "ed_admit_rate": ("Early decision acceptance rate", "percent", None),
+    "ea_applicants": ("Early action applicants", "int", None),
+    "ea_admits": ("Admitted early action", "int", None),
+    "ea_admit_rate": ("Early action acceptance rate", "percent", None),
+    "waitlist_offered": ("Offered a waitlist spot", "int", None),
+    "waitlist_accepted": ("Accepted a waitlist spot", "int", None),
+    "waitlist_admitted": ("Admitted from the waitlist", "int", None),
+    "waitlist_admit_rate": ("Waitlist admit rate", "percent", None),
+    "transfer_applicants": ("Transfer applicants", "int", None),
+    "transfer_admits": ("Transfers admitted", "int", None),
+    "transfer_enrolled": ("Transfers enrolled", "int", None),
+    "transfer_admit_rate": ("Transfer acceptance rate", "percent", None),
+    "pct_need_met_ftfy": ("Average share of need met (first-years)", "pct100", "higher"),
+    "pct_need_met_ft": ("Average share of need met (all undergraduates)", "pct100", "higher"),
+    "avg_aid_package_ftfy": ("Average aid package (first-years with need)", "money", "higher"),
+    "avg_aid_package_ft": ("Average aid package (undergraduates with need)", "money", "higher"),
+    "avg_need_grant_ftfy": ("Average need-based grant (first-years)", "money", "higher"),
+    "avg_need_grant_ft": ("Average need-based grant (undergraduates)", "money", "higher"),
+    "merit_recipients_ftfy": ("First-years without need given merit aid", "int", None),
+    "avg_merit_award_ftfy": ("Average merit award (first-years without need)", "money", "higher"),
+    "avg_merit_award_ft": ("Average merit award (undergraduates without need)", "money", "higher"),
+    "pct_ftfy_merit_aid_no_need": ("First-years given merit aid without need", "pct100", None),
+    "pct_ftfy_need_aid": ("First-years with need given aid", "pct100", None),
+    "need_fully_met_ftfy": ("First-years with need fully met", "int", None),
+    # Census PSEO (2023 dollars, measured after graduation)
+    "y1_earnings_median": ("Median earnings 1 yr after graduation (2023 dollars)", "money", "higher"),
+    "y5_earnings_median": ("Median earnings 5 yrs after graduation (2023 dollars)", "money", "higher"),
+    "y10_earnings_median": ("Median earnings 10 yrs after graduation (2023 dollars)", "money", "higher"),
+    "y1_earnings_p25": ("25th percentile earnings 1 yr after graduation (2023 dollars)", "money", None),
+    "y1_earnings_p75": ("75th percentile earnings 1 yr after graduation (2023 dollars)", "money", None),
+    "y5_earnings_p25": ("25th percentile earnings 5 yrs after graduation (2023 dollars)", "money", None),
+    "y5_earnings_p75": ("75th percentile earnings 5 yrs after graduation (2023 dollars)", "money", None),
+    "y10_earnings_p25": ("25th percentile earnings 10 yrs after graduation (2023 dollars)", "money", None),
+    "y10_earnings_p75": ("75th percentile earnings 10 yrs after graduation (2023 dollars)", "money", None),
+    "y1_graduates_employed": ("Graduates counted (1 yr)", "int", None),
+    "y5_graduates_employed": ("Graduates counted (5 yrs)", "int", None),
+    "y10_graduates_employed": ("Graduates counted (10 yrs)", "int", None),
+    "y1_cohort": ("Graduating classes (1 yr)", "text", None),
+    "y5_cohort": ("Graduating classes (5 yrs)", "text", None),
+    "y10_cohort": ("Graduating classes (10 yrs)", "text", None),
+    "field_name": ("Field of study", "text", None),
+    "degree_level": ("Degree level", "text", None),
+    # Federal Student Aid oversight
+    "monitoring_level": ("Federal cash monitoring level", "text", None),
+    "composite_score": ("Federal financial responsibility score (-1 to 3)", "score1", None),
+    "financial_responsibility": ("Financial responsibility", "text", None),
+    "closed_date": ("Closed on", "date", None),
+    "as_of_date": ("As of", "date", None),
+    "fiscal_year_end": ("Fiscal year ending", "date", None),
+    # State grant programs
+    "program_name": ("Program", "text", None),
+    "award_amount": ("Award", "text", None),
+    "award_year": ("Award year", "text", None),
+    "aid_basis": ("Based on", "text", None),
+    "application_deadline": ("How and when to apply", "text", None),
+}
+
+
+# Shorter column headings for answer tables (the full label stays as the heading's tooltip and in tiles).
+# PSEO answers always carry a note saying the amounts are in 2023 dollars, measured after graduation.
+TABLE_LABELS = {
+    "y1_earnings_median": "Median, 1 yr after graduation",
+    "y5_earnings_median": "Median, 5 yrs after graduation",
+    "y10_earnings_median": "Median, 10 yrs after graduation",
+    "y1_earnings_p25": "25th \1 graduation",
+    "y1_earnings_p75": "75th \1 graduation",
+    "y5_earnings_p25": "25th \1 graduation",
+    "y5_earnings_p75": "75th \1 graduation",
+    "y10_earnings_p25": "25th \1 graduation",
+    "y10_earnings_p75": "75th \1 graduation",
 }
 
 
@@ -116,6 +212,12 @@ def format_value(value, fmt: str) -> str:
     number = _to_float(value)
     if fmt == "text" or number is None:
         return str(value)
+    if fmt == "pct100":  # already 0-100 (Common Data Set percents)
+        return f"{Decimal(str(value)).quantize(Decimal('0.1'), rounding=ROUND_HALF_UP)}%"
+    if fmt == "gpa":
+        return f"{number:.2f}"
+    if fmt == "score1":
+        return f"{number:.1f}"
     if fmt == "percent":
         # Values above 1 are already percentages (e.g. a model computed rate * 100).
         pct = Decimal(str(value)) * (100 if abs(number) <= 1 else 1)
@@ -151,10 +253,13 @@ def _all_keys(rows: list[dict]) -> list[str]:
 
 def _visible_columns(rows: list[dict], highlight: str | None) -> list[str]:
     keys = [k for k in _all_keys(rows) if k not in HIDDEN_COLUMNS]
+    if "field_name" in keys and "cip_code" in keys:
+        keys.remove("cip_code")  # the field's name says the same thing in words
     if len({r.get("year") for r in rows}) > 1:
         keys.insert(0, "year")
-    ordered = [k for k in ("name", "title", "state") if k in keys]
-    if highlight in keys and highlight not in ordered:
+    ordered = [k for k in ("name", "title", "field_name", "state") if k in keys]
+    # Earnings 1, 5 and 10 years after graduation stay in time order rather than moving the asked one first.
+    if highlight in keys and highlight not in ordered and not re.match(r"y(1|5|10)_", highlight):
         ordered.append(highlight)
     return ordered + [k for k in keys if k not in ordered]
 
@@ -235,23 +340,34 @@ def _compare_block(rows: list[dict], metrics: list[str]) -> dict:
 
 
 def _table_block(rows: list[dict], columns: list[str]) -> dict:
+    # Several rows for one school (earnings by major, say): the school's name goes above the table once,
+    # and the rows start with what tells them apart, so the table fits without scrolling sideways.
+    title = title_id = None
+    names = {r.get("name") for r in rows}
+    if len(rows) > 1 and len(names) == 1 and None not in names and "name" in columns and "field_name" in columns:
+        title, title_id = rows[0]["name"], _school_id(rows[0])
+        columns = [c for c in columns if c != "name"]
     metas = []
     for key in columns:
         sample = next((r[key] for r in rows if r.get(key) is not None), None)
         metas.append((key, *column_meta(key, sample)))
-    return {
+    block = {
         "type": "table",
-        "columns": [{"label": label, "numeric": fmt not in ("text", "list", "ownership", "yesno", "date")}
-                    for _, label, fmt, _ in metas],
+        "columns": [{"label": TABLE_LABELS.get(key, label), "full_label": label,
+                     "numeric": fmt not in ("text", "list", "ownership", "yesno", "date")}
+                    for key, label, fmt, _ in metas],
         "rows": [
             {
                 "reference": r.get("role") == "reference",
-                "school_id": _school_id(r),
+                "school_id": None if title else _school_id(r),
                 "cells": [display_value(r, key, fmt) for key, _, fmt, _ in metas],
             }
             for r in rows
         ],
     }
+    if title:
+        block.update(title=title, title_school_id=title_id, first_is_school=False)
+    return block
 
 
 def _deadline_type(row: dict) -> str:
@@ -343,11 +459,16 @@ def build_blocks(rows: list[dict], highlight: str | None = None) -> list[dict]:
         return [_stats_block(rows[0], columns)]
 
     is_similarity = any(r.get("role") == "reference" for r in rows)
-    if not is_similarity and len(rows) <= MAX_COMPARE_SCHOOLS and len(metrics) >= MIN_COMPARE_METRICS:
+    # Several rows for one school (e.g. earnings by major) are labeled by school name, so compare cards and
+    # bars would show the same name twice: show them as a table, where field_name tells them apart.
+    ids = [r.get("id") for r in rows]
+    one_school_per_row = None in ids or len(set(ids)) == len(ids)
+    if (not is_similarity and one_school_per_row and len(rows) <= MAX_COMPARE_SCHOOLS
+            and len(metrics) >= MIN_COMPARE_METRICS):
         return [_compare_block(rows, metrics)]
 
     blocks = []
-    if highlight in metrics:
+    if highlight in metrics and one_school_per_row:
         bars = _bars_block(rows, highlight)
         if bars:
             blocks.append(bars)
@@ -434,8 +555,14 @@ def unsupported_numbers(summary: str, rows: list[dict], context: str) -> list[st
     bad = [token for token, norm in _tokens(summary) if norm not in allowed]
     # "percent" after digits ("92.6 percent") is a number already checked above.
     text = re.sub(r"(\d)\s+percent\b", r"\1%", summary, flags=re.IGNORECASE)
-    bad += [m.group(0) for m in _NUMBER_WORD_RE.finditer(text) if m.group(0).lower() not in allowed_words]
-    bad += [m.group(0) for m in _CLAIM_RE.finditer(summary)]
+    # PSEO earnings are measured 1, 5 and 10 years after graduation, so "five years"/"ten-year" names a column.
+    after_graduation_ok = any(re.match(r"y(1|5|10)_earnings", k) for k in keys)
+    words_text = (re.sub(r"\b(?:five|ten)(?=[\s-]+years?\b)", "", text, flags=re.IGNORECASE)
+                  if after_graduation_ok else text)
+    bad += [m.group(0) for m in _NUMBER_WORD_RE.finditer(words_text) if m.group(0).lower() not in allowed_words]
+    # PSEO earnings are measured after graduation, so that phrase is true for them (and only for them).
+    bad += [m.group(0) for m in _CLAIM_RE.finditer(summary)
+            if not (after_graduation_ok and m.group(0).lower() == "after graduation")]
     return bad + mislabeled_percentages(text, rows)
 
 

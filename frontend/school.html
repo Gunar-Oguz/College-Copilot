@@ -176,7 +176,7 @@
         + "</dl></div>";
     }
 
-    const NAV = [["sec-overview", "Overview"], ["sec-cost", "Cost"], ["sec-admissions", "Admissions"], ["sec-outcomes", "Outcomes"],
+    const NAV = [["sec-overview", "Overview"], ["sec-cost", "Cost"], ["sec-admissions", "Admissions"], ["sec-cds", "GPA and early rounds"], ["sec-outcomes", "Outcomes"], ["sec-pseo", "Earnings by major"],
       ["sec-majors", "Majors"], ["sec-safety", "Safety"], ["sec-athletics", "Athletics"], ["sec-deadlines", "Deadlines"],
       ["reviews", "Reviews"], ["sec-sources", "Sources"]];
     function renderNav() {
@@ -185,6 +185,112 @@
     }
 
     // ---------- Sections ----------
+
+    // ---------- Closed school, Common Data Set and Census PSEO ----------
+
+    // Federal Student Aid lists the school as closed: a clear banner at the top (the page stays findable).
+    function renderClosed(p) {
+      const c = p.closed;
+      if (!c) return "";
+      return '<div class="container"><div class="closed-banner" role="alert"><span class="closed-icon" aria-hidden="true">'
+        + svg('<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/>') + "</span><div><p class=\"closed-title\"><b>This school is closed.</b></p>"
+        + "<p>" + escapeHtml(c.text) + "</p>"
+        + '<p class="source-note">' + ICON.db + "<span>Source: " + escapeHtml(c.source) + (c.date_text ? ", closed " + escapeHtml(c.date_text) : "")
+        + ' · <a href="' + escapeHtml(c.url) + '" target="_blank" rel="noopener">Official list<span class="sr-only"> (opens in a new tab)</span></a>'
+        + ' · <a href="' + escapeHtml(c.discharge_url) + '" target="_blank" rel="noopener">Closed school loan discharge<span class="sr-only"> (opens in a new tab)</span></a></span></p>'
+        + "</div></div></div>";
+    }
+
+    const pct100 = v => (has(v) ? Number(v).toFixed(1).replace(/\.0$/, "") + "%" : NR);
+    function cdsSource(c, url) {
+      const link = url || c.source_url;
+      return '<p class="source-note">' + ICON.db + "<span>Source: " + escapeHtml(p_name()) + ", Common Data Set " + escapeHtml(c.year || "")
+        + (link ? ' · <a href="' + escapeHtml(link) + '" target="_blank" rel="noopener">College\'s own file<span class="sr-only"> (opens in a new tab)</span></a>' : "")
+        + (c.retrieved_on ? " · retrieved " + escapeHtml(show.day(String(c.retrieved_on).slice(0, 10))) : "") + "</span></p>";
+    }
+    const p_name = () => profile?.name || "The college";
+
+    function bandBars(items, label) {
+      const vals = items.map(b => (has(b.pct) ? Number(b.pct) : null));
+      const max = Math.max(1, ...vals.filter(v => v != null));
+      return '<div class="rank-bars" role="group" aria-label="' + label + '">' + items.map((b, i) => '<div class="rank-row"><span class="rank-name">' + escapeHtml(b.label) + "</span>"
+        + (vals[i] == null ? '<span class="rank-track"></span><span class="rank-value missing">' + NR + "</span>"
+          : '<span class="rank-track"><span class="rank-fill" style="width:' + (vals[i] / max * 100).toFixed(1) + '%"></span></span><span class="rank-value">' + pct100(vals[i]) + "</span>")
+        + "</div>").join("") + "</div>";
+    }
+
+    // Common Data Set: GPA, early decision/action, waitlist, admission factors, transfers (each college's own file).
+    function renderCds(p) {
+      const c = p.cds;
+      const head = sectionHead("sec-cds", "Admissions detail", "From the college's own Common Data Set" + (c && c.year ? " (" + escapeHtml(c.year) + ")" : "") + ".");
+      if (!c || !c.year) {
+        return section("sec-cds", head + '<p class="not-reported">Common Data Set detail (GPA, early decision, waitlist, admission factors, transfers): ' + NR
+          + ". We only show it when the college's own file passed our checks.</p>");
+      }
+      const g = c.gpa || {}, ed = c.early_decision || {}, ea = c.early_action || {}, w = c.waitlist || {}, t = c.transfers || {};
+      const gpa = (g.bands || []).length ? '<h3 class="block-title">High school GPA of enrolled first-years</h3>' + bandBars(g.bands, "GPA distribution chart")
+        : '<p class="not-reported">GPA distribution: ' + NR + ".</p>";
+      const factors = (c.factors || []).length
+        ? '<h3 class="block-title">What counts in admission</h3><dl class="factor-list">' + c.factors.map(f => '<div><dt>' + escapeHtml(f.label) + "</dt><dd><span class=\"badge"
+          + (f.level === "Very important" ? " accent" : f.level === "Not considered" ? " outline" : " primary") + '">' + escapeHtml(f.level || NR) + "</span></dd></div>").join("") + "</dl>"
+        : '<p class="not-reported">Admission factors: ' + NR + ".</p>";
+      return section("sec-cds", head
+        + '<div class="stat-grid cols-4">'
+        + tile("Average high school GPA", has(g.average) ? Number(g.average).toFixed(2) : NR, has(g.submitted_pct) ? pct100(g.submitted_pct) + " sent a GPA" : "")
+        + tile("Early decision acceptance", show.pct(ed.rate), has(ed.applicants) ? show.int(ed.admits) + " of " + show.int(ed.applicants) + " admitted" : "")
+        + tile("Early action acceptance", show.pct(ea.rate), has(ea.applicants) ? show.int(ea.admits) + " of " + show.int(ea.applicants) + " admitted" : "")
+        + tile("Admitted from waitlist", show.int(w.admitted), has(w.offered) ? show.int(w.offered) + " offered a spot" + (has(w.accepted) ? ", " + show.int(w.accepted) + " accepted" : "") : "")
+        + "</div>"
+        + gpa
+        + '<div class="stat-grid cols-4">'
+        + tile("Top 10% of class", pct100(c.class_rank?.rank_top_tenth_pct), has(c.class_rank?.rank_submitted_pct) ? "of the " + pct100(c.class_rank.rank_submitted_pct) + " who sent a rank" : "")
+        + tile("Transfer applicants", show.int(t.applicants))
+        + tile("Transfer acceptance", show.pct(t.rate), has(t.admits) ? show.int(t.admits) + " admitted" : "")
+        + tile("Transfers enrolled", show.int(t.enrolled))
+        + "</div>"
+        + factors
+        + '<p class="callout note">' + ICON.info + "<span>Common Data Set numbers are the college's own report for the year shown, copied from its file and checked against federal data. Empty means not reported or not confirmed, never zero.</span></p>"
+        + cdsSource(c) + (c.transfer_source_url && c.transfer_source_url !== c.source_url ? cdsSource(c, c.transfer_source_url).replace("College's own file", "Transfer section") : ""));
+    }
+
+    // Aid generosity from the Common Data Set (section H): share of need met, packages, merit aid.
+    function renderAidGenerosity(p) {
+      const a = p.cds?.aid;
+      const head = sectionHead("sec-aidgen", "How generous is the aid?", "Need met and merit aid, from the college's own Common Data Set" + (a && a.year ? " (" + escapeHtml(a.year) + ")" : "") + ".");
+      if (!a) return section("sec-aidgen", head + '<p class="not-reported">Share of need met and merit aid: ' + NR + ". We only show it when the college's own Common Data Set aid section passed our checks.</p>");
+      return section("sec-aidgen", head + '<div class="stat-grid">'
+        + tile("Average share of need met", pct100(a.pct_need_met_ftfy), "first-years with need")
+        + tile("Average aid package", show.money(a.avg_aid_package_ftfy), "first-years with need")
+        + tile("Average need-based grant", show.money(a.avg_need_grant_ftfy), "first-years")
+        + tile("Need fully met", show.int(a.need_fully_met_ftfy), has(a.with_need_ftfy) ? "of " + show.int(a.with_need_ftfy) + " first-years with need" : "")
+        + tile("Merit aid without need", pct100(a.pct_ftfy_merit_aid_no_need), has(a.merit_recipients_ftfy) ? show.int(a.merit_recipients_ftfy) + " first-years" : "")
+        + tile("Average merit award", show.money(a.avg_merit_award_ftfy), "first-years without need")
+        + "</div>"
+        + '<p class="callout note">' + ICON.info + "<span>The aid figures describe the first-year class the college chose to report, usually the fall before the Common Data Set year.</span></p>"
+        + cdsSource({ year: a.year, source_url: a.source_url, retrieved_on: p.cds.retrieved_on }));
+    }
+
+    // Census PSEO: what graduates earn 1, 5 and 10 years after graduation, by field (2023 dollars).
+    function renderPseo(p) {
+      const e = p.pseo;
+      const head = sectionHead("sec-pseo", "Earnings by major after graduation", e ? escapeHtml(e.degree_level) + " graduates, in 2023 dollars." : "");
+      if (!e) return section("sec-pseo", head + '<p class="not-reported">Earnings by major (Census PSEO): ' + NR + ". The Census Bureau covers schools in states that share their records.</p>");
+      const o = e.overall;
+      const rows = (e.fields || []).map(f => "<tr><th scope=\"row\">" + escapeHtml(f.field) + '</th><td class="num">' + show.money(f.y1) + '</td><td class="num">' + show.money(f.y5)
+        + '</td><td class="num">' + show.money(f.y10) + "</td></tr>").join("");
+      const cohorts = e.cohorts || {};
+      return section("sec-pseo", head
+        + (o ? '<div class="stat-grid cols-3">' + tile("1 year after graduation", show.money(o.y1), cohorts.y1 ? "classes of " + escapeHtml(cohorts.y1) : "")
+          + tile("5 years after", show.money(o.y5), cohorts.y5 ? "classes of " + escapeHtml(cohorts.y5) : "")
+          + tile("10 years after", show.money(o.y10), cohorts.y10 ? "classes of " + escapeHtml(cohorts.y10) : "") + "</div>" : "")
+        + (rows ? '<div class="table-scroll"><table class="data-table"><caption class="sr-only">Median earnings by field of study</caption><thead><tr><th scope="col">Field of study</th>'
+          + '<th scope="col" class="num">1 year</th><th scope="col" class="num">5 years</th><th scope="col" class="num">10 years</th></tr></thead><tbody>' + rows + "</tbody></table></div>"
+          + (e.more_fields ? '<p class="text-small text-muted">' + e.more_fields + " more fields in the Census data. Ask about a specific major in the chat.</p>" : "")
+          : '<p class="not-reported">Earnings by field: ' + NR + ".</p>")
+        + '<p class="callout note">' + ICON.info + "<span>Median yearly earnings of graduates who worked, measured after graduation and adjusted to 2023 dollars. Small fields are hidden by the Census Bureau.</span></p>"
+        + '<p class="source-note">' + ICON.db + "<span>Source: " + escapeHtml(e.source) + ", " + escapeHtml(yearOf("Census PSEO").replace("Census PSEO ", ""))
+        + ' · <a href="' + escapeHtml(e.url) + '" target="_blank" rel="noopener">Official page<span class="sr-only"> (opens in a new tab)</span></a></span></p>');
+    }
 
     // Federal Student Aid oversight (cash monitoring, financial responsibility score, closure): only when listed.
     function renderOversight(p) {
@@ -527,9 +633,9 @@ let fitCache = null;  // one AI analysis per page view, until the profile change
     
     function render() {
       document.title = profile.name + " · CollegeCopilot";
-      root.innerHTML = renderHero(profile) + renderGlance(profile) + renderNav()
+      root.innerHTML = renderClosed(profile) + renderHero(profile) + renderGlance(profile) + renderNav()
         + '<div class="container profile-layout"><div class="profile-main">'
-        + renderOversight(profile) + renderOverview(profile) + renderCost(profile) + renderAdmissions(profile) + renderOutcomes(profile)
+        + renderOversight(profile) + renderOverview(profile) + renderCost(profile) + renderAidGenerosity(profile) + renderAdmissions(profile) + renderCds(profile) + renderOutcomes(profile) + renderPseo(profile)
         + renderMajors(profile) + renderSafety(profile) + renderAthletics(profile) + renderDeadlines(profile)
         + renderReviews(profile) + renderSources(profile)
         + '</div><aside class="profile-side" aria-label="Score and your plan">' + renderScore(profile) + renderFitPanel() + renderChecklistPanel() + "</aside></div>";

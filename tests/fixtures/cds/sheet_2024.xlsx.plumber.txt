@@ -1,0 +1,16 @@
+=== SHEET CDS-C
+Total first-time, first-year men who applied	8224
+Total first-time, first-year women who applied	10498
+Total first-time, first-year of another gender who applied	5
+Total first-time, first-year men who were admitted	1919
+Total first-time, first-year women who were admitted	2137
+Total first-time, first-year (degree-seeking) who applied				0
+C10 Percent of all degree-seeking, first-time, first-year students who had high school class rank
+Percent in top tenth of high school graduating class	0.441
+C11 GPA
+C12 GPA
+Academic	Very Important	Important	Considered	Not Considered
+Rigor of secondary school record	X
+Class rank				X
+Application Essay		X
+Interview		X	X
