@@ -132,6 +132,8 @@
     .check-items label { display: flex; gap: 8px; flex: 1; cursor: pointer; line-height: 1.4; }
     .check-items input { margin-top: 3px; width: 16px; height: 16px; accent-color: var(--brand); flex-shrink: 0; }
     .check-items li.done span { color: var(--muted); text-decoration: line-through; }
+    tr.passed td { color: var(--muted); }
+    .passed-tag { font-size: 0.7rem; font-weight: 700; background: #e5e7eb; color: #374151; padding: 2px 8px; border-radius: 999px; margin-left: 6px; }
     .check-items .link-btn { color: var(--muted); text-decoration: none; font-size: 1rem; }
     .add-item-form { display: flex; gap: 8px; }
     .add-item-form input { flex: 1; }
@@ -209,9 +211,16 @@
       return `<span class="stars" aria-label="${full} out of 5 stars">${"★".repeat(full)}<span class="off">${"★".repeat(5 - full)}</span></span>`;
     }
 
-    function statTile(label, value) {
+    const NOTES = {
+      earnings: "Former students who received federal aid; measured 10 years after they started college, not current salaries.",
+      netPrice: "For students receiving federal aid. At public schools: in-state students only.",
+    };
+    // Negative net price: grants are larger than the cost.
+    const netPrice = v => (v != null && Number(v) < 0 ? "$0 (grants exceed cost)" : show.money(v));
+
+    function statTile(label, value, note) {
       const missing = value === "Not reported";
-      return `<div class="stat"><div class="label">${label}</div><div class="value ${missing ? "missing" : ""}">${escapeHtml(value)}</div></div>`;
+      return `<div class="stat"${note ? ` title="${escapeHtml(note)}"` : ""}><div class="label">${label}</div><div class="value ${missing ? "missing" : ""}">${escapeHtml(value)}</div></div>`;
     }
 
     function renderHero(p) {
@@ -242,8 +251,9 @@
     function renderScore(p) {
       if (!p.score) {
         return `<section class="panel"><h3>CollegeCopilot Score</h3>
-          <p class="muted">Not scored: the score needs a graduation rate, median earnings, acceptance rate and
-          student-faculty ratio, and this school is missing at least one.</p></section>`;
+          <p class="muted">Not scored: the score covers degree-granting colleges (associate's or higher) that report a
+          graduation rate, median earnings 10 years after starting college, a student-faculty ratio, and an acceptance
+          rate (open-admission schools count as admitting everyone). This school is missing at least one.</p></section>`;
       }
       const s = p.score;
       const parts = s.components.map(c => `<div class="component">
@@ -257,7 +267,8 @@
           <div class="score-ring" style="--pct:${Number(s.score)}"><div><b>${Number(s.score).toFixed(1)}</b><span>#${s.rank.toLocaleString()}<br>of ${s.out_of.toLocaleString()}</span></div></div>
           <div class="components">${parts}</div>
         </div>
-        <p class="muted small">Each part is a percentile among ${s.out_of.toLocaleString()} colleges (100 = best), weighted as shown.</p>
+        <p class="muted small">Each part is a percentile among ${s.out_of.toLocaleString()} colleges (100 = best), weighted as shown.
+          Selectivity: a lower acceptance rate scores higher. Our own formula, not an official ranking.</p>
       </section>`;
     }
 
@@ -266,22 +277,24 @@
       return `<section class="panel"><h3>Key stats</h3><div class="stats">
         ${statTile("Graduation rate", show.pct(s.graduation_rate))}
         ${statTile("Acceptance rate", show.pct(s.acceptance_rate))}
-        ${statTile("Median earnings (10 yrs)", show.money(s.median_earnings))}
-        ${statTile("Average net price", show.money(s.net_price))}
+        ${statTile("Median earnings 10 yrs after starting college*", show.money(s.median_earnings), NOTES.earnings)}
+        ${statTile("Average net price (after grants)**", netPrice(s.net_price), NOTES.netPrice)}
         ${statTile("In-state tuition", show.money(s.tuition_in_state))}
         ${statTile("Out-of-state tuition", show.money(s.tuition_out_of_state))}
         ${statTile("Room and board", show.money(s.room_board))}
         ${statTile("Students", show.int(s.students))}
         ${statTile("Student-faculty ratio", show.ratio(s.student_faculty_ratio))}
         ${statTile("Retention rate", show.pct(s.retention_rate))}
-      </div></section>`;
+      </div>
+      <p class="muted small">* ${NOTES.earnings}<br>** ${NOTES.netPrice}</p></section>`;
     }
 
     function renderDeadlines(p) {
       if (!p.deadlines.length) return "";
-      const rows = p.deadlines.map(d => `<tr>
+      // Passed deadlines are greyed out and listed after upcoming ones (the API sorts them).
+      const rows = p.deadlines.map(d => `<tr class="${d.passed ? "passed" : ""}">
           <td>${escapeHtml(DEADLINE_LABELS[d.deadline_type] || d.deadline_type)}</td>
-          <td>${d.deadline_date ? escapeHtml(show.day(d.deadline_date)) : "Rolling"}</td>
+          <td>${d.deadline_date ? escapeHtml(show.day(d.deadline_date)) : "Rolling"}${d.passed ? `<span class="passed-tag">Passed</span>` : ""}</td>
           <td>${escapeHtml(d.notes || "")} ${d.source_url ? `<a href="${escapeHtml(d.source_url)}" target="_blank" rel="noopener">Source ↗</a>` : ""}</td>
         </tr>`).join("");
       const cycle = p.deadlines[0].cycle ? ` (${escapeHtml(p.deadlines[0].cycle)})` : "";
@@ -441,12 +454,18 @@
       } catch (err) { handleError(err); }
     }
 
+    // "College Scorecard 2024-25 (graduation, ...); IPEDS 2023-24 (...); ...; user reviews"
+    function sourceLine(p) {
+      const years = (p.data_years || []).map(d => d.text);
+      return (years.length ? years : ["College Scorecard", "IPEDS", "Clery Act data"]).concat("user reviews").join("; ");
+    }
+
     function render() {
       document.title = `${profile.name} · CollegeCopilot`;
       root.innerHTML = renderHero(profile) + renderScore(profile) + renderFitPanel() + renderStats(profile)
         + renderDeadlines(profile) + renderChecklistPanel()
         + renderMajors(profile) + renderSafety(profile) + renderReviews(profile)
-        + `<p class="muted small">Sources: College Scorecard, IPEDS, Clery Act data, user reviews.
+        + `<p class="muted small">Sources: ${escapeHtml(sourceLine(profile))}.
            <a href="/chat?q=${encodeURIComponent(`Tell me about ${profile.name}`)}">Ask a question about this school →</a></p>`;
       loadFit();
     }

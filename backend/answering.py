@@ -60,6 +60,8 @@ RULES:
   before calling a school the highest, lowest, cheapest or most selective, check every row for that
   column. With three or more schools, prefer one short clause per school.
 - If values the question needs are null, say they are not reported.
+- Write numbers as digits. Never say "ranked", "#1" or "number one" (say "top by" the measure), and never
+  say "after graduation" or "starting salary": earnings are measured from when students started college.
 - If the question asks about financial aid, scholarships or grants and the data has net price, explain
   the link in a short clause: net price is what students pay after financial aid, so a lower net price
   means more aid. Never call net price an aid amount.
@@ -116,7 +118,7 @@ def summary_problems(summary: str, rows: list[dict], context: str, aliases: dict
     """Why a summary can't be shown: numbers not in the data, or credited to the wrong school."""
     bad = unsupported_numbers(summary, rows, context)
     if bad:
-        return [f"numbers not in the data: {', '.join(bad)}"]
+        return [f"numbers or claims not in the data: {', '.join(bad)}"]
     return attribution_problems(summary, rows, context, aliases)
 
 
@@ -195,6 +197,19 @@ def with_school_names(rows: list[dict]) -> list[dict]:
             for r in rows]
 
 
+def with_deadline_cycle(rows: list[dict]) -> list[dict]:
+    """Add the admissions cycle (e.g. 'Fall 2027') to deadline rows that don't carry it."""
+    ids = {r.get("unitid", r.get("school_id", r.get("id"))) for r in rows
+           if "deadline_date" in r and not r.get("cycle")} - {None}
+    ids = [i for i in ids if isinstance(i, int)]
+    if not ids:
+        return rows
+    cycles = {r["unitid"]: r["cycle"] for r in execute_sql(
+        "SELECT unitid, max(cycle) AS cycle FROM school_deadlines WHERE unitid = ANY(%s) GROUP BY unitid", (ids,))}
+    return [{**r, "cycle": cycles.get(r.get("unitid", r.get("school_id", r.get("id"))))}
+            if "deadline_date" in r and not r.get("cycle") else r for r in rows]
+
+
 def vague_response(question: str) -> AskResponse:
     return AskResponse(question=question, kind="clarify", response=VAGUE_MESSAGE, quick_replies=QUICK_REPLIES)
 
@@ -228,13 +243,14 @@ def answer_question(question: str, history: list[dict] | None = None) -> tuple[A
 
     asked = answer.standalone_question or question  # what a follow-up means on its own
     rows, notes = check_answer(asked, answer.rows, answer.source)
-    rows = with_school_names(rows[:SUMMARY_ROW_LIMIT])
+    rows = with_deadline_cycle(with_school_names(rows[:SUMMARY_ROW_LIMIT]))
     logger.info("Results: %d rows", len(rows))
     if not rows:
         return AskResponse(question=question, kind="no_results", response=NO_RESULTS_MESSAGE), [], answer.source
 
     source = describe_sources(answer.source)
-    summary = write_summary(asked, rows, f"{source} {answer.source}", ranking_basis(answer.source))
+    # Only the question and the source line may supply numbers; the SQL (LIMIT 10, thresholds) may not.
+    summary = write_summary(asked, rows, source, ranking_basis(answer.source))
     if note := aid_note(asked, rows, summary):
         notes.append(note)
     response = AskResponse(

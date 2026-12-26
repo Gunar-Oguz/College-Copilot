@@ -53,7 +53,7 @@ class TestBuildBlocks:
         ]
         [block] = build_blocks(rows)
         assert block["type"] == "compare"
-        cost = next(r for r in block["rows"] if r["label"] == "Average net price")
+        cost = next(r for r in block["rows"] if r["label"] == "Average net price (after grants)")
         assert [c["best"] for c in cost["cells"]] == [False, True]  # lower cost is better
         grad = next(r for r in block["rows"] if r["label"] == "Graduation rate")
         assert not any(c["best"] for c in grad["cells"])  # only one value reported
@@ -62,7 +62,7 @@ class TestBuildBlocks:
         rows = [school(i, earnings_median_10yr=100000 - i, sat_average=1400) for i in range(10)]
         blocks = build_blocks(rows, highlight="earnings_median_10yr")
         assert [b["type"] for b in blocks] == ["bars", "table"]
-        assert blocks[0]["title"] == "Median earnings (10 yrs)"
+        assert blocks[0]["title"] == "Median earnings 10 yrs after starting college"
         assert [i["label"] for i in blocks[0]["items"]] == [r["name"] for r in rows]
 
     def test_unknown_highlight_falls_back_to_first_metric(self):
@@ -172,8 +172,11 @@ def _deadline(unitid, name, kind, when, notes=None):
     return {"unitid": unitid, "name": name, "deadline_type": kind, "deadline_date": when, "notes": notes}
 
 
-def test_deadlines_show_type_and_date_per_school():
+def test_deadlines_show_type_and_date_per_school(monkeypatch):
     from datetime import date
+
+    import presentation
+    monkeypatch.setattr(presentation, "today", lambda: date(2026, 10, 1))
     blocks = build_blocks([
         _deadline(166683, "Massachusetts Institute of Technology", "regular", date(2027, 1, 4)),
         _deadline(166683, "Massachusetts Institute of Technology", "early_action", date(2026, 11, 1)),
@@ -182,13 +185,18 @@ def test_deadlines_show_type_and_date_per_school():
         "type": "deadlines",
         "title": "Massachusetts Institute of Technology",
         "school_id": 166683,
-        "rows": [{"type": "Early Action", "date": "November 1, 2026"},
-                 {"type": "Regular Decision", "date": "January 4, 2027"}],
+        "rows": [{"type": "Early Action", "date": "November 1, 2026", "passed": False},
+                 {"type": "Regular Decision", "date": "January 4, 2027", "passed": False}],
+        "cycle": None,
+        "note": "Confirm on the school's admissions site",
     }]
 
 
-def test_deadlines_mark_binding_and_rolling():
+def test_deadlines_mark_binding_and_rolling(monkeypatch):
     from datetime import date
+
+    import presentation
+    monkeypatch.setattr(presentation, "today", lambda: date(2026, 10, 1))
     rows = [_deadline(1, "A", "early_decision", date(2026, 11, 1), "Early Decision (binding); grid"),
             _deadline(1, "A", "rolling", None)]
     assert [r["type"] for r in build_blocks(rows)[0]["rows"]] == ["Early Decision (binding)", "Rolling admission"]

@@ -21,6 +21,10 @@ DEADLINE_LABELS = {
     "rolling": "Rolling admission", "priority": "Priority deadline",
 }
 OWNERSHIP_LABELS = {1: "Public", 2: "Private nonprofit", 3: "Private for-profit"}
+DEADLINE_CONFIRM = "Confirm on the school's admissions site"
+# Columns loaded only for some years of schools; elsewhere NULL means "not loaded", not "not reported".
+LOADED_YEARS = {"completion_rate": {"2024-25"}, "earnings_median_10yr": {"2020-21", "2024-25"}}
+NOT_AVAILABLE = "Not available for this year"
 
 # column -> (label, format, better): better is "higher", "lower" or None
 COLUMNS = {
@@ -31,16 +35,16 @@ COLUMNS = {
     "admission_rate": ("Acceptance rate", "percent", None),
     "sat_average": ("Average SAT", "int", None),
     "act_median": ("Median ACT", "int", None),
-    "cost_avg_net_price": ("Average net price", "money", "lower"),
-    "cost_net_price_income_0_30k": ("Net price, income $0-30k", "money", "lower"),
-    "cost_net_price_income_30_48k": ("Net price, income $30-48k", "money", "lower"),
-    "cost_net_price_income_48_75k": ("Net price, income $48-75k", "money", "lower"),
-    "cost_net_price_income_75_110k": ("Net price, income $75-110k", "money", "lower"),
-    "cost_net_price_income_110k_plus": ("Net price, income $110k+", "money", "lower"),
+    "cost_avg_net_price": ("Average net price (after grants)", "net_price", "lower"),
+    "cost_net_price_income_0_30k": ("Net price, income $0-30k", "net_price", "lower"),
+    "cost_net_price_income_30_48k": ("Net price, income $30-48k", "net_price", "lower"),
+    "cost_net_price_income_48_75k": ("Net price, income $48-75k", "net_price", "lower"),
+    "cost_net_price_income_75_110k": ("Net price, income $75-110k", "net_price", "lower"),
+    "cost_net_price_income_110k_plus": ("Net price, income $110k+", "net_price", "lower"),
     "completion_rate": ("Graduation rate", "percent", "higher"),
     "retention_rate": ("Retention rate", "percent", "higher"),
     "transfer_rate": ("Transfer rate", "percent", None),
-    "earnings_median_10yr": ("Median earnings (10 yrs)", "money", "higher"),
+    "earnings_median_10yr": ("Median earnings 10 yrs after starting college", "money", "higher"),
     "earnings_6yr": ("Median earnings (6 yrs)", "money", "higher"),
     "earnings_8yr": ("Median earnings (8 yrs)", "money", "higher"),
     "earnings_median_1yr": ("Median earnings (1 yr after)", "money", "higher"),
@@ -116,7 +120,9 @@ def format_value(value, fmt: str) -> str:
         # Values above 1 are already percentages (e.g. a model computed rate * 100).
         pct = Decimal(str(value)) * (100 if abs(number) <= 1 else 1)
         return f"{pct.quantize(Decimal('0.1'), rounding=ROUND_HALF_UP)}%"
-    if fmt == "money":
+    if fmt == "net_price" and number < 0:
+        return "$0 (grants exceed cost)"  # grants are larger than the cost of attendance
+    if fmt in ("money", "net_price"):
         sign = "-" if number < 0 else ""
         return f"{sign}${abs(number):,.0f}"
     if fmt == "int":
@@ -130,6 +136,13 @@ def format_value(value, fmt: str) -> str:
     if fmt == "rank":
         return f"#{number:,.0f}"
     return f"{number:,.0f}" if number == int(number) else f"{number:,.2f}"
+
+
+def display_value(row: dict, key: str, fmt: str) -> str:
+    """format_value, but a NULL in a year where the column isn't loaded at all says so."""
+    if row.get(key) is None and key in LOADED_YEARS and row.get("year") and row["year"] not in LOADED_YEARS[key]:
+        return NOT_AVAILABLE
+    return format_value(row.get(key), fmt)
 
 
 def _all_keys(rows: list[dict]) -> list[str]:
@@ -172,7 +185,7 @@ def _stats_block(row: dict, columns: list[str]) -> dict:
         if key in ("name",):
             continue
         label, fmt, _ = column_meta(key, row.get(key))
-        items.append({"label": label, "display": format_value(row.get(key), fmt)})
+        items.append({"label": label, "display": display_value(row, key, fmt)})
     return {"type": "stats", "title": row.get("name"), "school_id": _school_id(row), "items": items}
 
 
@@ -209,7 +222,7 @@ def _compare_block(rows: list[dict], metrics: list[str]) -> dict:
         out_rows.append({
             "label": label,
             "cells": [
-                {"display": format_value(r.get(key), fmt), "best": best is not None and n == best}
+                {"display": display_value(r, key, fmt), "best": best is not None and n == best}
                 for r, n in zip(rows, numbers)
             ],
         })
@@ -234,7 +247,7 @@ def _table_block(rows: list[dict], columns: list[str]) -> dict:
             {
                 "reference": r.get("role") == "reference",
                 "school_id": _school_id(r),
-                "cells": [format_value(r.get(key), fmt) for key, _, fmt, _ in metas],
+                "cells": [display_value(r, key, fmt) for key, _, fmt, _ in metas],
             }
             for r in rows
         ],
@@ -255,6 +268,21 @@ def _deadline_date(row: dict) -> str:
     return format_value(value, "date")
 
 
+def today() -> date:
+    """The current date (a function so tests can fix it)."""
+    return date.today()
+
+
+def deadline_passed(day) -> bool:
+    return isinstance(day, date) and day < today()
+
+
+def mark_deadlines(rows: list[dict]) -> list[dict]:
+    """Deadline rows with passed true/false, upcoming first, then by date (rolling and undated last)."""
+    marked = [{**r, "passed": deadline_passed(r.get("deadline_date"))} for r in rows]
+    return sorted(marked, key=lambda r: (r["passed"], *_by_date(r)))
+
+
 def _by_date(row: dict) -> tuple:
     return row.get("deadline_date") is None, row.get("deadline_date") or date.min
 
@@ -262,23 +290,30 @@ def _by_date(row: dict) -> tuple:
 def _deadline_blocks(rows: list[dict]) -> list[dict]:
     """Application deadlines: a "Deadline Type | Date" table per school, or one table for many schools."""
     groups: dict = {}
-    for row in rows:
+    for row in mark_deadlines(rows):
         key = row.get("id", row.get("school_id", row.get("unitid"))) or row.get("name")
         groups.setdefault(key, []).append(row)
     if len(groups) > MAX_DEADLINE_SCHOOLS:
+        marked = [{**r, "passed": deadline_passed(r.get("deadline_date"))} for r in rows]  # keeps the query's order
         return [{
             "type": "table",
             "columns": [{"label": label, "numeric": False} for label in ("School", "Deadline Type", "Date")],
-            "rows": [{"reference": False, "school_id": _school_id(r),
-                      "cells": [str(r.get("name") or "Not reported"), _deadline_type(r), _deadline_date(r)]}
-                     for r in rows],
+            "rows": [{"reference": False, "school_id": _school_id(r), "passed": r["passed"],
+                      "cells": [str(r.get("name") or "Not reported"), _deadline_type(r),
+                                _deadline_date(r) + (" (Passed)" if r["passed"] else "")]}
+                     for r in sorted(marked, key=lambda r: r["passed"])],
+            "cycle": next((r["cycle"] for r in rows if r.get("cycle")), None),
+            "note": DEADLINE_CONFIRM,
         }]
     return [
         {
             "type": "deadlines",
             "title": school_rows[0].get("name"),
             "school_id": _school_id(school_rows[0]),
-            "rows": [{"type": _deadline_type(r), "date": _deadline_date(r)} for r in sorted(school_rows, key=_by_date)],
+            "rows": [{"type": _deadline_type(r), "date": _deadline_date(r), "passed": r["passed"]}
+                     for r in school_rows],
+            "cycle": next((r["cycle"] for r in school_rows if r.get("cycle")), None),
+            "note": DEADLINE_CONFIRM,
         }
         for school_rows in groups.values()
     ]
@@ -359,20 +394,95 @@ def _tokens(text: str) -> list[tuple[str, str]]:
     return tokens
 
 
+# Claims the data can't support: outside rankings, and salaries "after graduation" (earnings are measured
+# from when students started college).
+_CLAIM_RE = re.compile(r"#\s?1\b|\branked\b|\bnumber one\b|\bafter graduation\b|\bstarting salar(?:y|ies)\b",
+                       re.IGNORECASE)
+_UNITS = "one|two|three|four|five|six|seven|eight|nine"
+_TEENS = "ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen"
+_TENS = "twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety"
+# Spelled-out numbers can't be checked against the data, so the summary must use digits.
+_NUMBER_WORD_RE = re.compile(rf"\b(?:(?:{_TENS})(?:[\s-](?:{_UNITS}))?|{_TEENS}|{_UNITS}|hundred|thousand|"
+                             rf"half|quarter|thirds?|percent)\b", re.IGNORECASE)
+
+
+def _words(text: str) -> set[str]:
+    return {w.lower() for w in _NUMBER_WORD_RE.findall(text)}
+
+
 def unsupported_numbers(summary: str, rows: list[dict], context: str) -> list[str]:
-    """Numbers in the summary that don't appear in the rows or the context text."""
+    """Numbers in the summary that don't appear in the rows or the context text.
+
+    Also returned: spelled-out numbers not in the rows or context ("ninety percent"), claims the data
+    can't support ("#1", "ranked", "after graduation") and, for one school, a percentage credited to the
+    wrong measure ("graduation rate" with the retention rate's value).
+    """
     # Numbers inside column names and labels ("10 yrs", "income $48-75k") are allowed too.
     keys = _all_keys(rows)
     labels = " ".join(keys + [column_meta(k)[0] for k in keys])
     allowed = {str(len(rows))} | {norm for _, norm in _tokens(f"{context} {labels}")}
+    allowed_words = _words(f"{context} {labels}")
     for row in rows:
         for value in row.values():
             for v in value if isinstance(value, list) else [value]:
                 if isinstance(v, str) or hasattr(v, "isoformat"):  # text, dates
                     allowed |= {norm for _, norm in _tokens(str(v))}
+                    allowed_words |= _words(str(v))
                 else:
                     allowed |= _number_forms(v)
-    return [token for token, norm in _tokens(summary) if norm not in allowed]
+    bad = [token for token, norm in _tokens(summary) if norm not in allowed]
+    # "percent" after digits ("92.6 percent") is a number already checked above.
+    text = re.sub(r"(\d)\s+percent\b", r"\1%", summary, flags=re.IGNORECASE)
+    bad += [m.group(0) for m in _NUMBER_WORD_RE.finditer(text) if m.group(0).lower() not in allowed_words]
+    bad += [m.group(0) for m in _CLAIM_RE.finditer(summary)]
+    return bad + mislabeled_percentages(text, rows)
+
+
+# A measure named in prose -> pattern for the columns (key or label) that hold it.
+_MEASURES = [
+    (re.compile(r"graduat|complet", re.IGNORECASE), re.compile(r"graduat|completion")),
+    (re.compile(r"retention|retain|return", re.IGNORECASE), re.compile(r"retention")),
+    (re.compile(r"accept|admi(?:t|ssion)", re.IGNORECASE), re.compile(r"admission|accept|admit")),
+]
+_PERCENT_RE = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s?%")
+_MEASURE_AFTER_RE = re.compile(r"\)?\s*(?:[\w-]+\s+)?(graduat\w*|complet\w*|retention|accept\w*|admi(?:t|ssion)\w*)",
+                               re.IGNORECASE)
+_MEASURE_ANY_RE = re.compile(r"graduat|complet|retention|retain|return|accept|admi(?:t|ssion)", re.IGNORECASE)
+
+
+def _measure_columns(rows: list[dict], word: str) -> set[str]:
+    pattern = next(cols for said, cols in _MEASURES if said.search(word))
+    return {k for k in _all_keys(rows) if pattern.search(f"{k} {column_meta(k)[0]}".lower())}
+
+
+def mislabeled_percentages(summary: str, rows: list[dict]) -> list[str]:
+    """For one school: percentages next to a measure (graduation, retention, acceptance) that are another
+    column's value, e.g. the retention rate called the graduation rate."""
+    names = {r.get("id", r.get("school_id")) or r.get("name") for r in rows}
+    if not rows or len(names) != 1:
+        return []
+    forms = {k: set() for k in _all_keys(rows)}
+    for row in rows:
+        for k, f in _row_forms(row).items():
+            forms[k] |= f
+    bad = []
+    for sentence in _SENTENCE_RE.split(summary):
+        matches = list(_PERCENT_RE.finditer(sentence))
+        for i, match in enumerate(matches):
+            # The measure right after the number ("92.6% graduation rate"), else the last one before it.
+            after = _MEASURE_AFTER_RE.match(sentence, match.end())
+            before = _MEASURE_ANY_RE.findall(sentence, matches[i - 1].end() if i else 0, match.start())
+            word = after.group(1) if after else (before[-1] if before else None)
+            if not word:
+                continue
+            norm = _canonical(float(match.group(1).replace(",", "")))
+            own = _measure_columns(rows, word)
+            if any(norm in forms.get(k, ()) for k in own):
+                continue
+            others = [k for k, f in forms.items() if k not in own and norm in f]
+            if others:
+                bad.append(f"{match.group(0)} is the {column_meta(others[0])[0].lower()}, not {word}")
+    return bad
 
 
 # ---------- attribution: is each number credited to the right school? ----------
