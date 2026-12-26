@@ -14,6 +14,9 @@ Usage (from the repo root, needs ANTHROPIC_API_KEY and Postgres):
     python evals/run_eval.py                 # run all cases
     python evals/run_eval.py --only lookup   # one category or case id
     python evals/run_eval.py --truth-only    # just check the truth SQL runs
+    python evals/run_eval.py --model claude-sonnet-5-6 --effort medium --summaries --budget 1.50
+        # another model; also write the summary and check it with the number guardrails;
+        # stop starting new questions once the measured spend passes $1.50
 
 The ground truth always comes from PostgreSQL. To run the planner on the DuckDB demo database:
     python evals/run_eval.py --backend duckdb --duckdb-path /path/to/collegecopilot.duckdb
@@ -23,7 +26,9 @@ The ground truth always comes from PostgreSQL. To run the planner on the DuckDB 
 import argparse
 import json
 import os
+import statistics
 import sys
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
@@ -38,12 +43,44 @@ from dotenv import load_dotenv  # noqa: E402
 load_dotenv(ROOT_DIR / ".env")
 load_dotenv(ROOT_DIR / "backend" / ".env")
 
+from claude_models import default_model  # noqa: E402
 from database import MAX_ROWS, execute_sql  # noqa: E402
 from planner import USAGE_FIELDS, plan_answer  # noqa: E402
 
-# Claude Haiku 4.5 prices per million tokens: input, output, cache write, cache read.
-PRICE_PER_MTOK = {"input_tokens": 1.00, "output_tokens": 5.00,
-                  "cache_creation_input_tokens": 1.25, "cache_read_input_tokens": 0.10}
+# USD per million tokens (platform.claude.com/docs/en/about-claude/pricing, read 2026-12-26): input, output
+# (thinking is billed as output), cache write, cache read. Cache writes use the 1-hour rate (2x input), the
+# TTL the planner uses (PROMPT_CACHE_TTL=1h). Haiku 5.5 rates are for prompts up to 100K tokens (ours ~20K).
+PRICES = {
+    "claude-haiku-4-5": {"input_tokens": 1.00, "output_tokens": 5.00,
+                         "cache_creation_input_tokens": 2.00, "cache_read_input_tokens": 0.10},
+    "claude-haiku-5-5": {"input_tokens": 0.10, "output_tokens": 0.50,
+                         "cache_creation_input_tokens": 0.20, "cache_read_input_tokens": 0.01},
+    "claude-sonnet-5-6": {"input_tokens": 2.00, "output_tokens": 10.00,
+                          "cache_creation_input_tokens": 4.00, "cache_read_input_tokens": 0.10},
+}
+
+
+def usage_cost(model: str, usage: dict) -> float:
+    prices = PRICES.get(model)
+    if prices is None:
+        raise SystemExit(f"No prices for {model}: add them to PRICES in evals/run_eval.py")
+    return sum((usage or {}).get(name, 0) * prices[name] / 1e6 for name in USAGE_FIELDS)
+
+
+class Spend:
+    """Measured spend so far, shared by the worker threads, for the --budget stop."""
+
+    def __init__(self, model: str, budget: float | None):
+        self.model, self.budget, self.total, self.lock = model, budget, 0.0, threading.Lock()
+
+    def add(self, *usages: dict) -> float:
+        cost = sum(usage_cost(self.model, u) for u in usages)
+        with self.lock:
+            self.total += cost
+        return cost
+
+    def exhausted(self) -> bool:
+        return self.budget is not None and self.total >= self.budget
 
 EVAL_DIR = Path(__file__).resolve().parent
 RESULTS_DIR = EVAL_DIR / "results"
@@ -164,16 +201,33 @@ def load_truth(case) -> list[dict]:
     return rows
 
 
-def run_case(case, truth=None) -> dict:
+def summary_check(case, answer) -> dict:
+    """Write the summary for a result the way the app does, and record how the number guardrails judged it."""
+    import answering  # imported here: only --summaries needs it
+
+    stats: dict = {}
+    response, _, _ = answering.answer_question(case["question"], summary_stats=stats, plan=answer)
+    return {"kind": response.kind, "outcome": stats.get("outcome", "not_needed"), "calls": stats.get("calls", 0),
+            "usage": stats.get("usage", {}), "refused": stats.get("refused", False), "text": response.response}
+
+
+def run_case(case, truth=None, model=None, effort=None, summaries=False, spend=None, think=None) -> dict:
     result = {"id": case["id"], "category": case["category"], "question": case["question"]}
+    if spend is not None and spend.exhausted():
+        result.update(passed=False, skipped=True, reason="skipped: budget reached", seconds=0)
+        return result
     start = time.perf_counter()
     try:
         if isinstance(truth, Exception):
             raise truth
         truth_rows = truth if truth is not None else load_truth(case)
-        answer = plan_answer(case["question"])
+        answer = plan_answer(case["question"], model=model, effort=effort, think=think)
+        result["seconds_planner"] = round(time.perf_counter() - start, 2)
         result["trace"] = answer.trace
         result["usage"] = answer.usage
+        result.update(model=answer.model, calls=answer.calls, refused=answer.refused)
+        if spend is not None:
+            spend.add(answer.usage)
         if case["check"] == "cannot_answer":
             passed = answer.kind == "cannot_answer"
             reason = "" if passed else "answered instead of saying it can't"
@@ -187,6 +241,10 @@ def run_case(case, truth=None) -> dict:
         else:
             result["row_count"] = len(answer.rows)
             passed, reason = CHECKS[case["check"]](case, truth_rows, answer.rows)
+        if summaries and answer.kind == "result":
+            result["summary"] = summary_check(case, answer)
+            if spend is not None:
+                spend.add(result["summary"]["usage"])
     except Exception as exc:  # report every failure as a result, keep going
         passed, reason = False, f"{type(exc).__name__}: {exc}".strip()
     result.update(passed=passed, reason=reason, seconds=round(time.perf_counter() - start, 2))
@@ -195,7 +253,7 @@ def run_case(case, truth=None) -> dict:
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--only", help="category or case id to run")
+    parser.add_argument("--only", help="category or case id to run (several: comma-separated)")
     parser.add_argument("--truth-only", action="store_true", help="only validate truth_sql")
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--backend", choices=["postgres", "duckdb"], default="postgres",
@@ -204,14 +262,25 @@ def main():
     parser.add_argument("--compare-truth", action="store_true",
                         help="check every truth_sql returns the same rows on PostgreSQL and DuckDB")
     parser.add_argument("--label", default="", help="added to the results file name")
+    parser.add_argument("--model", help="planner and summary model (default: $CLAUDE_MODEL or claude_models default)")
+    parser.add_argument("--effort", help="planner effort (low, medium, high) for models that have it")
+    parser.add_argument("--think", action=argparse.BooleanOptionalAction, default=None,
+                        help="--no-think forces tool calls (no thinking); default: the planner's PLANNER_THINK")
+    parser.add_argument("--summaries", action="store_true",
+                        help="also write each result's summary and record the number-guardrail outcome")
+    parser.add_argument("--budget", type=float, help="stop starting questions once measured spend reaches this (USD)")
     args = parser.parse_args()
+    if args.model:
+        os.environ["CLAUDE_MODEL"] = args.model  # the summary reads it too
+    model = default_model()
     duckdb_path = args.duckdb_path or os.getenv("DUCKDB_PATH")
     os.environ.pop("DUCKDB_PATH", None)
     os.environ["DB_BACKEND"] = "postgres"
 
     cases = json.loads((EVAL_DIR / "questions.json").read_text())
     if args.only:
-        cases = [c for c in cases if args.only in (c["id"], c["category"])]
+        wanted = set(args.only.split(","))  # comma-separated categories and case ids
+        cases = [c for c in cases if wanted & {c["id"], c["category"]}]
 
     if args.truth_only:
         bad = 0
@@ -238,11 +307,13 @@ def main():
             parser.error("--backend duckdb needs --duckdb-path or DUCKDB_PATH")
         os.environ.update(DB_BACKEND="duckdb", DUCKDB_PATH=duckdb_path)
 
+    spend = Spend(model, args.budget)
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
-        results = list(pool.map(run_case, cases, truths))
+        results = list(pool.map(lambda c, t: run_case(c, t, model, args.effort, args.summaries, spend, args.think),
+                                cases, truths))
 
     for r in results:
-        mark = "PASS" if r["passed"] else "FAIL"
+        mark = "SKIP" if r.get("skipped") else "PASS" if r["passed"] else "FAIL"
         print(f"{mark}  {r['id']:<28} {r['reason']}")
 
     print("\nBy category:")
@@ -251,13 +322,35 @@ def main():
         group = [r for r in results if r["category"] == category]
         print(f"  {category:<14} {sum(r['passed'] for r in group)}/{len(group)}")
     total = sum(r["passed"] for r in results)
-    print(f"\nTOTAL {total}/{len(results)} ({100 * total / len(results):.0f}%) on {args.backend}")
+    ran = [r for r in results if not r.get("skipped")]
+    print(f"\nTOTAL {total}/{len(results)} ({100 * total / len(results):.0f}%) on {args.backend} with {model}"
+          + (f" (effort {args.effort})" if args.effort else "")
+          + {True: " thinking", False: " no thinking", None: ""}[args.think]
+          + (f", {len(results) - len(ran)} skipped" if len(ran) < len(results) else ""))
     usage = {name: sum(r.get("usage", {}).get(name, 0) for r in results) for name in USAGE_FIELDS}
-    cost = sum(usage[name] * PRICE_PER_MTOK[name] / 1e6 for name in USAGE_FIELDS)
-    print(f"Planner tokens: {usage} (about ${cost:.2f})")
+    cost = usage_cost(model, usage)
+    calls = sum(r.get("calls", 0) for r in results)
+    print(f"Planner: {calls} calls, tokens {usage}, ${cost:.4f} (${cost / max(len(ran), 1):.5f}/question)")
+    refusals = [r["id"] for r in results if r.get("refused")]
+    print(f"Refusals (safety classifier): {len(refusals)} {refusals}")
+    times = sorted(r["seconds"] for r in ran)
+    if times:
+        p95 = times[min(len(times) - 1, round(0.95 * (len(times) - 1)))]
+        print(f"Latency per question (planner{' + summary' if args.summaries else ''}): "
+              f"p50 {statistics.median(times):.1f}s, p95 {p95:.1f}s")
+    if args.summaries:
+        checked = [r["summary"] for r in results if "summary" in r]
+        s_usage = {name: sum(s["usage"].get(name, 0) for s in checked) for name in USAGE_FIELDS}
+        s_cost = usage_cost(model, s_usage)
+        outcomes = {k: sum(s["outcome"] == k for s in checked)
+                    for k in ("passed_first", "passed_retry", "fallback", "not_needed")}
+        print(f"Summaries: {len(checked)} written, guardrails {outcomes}, "
+              f"{sum(s['calls'] for s in checked)} calls, ${s_cost:.4f}")
+        cost += s_cost
+    print(f"Measured spend this run: ${cost:.4f} (${cost / max(len(ran), 1):.5f} per question)")
 
     RESULTS_DIR.mkdir(exist_ok=True)
-    label = f"-{args.backend}{'-' + args.label if args.label else ''}"
+    label = f"-{args.backend}-{model}{'-' + args.label if args.label else ''}"
     out = RESULTS_DIR / f"{datetime.now():%Y%m%d-%H%M%S}{label}.json"
     out.write_text(json.dumps(results, indent=2, default=str))
     print(f"Details: {out}")

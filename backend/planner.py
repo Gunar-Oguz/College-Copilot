@@ -7,10 +7,12 @@ clarification, or says it cannot answer).
 
 import json
 import os
+import re
 from dataclasses import dataclass, field
 
 import anthropic
 
+from claude_models import allows_forced_tools, default_model, effort_options, refused, supports_effort
 from database import DB_ERRORS, UnsafeQueryError, get_latest_year, get_schema, run_readonly_query
 from guardrails import missing_programs_year_error, programs_years, question_hints, requested_count, shape_hints
 from locations import resolve_location
@@ -19,8 +21,21 @@ from similar_schools import find_similar_schools
 
 MAX_TOOL_ROUNDS = 8
 
-# Claude Haiku 4.5 is current (not deprecated) and fast and cheap for a tool-use planner.
-MODEL = os.getenv("CLAUDE_MODEL", "claude-haiku-4-5")
+# The model comes from CLAUDE_MODEL (default Claude Haiku 5.5) or, for a Deep answer, DEEP_MODEL: see
+# claude_models.py. Thinking counts toward max_tokens on newer models, and their tokenizer uses ~30% more
+# tokens for the same text, so the caps have headroom. A model that can't be forced to call a tool
+# (Sonnet 5.6) thinks first, so it gets a larger cap.
+PLANNER_MAX_TOKENS = 2000
+AUTO_TOOLS_MAX_TOKENS = 8000
+# Effort for models that have it (sent only to models with the setting, never to Haiku 4.5).
+PLANNER_EFFORT = os.getenv("PLANNER_EFFORT", "").strip() or "low"
+# Haiku 5.5 accepts a forced tool call but then skips thinking. Letting it think first (tool_choice "auto",
+# low effort) scored higher on the evals at the same cost (docs/AI_MODEL_EVAL.md). PLANNER_THINK=0 forces tool
+# calls again. Models without adaptive thinking (Haiku 4.5) always use forced tool calls.
+PLANNER_THINK = os.getenv("PLANNER_THINK", "1").strip().lower() not in ("0", "false", "no")
+DEEP_EFFORT = os.getenv("DEEP_EFFORT", "").strip() or "medium"
+AUTO_TOOLS_RULE = ("\n\nEvery reply must be a tool call: never answer in text. Use run_query for the data, then "
+                   "submit_answer.")
 
 PREVIEW_ROWS = 20
 
@@ -98,7 +113,8 @@ COLUMN_NOTES = """
   'zone'; public schools are not scored), closed_schools (closed_date; school_id is set only for matched schools).
   Select the as_of_date, fiscal_year_end or closed_date that dates the status. Schools in closed_schools are closed:
   leave them out of school lists and rankings with NOT EXISTS (SELECT 1 FROM closed_schools cl WHERE cl.school_id =
-  schools.id), but answer questions about a named closed school normally.
+  schools.id), but answer questions about a named closed school normally. "How many schools" counts still count
+  every school in the schools table (don't exclude closed ones) unless the question asks about open schools.
 - state_aid_programs lists state grant programs (state, program_name, aid_basis, eligibility, award_amount as
   published, award_year, application_deadline, source_url); it has no school_id.
 - school_deadlines dates come from each college's own admissions page (source_url) for the cycle in cycle.
@@ -185,7 +201,8 @@ TOOLS = [
                 "limit": {"type": "integer", "description": "Number of matches, default 10, max 25"},
                 "admission": {
                     "type": "string", "enum": ["any", "easier", "harder"],
-                    "description": "easier = higher acceptance rate than the reference school",
+                    "description": "easier = higher acceptance rate than the reference school (less selective); "
+                                   "harder = lower acceptance rate (more selective)",
                 },
                 "cheaper": {"type": "boolean", "description": "Only schools with a lower average net price"},
                 "states": {"type": "array", "items": {"type": "string"}, "description": "2-letter codes"},
@@ -251,6 +268,9 @@ class Answer:
     vague: bool = False  # clarify: the question gave no criteria at all
     standalone_question: str = ""  # a follow-up rewritten to stand on its own
     usage: dict = field(default_factory=dict)  # tokens used by the planner for this question
+    model: str = ""  # the Claude model that planned it
+    calls: int = 0  # Claude API calls made
+    refused: bool = False  # the model's safety classifier declined (shown as "can't answer")
 
 
 _client = None
@@ -300,7 +320,8 @@ RULES:
   which one is meant (e.g. by state). If several candidates fit equally, submit clarify with a
   short question listing them with city and state.
 - For any family income, call net_price_column to get the cost column.
-- For "schools like X" questions, use find_similar_schools.
+- For "schools like X" questions, use find_similar_schools and submit its result_id: it already applies the
+  number of schools and the admission, cost, state and ownership filters, so never re-query its schools.
 - For "near", "within N miles of" or "close to" a city or ZIP, call resolve_location and use its
   coordinates with miles_between in run_query (never write your own distance formula). Use the first candidate when it is much larger than
   the rest or the state is given; if several similar-sized places fit, submit clarify. Near a
@@ -323,7 +344,7 @@ RULES:
   refers to from the earlier questions and answers (including scope such as universities), resolve
   those schools again, answer only the new QUESTION, and submit it as standalone_question.
 - If a named school can't be found or the data can't answer the question, submit cannot_answer.
-  Subjective quality (best dorms, food, social life, prestige) is not in the data: cannot_answer.
+  Subjective quality (best dorms, food, social life, prestige, best sports teams) is not in the data: cannot_answer.
 - Harmful, sexual, or personal-crisis questions must use cannot_answer, never clarify.
 
 Finish by calling submit_answer."""  # noqa: E501
@@ -337,6 +358,7 @@ class _Session:
         self.trace: list[str] = []
         self.school_ids: list[int] = []
         self.requested = requested_count(question) if question else None  # "5 schools like X"
+        self.admission = admission_direction(question) if question else None  # "less selective" = easier
 
     def _store(self, source: str, rows: list[dict]) -> str:
         result_id = f"r{len(self.results) + 1}"
@@ -363,6 +385,8 @@ class _Session:
             if name == "find_similar_schools":
                 if self.requested and self.requested <= 25:  # the number asked for, not the model's guess
                     args = {**args, "limit": self.requested}
+                if self.admission:  # Haiku 5.5 sometimes read "less selective" as harder (evals)
+                    args = {**args, "admission": self.admission}
                 rows = find_similar_schools(**args)
                 return self._store(f"find_similar_schools({json.dumps(args)})", rows)
             if name == "run_query":
@@ -406,6 +430,17 @@ class _Session:
         return "Invalid submission: give a valid result_id, a clarification, or kind=cannot_answer."
 
 
+_EASIER = re.compile(r"\b(less selective|easier to get into|easier admission|higher (acceptance|admission) rate)\b",
+                     re.I)
+_HARDER = re.compile(r"\b(more selective|harder to get into|lower (acceptance|admission) rate)\b", re.I)
+
+
+def admission_direction(question: str) -> str | None:
+    """"easier" / "harder" when the question says so plainly, else None (the model decides)."""
+    easier, harder = bool(_EASIER.search(question)), bool(_HARDER.search(question))
+    return "easier" if easier and not harder else "harder" if harder and not easier else None
+
+
 def history_text(history: list[dict]) -> str:
     """Earlier questions and short summaries of their answers, oldest first."""
     turns = "\n".join(f'Q: "{t["question"]}"\nA: {t["answer"]}' for t in history)
@@ -420,17 +455,24 @@ def add_usage(total: dict, usage) -> None:
         total[name] = total.get(name, 0) + (getattr(usage, name, 0) or 0)
 
 
-def plan_answer(question: str, history: list[dict] | None = None) -> Answer:
-    answer = _plan(question, history, usage := {})
-    answer.usage = usage
+def plan_answer(question: str, history: list[dict] | None = None, model: str | None = None,
+                effort: str | None = None, think: bool | None = None) -> Answer:
+    """Plan with model (default: CLAUDE_MODEL). A Deep answer passes model=deep_model(), effort=DEEP_EFFORT."""
+    model = model or default_model()
+    stats = {"calls": 0, "refused": False}
+    think = PLANNER_THINK if think is None else think
+    answer = _plan(question, history, usage := {}, model, effort or PLANNER_EFFORT, stats, think)
+    answer.usage, answer.model, answer.calls, answer.refused = usage, model, stats["calls"], stats["refused"]
     return answer
 
 
-def _plan(question: str, history: list[dict] | None, usage: dict) -> Answer:
+def _plan(question: str, history: list[dict] | None, usage: dict, model: str, effort: str | None,
+          stats: dict, think: bool = False) -> Answer:
     session = _Session(question)
+    forced = allows_forced_tools(model) and not (think and supports_effort(model))
     system = [{
         "type": "text",
-        "text": build_prompt(get_schema(), get_latest_year(), programs_years()),
+        "text": build_prompt(get_schema(), get_latest_year(), programs_years()) + ("" if forced else AUTO_TOOLS_RULE),
         # 1h: at launch traffic, questions are often more than 5 minutes apart, and rewriting the cached
         # instructions for each one would cost about 3x more than reading them.
         "cache_control": {"type": "ephemeral", "ttl": os.getenv("PROMPT_CACHE_TTL", "1h")},
@@ -442,19 +484,28 @@ def _plan(question: str, history: list[dict] | None, usage: dict) -> Answer:
     if shape := shape_hints(question):
         content += f"\n\n{shape}"
     messages = [{"role": "user", "content": content}]
+    request = {
+        "model": model,
+        "max_tokens": PLANNER_MAX_TOKENS if forced else AUTO_TOOLS_MAX_TOKENS,
+        "system": system,
+        "tools": TOOLS,
+        # Haiku models accept a forced tool call (and then skip thinking); Sonnet 5.6 rejects it with a 400.
+        "tool_choice": {"type": "any"} if forced else {"type": "auto"},
+        **effort_options(model, effort),
+    }
     for _ in range(MAX_TOOL_ROUNDS):
-        message = _get_client().messages.create(
-            model=MODEL,
-            max_tokens=1500,
-            system=system,
-            tools=TOOLS,
-            tool_choice={"type": "any"},
-            messages=messages,
-        )
+        message = _get_client().messages.create(**request, messages=messages)
+        stats["calls"] += 1
         add_usage(usage, message.usage)
+        if refused(message):
+            stats["refused"] = True
+            return Answer("cannot_answer", trace=session.trace, school_ids=session.school_ids)
+        if message.stop_reason == "max_tokens":
+            continue  # cut off (a tool call may be incomplete): don't run or keep it, try the round again
         results = []
+        # Read blocks by type: replies can start with thinking blocks (kept and sent back unchanged).
         for block in message.content:
-            if block.type != "tool_use":
+            if getattr(block, "type", None) != "tool_use":
                 continue
             if block.name == "submit_answer":
                 outcome = session.submit(block.input)
@@ -466,5 +517,8 @@ def _plan(question: str, history: list[dict] | None, usage: dict) -> Answer:
             results.append({"type": "tool_result", "tool_use_id": block.id, "content": text})
 
         messages.append({"role": "assistant", "content": message.content})
+        if not results:  # answered in text instead of calling a tool (possible without forced tool use)
+            messages.append({"role": "user", "content": "Call a tool. Finish by calling submit_answer."})
+            continue
         messages.append({"role": "user", "content": results})
     return Answer("cannot_answer", trace=session.trace)

@@ -10,13 +10,13 @@ import csv
 import io
 import json
 import logging
-import os
 import re
 from datetime import date, datetime, timedelta, timezone  # noqa: F401
 
 from psycopg2.extras import RealDictCursor
 
 import field_crypto
+from claude_models import default_model, effort_options, response_text
 from database import execute_sql, get_db_connection
 from presentation import COLUMNS, DEADLINE_LABELS, mark_deadlines, unsupported_numbers
 
@@ -453,11 +453,14 @@ def fit_summary(facts: dict, client) -> str | None:
     checks = [{"area": c["area"], "result": c["status"], **({"label": c["label"]} if c.get("label") else {})}
               for c in facts["checks"]]
     text = json.dumps({"school": facts["school"]["name"], "admission": facts["chance"], "checks": checks})
-    message = client.messages.create(
-        model=os.getenv("CLAUDE_MODEL", "claude-haiku-4-5"), max_tokens=250, system=FIT_PROMPT,
+    model = default_model()
+    message = client.messages.create(  # room for thinking on newer models; low effort keeps it short
+        model=model, max_tokens=1200, system=FIT_PROMPT, **effort_options(model, "low"),
         messages=[{"role": "user", "content": f"SCHOOL: {facts['school']['name']}\nFACTS: {text}"}],
     )
-    summary = message.content[0].text.strip().split("\n\n")[0]
+    summary = response_text(message).split("\n\n")[0].strip()
+    if not summary:
+        return None
     bad = unsupported_numbers(summary, [], text)
     return None if bad else summary
 
