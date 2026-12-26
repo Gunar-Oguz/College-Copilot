@@ -19,7 +19,7 @@ PAGE = """<!DOCTYPE html>
   body {{ min-height: 100vh; background: var(--bg-page); }}
   .admin-bar {{ display: flex; align-items: center; gap: var(--sp-3); }}
   .admin-bar .badge {{ text-transform: uppercase; letter-spacing: 0.08em; }}
-  .admin-bar form {{ margin-left: auto; }}
+  .admin-bar form.signout {{ margin: 0 0 0 auto; }}
   .admin-main {{ padding-block: var(--sp-8) var(--sp-16); display: flex; flex-direction: column; gap: var(--sp-6); }}
   .admin-head {{ display: flex; align-items: flex-end; justify-content: space-between; gap: var(--sp-4); flex-wrap: wrap; }}
   .admin-head h1 {{ font-family: var(--font-serif); font-size: var(--fs-3xl); font-weight: 600; letter-spacing: -0.015em; }}
