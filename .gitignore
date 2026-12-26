@@ -12,6 +12,8 @@ data/*
 !data/school_aliases_curated.csv
 !data/zipcodes.csv
 !data/school_deadlines.csv
+!data/school_deadlines_changes.csv
+!data/state_aid_programs.csv
 
 # Environment
 .env

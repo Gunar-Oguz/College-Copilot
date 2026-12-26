@@ -344,6 +344,7 @@ python load_census.py         # Census ACS demographics of each campus ZIP code
 python load_designations.py   # AACSB, Phi Beta Kappa, CTCL, QuestBridge, Posse lists
 python compute_scores.py      # CollegeCopilot Score (needs load_ipeds.py); rerun after reloading data
 python load_deadlines.py      # application deadlines from data/school_deadlines.csv
+python load_state_aid.py      # state grant programs from data/state_aid_programs.csv
 python document_sources.py    # regenerate docs/DATA_SOURCES.md
 ```
 
@@ -389,8 +390,10 @@ is robust to outliers, unlike min-max scaling; open-admission schools count as a
   `GET /api/school/<unitid>`).
 - **`/compare`**: pick 2-3 schools from your saved list or by search; the better value in each row is green
   and the worse red. The selection is in the URL (`/compare?ids=110662,110635`), so comparisons can be shared.
-- **Deadlines:** `school_deadlines` (116 schools, Fall 2027 cycle) from the Common App 2026-27 deadline grid
-  and official admissions pages, each with its source URL. Update `data/school_deadlines.csv` each cycle.
+- **Deadlines:** `school_deadlines` (455 schools, Fall 2027 cycle), mostly collected from colleges' own
+  admissions pages by `scripts/collect_deadlines.py` (two independent extraction passes must agree), plus
+  earlier researched rows, each with its source URL. **State aid:** `state_aid_programs` (23 programs, 17
+  states) from official state agency sites. See docs/data/DEADLINES_AND_STATE_AID.md.
 - **Reviews:** `user_reviews` (1-5 stars plus text, one per user per school; writing again edits it). Anyone can
   read them; only signed-in users can write, and row-level security limits changes to the author.
 - **Photos:** `photos.py` finds a school's image through Wikidata (IPEDS id P1771, image P18) and Wikimedia

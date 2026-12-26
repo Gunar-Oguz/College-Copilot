@@ -78,13 +78,15 @@ STEPS: tuple[Step, ...] = (
     Step("load_designations", ("load_designations.py",), "AACSB, Phi Beta Kappa, CTCL, QuestBridge, Posse lists"),
     Step("compute_scores", ("compute_scores.py",), "CollegeCopilot Score"),
     Step("load_deadlines", ("load_deadlines.py",), "application deadlines from data/school_deadlines.csv"),
+    Step("load_state_aid", ("load_state_aid.py",), "state grant programs from data/state_aid_programs.csv"),
     Step("document_sources", ("document_sources.py",), "regenerate docs/DATA_SOURCES.md"),
 )
 STEP_NAMES = [s.name for s in STEPS]
 
 # Minimum rows a successful refresh must leave behind (a loader that "succeeds" with an empty
 # download is caught here instead of being copied to production).
-MIN_ROWS = {"schools": 5000, "programs": 100000, "ipeds_admissions": 1000, "school_deadlines": 100}
+MIN_ROWS = {"schools": 5000, "programs": 100000, "ipeds_admissions": 1000, "school_deadlines": 100,
+            "state_aid_programs": 15}
 
 
 def select_steps(only=None, skip=None, start=None) -> list[Step]:

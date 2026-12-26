@@ -40,6 +40,8 @@ PG_DUMP="${PG_BIN:+$PG_BIN/}pg_dump"
 PG_RESTORE="${PG_BIN:+$PG_BIN/}pg_restore"
 echo "Using $("$PG_DUMP" --version)"
 
+# Every other table is a data table and is copied, including school_deadlines (with its application_fee,
+# fee_waiver_note, checked_on and verification columns) and state_aid_programs.
 # Tables that belong to the running app, never copied or replaced.
 APP_TABLES=(user_favorites user_notes user_reviews user_plans user_profiles user_checklist_items
             usage_tracking stripe_events query_logs feedback review_reports user_activity
