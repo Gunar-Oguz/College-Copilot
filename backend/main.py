@@ -122,7 +122,7 @@ CONTENT_SECURITY_POLICY = "; ".join([
     "default-src 'self'",
     "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: https://upload.wikimedia.org https://*.googleusercontent.com",
+    "img-src 'self' data: https://upload.wikimedia.org https://thumb.wikimedia.org https://*.googleusercontent.com",
     f"connect-src 'self' {_supabase_origin()}",
     "frame-ancestors 'none'",
     "base-uri 'none'",
@@ -314,6 +314,8 @@ def ask(request: AskRequest, http: Request, authorization: str | None = Header(d
         plans.refund_question(usage_key)
         usage["used"] = max(used - 1, 0)
     if message:
+        if message != LIMIT_MESSAGE.format(limit=limit):  # a site-wide pool is full, not this person's limit
+            usage["reason"] = "busy"
         response = AskResponse(question=question, kind="limit", response=message, usage=usage)
         return _with_log(response, _log(question, None, message, started, "limit"))
     try:
@@ -377,7 +379,8 @@ def admin(http: Request, token: str | None = Query(default=None), authorization:
         stats["deletion_requests"] = accounts.pending_deletion_requests()
     except psycopg2.Error as e:
         logger.error("Moderation lists unavailable: %s", e)
-    return admin_page.render(stats, token)
+    bearer = authorization.removeprefix("Bearer ").strip() if (authorization or "").startswith("Bearer ") else None
+    return admin_page.render(stats, bearer or token)  # the page's buttons send back the token that opened it
 
 
 def _back_to_admin(token: str | None) -> RedirectResponse:
@@ -385,9 +388,10 @@ def _back_to_admin(token: str | None) -> RedirectResponse:
 
 
 @app.post("/admin/reviews/{review_id}")
-def moderate_review(review_id: int, http: Request, status: str = Query(...), token: str | None = Query(default=None)):
+def moderate_review(review_id: int, http: Request, status: str = Query(...), token: str | None = Query(default=None),
+                    authorization: str | None = Header(default=None)):
     """Approve (published) or hide a review from the admin page."""
-    _check_admin(http, token)
+    _check_admin(http, token, authorization)
     if status not in ("published", "hidden"):
         raise HTTPException(status_code=400, detail="status must be published or hidden")
     if not user_data.set_review_status(review_id, status):
@@ -396,9 +400,10 @@ def moderate_review(review_id: int, http: Request, status: str = Query(...), tok
 
 
 @app.post("/admin/deletion-requests/{user_id}")
-def resolve_deletion_request(user_id: str, http: Request, token: str | None = Query(default=None)):
+def resolve_deletion_request(user_id: str, http: Request, token: str | None = Query(default=None),
+                             authorization: str | None = Header(default=None)):
     """Mark a manual account deletion as done (after deleting the user in Supabase)."""
-    _check_admin(http, token)
+    _check_admin(http, token, authorization)
     accounts.resolve_deletion_request(user_id)
     return _back_to_admin(token)
 

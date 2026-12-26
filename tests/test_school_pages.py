@@ -45,6 +45,8 @@ def _cleanup():
         cursor.execute("DELETE FROM user_reviews WHERE user_id = 'test-review-a'")
         cursor.execute("SELECT set_config('app.user_id', 'test-review-b', true)")
         cursor.execute("DELETE FROM user_reviews WHERE user_id = 'test-review-b'")
+        # the 10-reviews-a-day counter, so repeated test runs on one day don't hit it
+        cursor.execute("DELETE FROM usage_tracking WHERE user_id IN ('reviews:test-review-a', 'reviews:test-review-b')")
 
 
 @pytest.fixture

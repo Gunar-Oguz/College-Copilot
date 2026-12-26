@@ -107,7 +107,7 @@ def test_planner_role_reads_data_tables():
 
 def test_app_tables_are_recognised():
     for name in ("user_favorites", "user_anything_new", "query_logs", "feedback", "usage_tracking",
-                 "stripe_events", "school_photos", "review_reports"):
+                 "stripe_events", "school_photos", "review_reports", "account_deletion_requests"):
         assert database.is_app_table(name)
     for name in ("schools", "programs", "ipeds_costs", "school_deadlines", "zip_codes"):
         assert not database.is_app_table(name)
@@ -183,6 +183,7 @@ def test_signed_out_pool_asks_visitors_to_sign_in(client, monkeypatch):
         assert data["kind"] == "result"
     data = client.post("/ask", json={"question": MARKER + "Q"}, headers={"x-forwarded-for": "10.0.0.9"}).json()
     assert data["kind"] == "limit" and "Sign in free" in data["response"]
+    assert data["usage"]["reason"] == "busy"  # the chat shows "Sign in to keep asking", not the Pro upsell
     assert plans.questions_today("pytest-sec:visitor:10.0.0.9") == 0  # refunded: it wasn't answered
 
 
@@ -230,6 +231,13 @@ def test_admin_accepts_bearer_token(monkeypatch):
     assert client.get("/admin", headers={"Authorization": "Bearer wrong"}).status_code == 401
     assert client.get("/admin", headers={"Authorization": "Bearer s3cret"}).status_code == 200
     assert client.get("/admin?token=s3cret").status_code == 200
+    bearer = {"Authorization": "Bearer s3cret"}
+    done = client.post("/admin/deletion-requests/pytest-none", headers=bearer, follow_redirects=False)
+    assert done.status_code == 303
+    seen = {}
+    monkeypatch.setattr(main.admin_page, "render", lambda stats, token: seen.setdefault("token", token) or "")
+    client.get("/admin", headers=bearer)
+    assert seen["token"] == "s3cret"  # so the page's Approve/Hide/Mark done buttons are allowed too
 
 
 # ---------- Token cache ----------

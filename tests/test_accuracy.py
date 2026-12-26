@@ -145,6 +145,14 @@ def test_unsupported_claims_and_spelled_out_numbers_are_rejected(summary):
     assert unsupported_numbers(summary, [UCLA], SOURCE) != []
 
 
+@pytest.mark.parametrize("summary", [
+    "UCLA is one of the most selective public universities, admitting 9.0% of applicants.",
+    "No one gets into UCLA easily: it admits 9.0% of applicants.",
+])
+def test_plain_english_one_is_not_a_number(summary):
+    assert unsupported_numbers(summary, [UCLA], SOURCE) == []
+
+
 def test_spelled_out_number_from_the_question_is_allowed():
     rows = [dict(UCLA, id=i, name=f"School {i}") for i in range(10)]
     assert unsupported_numbers("Here are the top ten schools.", rows, "Top ten schools by graduation rate") == []

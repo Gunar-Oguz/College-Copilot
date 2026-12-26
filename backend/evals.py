@@ -19,6 +19,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from dotenv import load_dotenv  # noqa: E402
+
+load_dotenv(Path(__file__).resolve().parents[1] / ".env")  # answering.py doesn't load it (main.py does)
+
 from database import execute_sql  # noqa: E402
 from answering import answer_question  # noqa: E402
 

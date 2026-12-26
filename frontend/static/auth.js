@@ -602,8 +602,9 @@ async function deleteAccount() {
   const message = document.getElementById("delete-message");
   button.disabled = true;
   button.textContent = "Deleting...";
+  let result;
   try {
-    await api("/me/account", { method: "DELETE" });
+    result = await api("/me/account", { method: "DELETE" });
   } catch (err) {
     button.disabled = false;
     button.textContent = "Delete my account";
@@ -616,7 +617,9 @@ async function deleteAccount() {
   await sb?.auth.signOut().catch(() => {});
   document.getElementById("delete-body").innerHTML = `
     <div class="auth-head"><h2>Your account is deleted</h2></div>
-    <p class="auth-reason">Everything we kept for your account has been removed. Thanks for using CollegeCopilot,
+    <p class="auth-reason">${result?.sign_in_deleted === false
+      ? "Your saved schools, notes, reviews and profile are deleted. Your sign-in will be fully removed within a few days."
+      : "Everything we kept for your account has been removed."} Thanks for using CollegeCopilot,
       and good luck with your college search!</p>
     <button type="button" id="delete-done">Done</button>`;
   document.getElementById("delete-done").addEventListener("click", () => { location.href = "/"; });

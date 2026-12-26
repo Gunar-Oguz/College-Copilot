@@ -18,7 +18,7 @@ from database import execute_sql, get_data_sources, get_latest_year
 from guardrails import (QUICK_REPLIES, VAGUE_MESSAGE, aid_note, check_answer, ranking_basis,
                         schools_named_in)
 from planner import MODEL, plan_answer
-from presentation import attribution_problems, build_blocks, unsupported_numbers
+from presentation import attribution_problems, build_blocks, deadline_passed, unsupported_numbers
 from school_profile import school_basics
 
 logger = logging.getLogger(__name__)
@@ -65,6 +65,7 @@ RULES:
 - If the question asks about financial aid, scholarships or grants and the data has net price, explain
   the link in a short clause: net price is what students pay after financial aid, so a lower net price
   means more aid. Never call net price an aid amount.
+- A row with "deadline_passed": true is a deadline that has already passed for this cycle: say so.
 - No advice, opinions, markdown, or lists."""
 
 NO_ANSWER_MESSAGE = (
@@ -250,7 +251,9 @@ def answer_question(question: str, history: list[dict] | None = None) -> tuple[A
 
     source = describe_sources(answer.source)
     # Only the question and the source line may supply numbers; the SQL (LIMIT 10, thresholds) may not.
-    summary = write_summary(asked, rows, source, ranking_basis(answer.source))
+    summary_rows = [{**r, "deadline_passed": deadline_passed(r["deadline_date"])} if r.get("deadline_date") else r
+                    for r in rows]
+    summary = write_summary(asked, summary_rows, source, ranking_basis(answer.source))
     if note := aid_note(asked, rows, summary):
         notes.append(note)
     response = AskResponse(

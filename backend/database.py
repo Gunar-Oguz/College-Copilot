@@ -452,7 +452,7 @@ def restrict_public_api() -> None:
 # logs, usage or billing records. run_readonly_query switches to it for each untrusted query.
 
 PLANNER_ROLE = "planner_ro"
-APP_TABLES = {"query_logs", "feedback", "usage_tracking", "stripe_events", "school_photos"}
+APP_TABLES = {"query_logs", "feedback", "usage_tracking", "stripe_events", "school_photos", "account_deletion_requests"}
 _planner_role: dict = {"ready": None}  # None until ensure_planner_role() has run in this process
 _planner_role_lock = threading.Lock()
 

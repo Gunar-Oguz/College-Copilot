@@ -764,6 +764,15 @@
     }
 
     function renderLimit(data) {
+      if (data.usage?.reason === "busy") {  // a site-wide pool is full, not this person's own limit
+        return `<div class="card limit-card">
+          <div class="limit-icon" aria-hidden="true">⏳</div>
+          <h3>${session ? "Free questions are paused for today" : "Sign in to keep asking"}</h3>
+          <p>${escapeHtml(data.response)}</p>
+          ${session ? "" : `<div class="limit-actions"><button type="button" class="upgrade-cta" data-auth="signup">Create a free account</button></div>`}
+          <p class="plan-hint">Free questions come back ${limitResetTime()}.</p>
+        </div>`;
+      }
       const signup = session ? "" : `<button type="button" class="link-btn" data-auth="signup">Create a free account</button> to save schools and keep notes. `;
       return `<div class="card limit-card">
         <div class="limit-icon" aria-hidden="true">⚡</div>

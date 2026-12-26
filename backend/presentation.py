@@ -401,9 +401,10 @@ _CLAIM_RE = re.compile(r"#\s?1\b|\branked\b|\bnumber one\b|\bafter graduation\b|
 _UNITS = "one|two|three|four|five|six|seven|eight|nine"
 _TEENS = "ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen"
 _TENS = "twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety"
-# Spelled-out numbers can't be checked against the data, so the summary must use digits.
-_NUMBER_WORD_RE = re.compile(rf"\b(?:(?:{_TENS})(?:[\s-](?:{_UNITS}))?|{_TEENS}|{_UNITS}|hundred|thousand|"
-                             rf"half|quarter|thirds?|percent)\b", re.IGNORECASE)
+# Spelled-out numbers can't be checked against the data, so the summary must use digits. A bare "one" is
+# left alone: "one of the most selective" and "no one" are ordinary English.
+_NUMBER_WORD_RE = re.compile(rf"\b(?:(?:{_TENS})(?:[\s-](?:{_UNITS}))?|{_TEENS}|{_UNITS.removeprefix('one|')}|"
+                             rf"hundred|thousand|half|quarter|thirds?|percent)\b", re.IGNORECASE)
 
 
 def _words(text: str) -> set[str]:
