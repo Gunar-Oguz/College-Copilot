@@ -300,6 +300,11 @@ def test_identifiers_in_a_normal_question_are_answered_without_them(ask):
 def test_jargon_is_caught_and_replaced():
     assert answering.jargon_problems("These 5 rows show schools where completion_rate is null.")
     assert answering.jargon_problems("The CIP code 11.07 is computer science.")
+    assert answering.jargon_problems("UCLA's rate is 92.6%, shown as a completion rate of 0.9264 in the data.")
+    assert answering.jargon_problems("It is shown as a rate of 92.6 in the data.")
+    assert not answering.jargon_problems("BU's average GPA is listed as 3.85 in its 2025-26 Common Data Set.")
+    assert not answering.jargon_problems("UCLA's acceptance rate is 9.0% and its net price is $12,548.")
+    assert not answering.jargon_problems("Michigan is the closest match, with a similarity of 0.841.")
     assert not answering.jargon_problems("UCLA's graduation rate is 93.0%, higher than Berkeley's 92.0%.")
     plain = answering.plain_english("Graduation rate is null for 2 rows.")
     assert plain == "Graduation rate is not reported for 2 results."
@@ -321,6 +326,16 @@ def test_summary_with_database_words_is_rewritten_then_made_plain(monkeypatch):
     rows = [{"id": 110662, "name": "UCLA", "completion_rate": 0.93}]
     summary = answering.write_summary("UCLA graduation rate", rows, "Scorecard", stats=stats)
     assert summary == "UCLA's graduation rate is 93.0% in these results." and stats["outcome"] == "passed_plain"
+
+
+def test_cds_year_labels_are_not_credited_to_one_school(monkeypatch):
+    rows = [{"id": 1, "name": "Rice University", "ed_admit_rate_pct": 11.3, "cds_year": "2025-26"},
+            {"id": 2, "name": "Spelman College", "ed_admit_rate_pct": 16.0, "cds_year": "2025-26"}]
+    summary = ("Rice University has the lowest early decision acceptance rate at 11.3% in its 2025-26 Common Data "
+               "Set. Spelman College's is 16.0% (2025-26 Common Data Set).")
+    assert answering.summary_problems(summary, rows, "question", {}) == []
+    assert answering.summary_problems("Rice University's rate is 16.0%. Spelman College's is 11.3%.", rows,
+                                      "question", {})  # a swapped number is still caught
 
 
 # ---------- Answer cache rules ----------

@@ -81,7 +81,8 @@ RULES:
   say it closed on that date, never that it is open, "has not closed" or "scheduled to close".
 - Write for families, in plain English. Never use database words: never say "row", "rows", "column", "table",
   "dataset", "record", "field", "null", "query", "SQL", "CIP code", "UNITID" or a column name with underscores.
-  Say "schools", "results", "not reported" and "field of study" instead.
+  Say "schools", "results", "not reported" and "field of study" instead. Never explain how the data stores a value
+  ("shown as 0.9264 in the data"): give the number once, in its readable form.
 - No advice, opinions, markdown, or lists."""
 
 NO_ANSWER_MESSAGE = (
@@ -157,7 +158,8 @@ def school_aliases(rows: list[dict]) -> dict[int, list[str]]:
 
 # Database words a family shouldn't see in a summary (the data words in the prompt are for the model only).
 _JARGON = re.compile(r"\b(?:rows?|columns?|null|nulls|dataset|datasets|SQL|quer(?:y|ies) results?|CIP(?: codes?)?|"
-                     r"unitids?|fields? (?:is|are) (?:empty|missing)|in the database|[a-z]+_[a-z0-9_]+)\b",
+                     r"unitids?|fields? (?:is|are) (?:empty|missing)|in the database|[a-z]+_[a-z0-9_]+"
+                     r"|(?:shown|stored|recorded) as [\w .]{0,40}? in the data)\b",
                      re.IGNORECASE)
 # Last resort if the rewrite still has one: a plain word in its place.
 _PLAIN_WORDS = [
@@ -193,7 +195,13 @@ def summary_problems(summary: str, rows: list[dict], context: str, aliases: dict
     bad = unsupported_numbers(summary, rows, context)
     if bad:
         return [f"numbers or claims not in the data: {', '.join(bad)}"]
-    return attribution_problems(summary, rows, context, aliases)
+    # A Common Data Set year ("2025-26 Common Data Set") is a source label the prompt asks for, not a value to
+    # credit to one school: leave the rows' own CDS years out of the attribution check.
+    years = {str(r["cds_year"]) for r in rows if r.get("cds_year")}
+    checked = summary
+    for year in years:
+        checked = checked.replace(year, "")
+    return attribution_problems(checked, rows, context, aliases)
 
 
 _NOT_CLOSED_RE = re.compile(r"\b(?:not\s+(?:yet\s+)?closed|hasn'?t\s+(?:yet\s+)?closed"

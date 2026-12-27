@@ -28,6 +28,19 @@ sys.path.insert(0, str(BACKEND_DIR))
 
 import database  # noqa: E402
 
+@pytest.fixture(autouse=True, scope="session")
+def _forget_test_usage_rows():
+    """Tests that go through /ask add test accounts to the AI cost ledger and monthly counts: remove them after."""
+    yield
+    try:
+        with database.get_db_connection() as conn, conn.cursor() as cursor:
+            for table, column in (("ai_usage_daily", "user_key"), ("usage_monthly", "user_id")):
+                cursor.execute(f"DELETE FROM {table} WHERE {column} LIKE 'pytest%%' OR {column} LIKE 'test-%%' "
+                               f"OR {column} LIKE 'user-%%'")
+    except Exception:  # no PostgreSQL (CI) or the tables don't exist yet
+        pass
+
+
 UCLA, BERKELEY, UW_SEATTLE, UW_MADISON, UKIAH = 110662, 110635, 236948, 240444, 481182
 YEAR, OLD_YEAR = "2024-25", "2015-16"
 
