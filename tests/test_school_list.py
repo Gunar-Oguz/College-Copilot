@@ -287,7 +287,11 @@ def test_price_with_income_bracket_out_of_state_and_ranges():
     p = price_for(normalize({"family_income": 60000, "home_state": "CA"}), PRICED)
     assert (p["value"], p["basis"], p["certain"]) == (9000, "income", True)
     p = price_for(normalize({"family_income": 60000, "home_state": "OR"}), PRICED)
-    assert p["value"] == 9000 + 32000 and p["estimate"]            # plus the out-of-state tuition difference
+    # out of state: from the in-state figure plus the tuition difference up to the out-of-state cost (5.1b)
+    assert p["basis"] == "out_of_state_range" and (p["low"], p["high"]) == (9000 + 32000, 70000)
+    assert p["value"] == (41000 + 70000) / 2 and p["estimate"] and not p["certain"]
+    line = school_list.price_line(p, school_list.budget_fit(p, 60000))
+    assert "Within your budget" not in line and "May fit your budget" in line
     p = price_for(normalize({"income_bracket": "150_200k", "home_state": "CA"}), PRICED)
     assert p["basis"] == "range" and (p["low"], p["high"], p["value"]) == (20000, 38000, 29000)
     assert price_for(normalize({"income_bracket": "200k_plus", "home_state": "CA"}), PRICED)["value"] == 38000
@@ -490,3 +494,99 @@ def test_the_page_keeps_the_beta_note_until_the_benchmark_bar_is_met():
         assert "beta-note" in page
     else:
         assert "Based on public data and counselor-designed rules; not a prediction" in page
+
+
+# ---------- list-v3: where a list looks, exchanges, merit, shape ----------
+
+def test_out_of_state_publics_need_a_national_draw_a_border_or_a_tuition_deal():
+    ok = school_list.out_of_state_public_ok
+    tx = normalize({"home_state": "TX"})
+    regional = {"ownership": 1, "state": "CA", "carnegie_basic": "Master's Colleges & Universities: Larger Programs"}
+    assert not ok(tx, regional, None, None)
+    assert ok(tx, {**regional, "carnegie_basic": "Doctoral Universities: Highest Research Activity"}, None, None)
+    assert ok(tx, {**regional, "state": "OK"}, None, None)                         # neighboring state
+    assert ok(tx, regional, None, {"program": "WUE"})                               # tuition exchange
+    assert ok(normalize({"home_state": "TX", "states": ["CA"]}), regional, None, None)   # the student asked
+    assert ok(normalize({"home_state": "TX", "max_distance_miles": 300}), regional, 250, None)
+    assert ok(tx, {**regional, "ownership": 2}, None, None)                         # privates: no such rule
+    assert ok(tx, {**regional, "state": "TX"}, None, None)
+
+
+def test_service_academies_seminaries_and_tiny_schools_are_not_suggested():
+    assert not school_list.suggestible({"name": "United States Naval Academy", "student_size": 4400})
+    assert not school_list.suggestible({"name": "Some Seminary", "student_size": 900,
+                                        "carnegie_basic": "Special Focus Four-Year: Faith-Related Institutions"})
+    assert not school_list.suggestible({"name": "Tiny College", "student_size": 150})
+    assert school_list.suggestible({"name": "Maine Maritime Academy", "student_size": 942})
+    assert school_list.suggestible({"name": "Unknown Size College", "student_size": None})
+
+
+EXCHANGE_ROW = {**PRICED, "id": 99, "state": "ID"}
+
+
+def test_regional_exchange_prices_are_estimates_with_the_program_named(monkeypatch):
+    monkeypatch.setattr(school_list, "_exchanges",
+                        lambda: {99: [("WUE", {"WA", "OR"}, 1.5, "https://www.wiche.edu/x")]})
+    full = price_for(normalize({"full_pay": True, "home_state": "WA"}), EXCHANGE_ROW)
+    assert full["basis"] == "exchange" and not full["certain"] and full["estimate"]
+    assert full["value"] == 38000 + 7000 and full["coa"] == 70000            # in-state cost + half the tuition
+    line = school_list.price_line(full, school_list.budget_fit(full, 50000))
+    assert "Western Undergraduate Exchange (WUE)" in line and "Within your budget" not in line
+    assert "if you get the exchange rate" in line
+    aided = price_for(normalize({"family_income": 60000, "home_state": "WA"}), EXCHANGE_ROW)
+    assert aided["basis"] == "exchange" and aided["value"] == 9000 + 7000
+    assert price_for(normalize({"full_pay": True, "home_state": "TX"}), EXCHANGE_ROW)["basis"] == "cost_of_attendance"
+    c = {"price": full, "placed": {"category": SAFETY}}
+    assert not school_list._financial_safety(c, 60000)                     # never the financial safety
+
+
+def test_merit_price_needs_the_colleges_own_cds_and_a_strong_applicant():
+    row = {**PRICED, "pct_ftfy_merit_aid_no_need": 40.0, "avg_merit_award_ftfy": 15000, "aid_year": "2025-26"}
+    profile = normalize({"sat": 1450, "home_state": "OR"})
+    strong = {"position": {"where": "above"}}
+    price = price_for(normalize({"budget": 50000, "home_state": "OR"}), row)
+    with_merit = school_list.merit_price(profile, row, strong, price)
+    assert with_merit["basis"] == "merit_estimate" and with_merit["value"] == price["value"] - 15000
+    assert not with_merit["certain"]
+    line = school_list.price_line(with_merit, school_list.budget_fit(with_merit, 56000))
+    assert "isn't guaranteed" in line and "only with merit aid" in line and "Within your budget" not in line
+    assert school_list.merit_price(profile, row, {"position": {"where": "low"}}, price) is None
+    assert school_list.merit_price(profile, {**row, "pct_ftfy_merit_aid_no_need": 10.0}, strong, price) is None
+
+
+def test_list_shape_follows_the_student_within_bounds():
+    low, high = school_list.flex_bounds(school_list.targets_for(5))
+    assert low == {REACH: 1, MATCH: 3, SAFETY: 3} and high == {REACH: 4, MATCH: 7, SAFETY: 7}
+    assert school_list.flex_bounds(school_list.targets_for(2)) == ({REACH: 2, MATCH: 2, SAFETY: 2},) * 2
+
+
+def test_regional_tuition_csv_comes_from_official_pages():
+    import load_regional_tuition as loader
+
+    rows = loader.read_rows()
+    assert len(rows) >= 250
+    assert {r[1] for r in rows} == {"WUE", "MSEP", "MN_RECIPROCITY"}
+    for school_id, program, host, _, _, homes, share, _, url, _ in rows:
+        assert url.startswith("https://") and host not in homes.split() and 1.0 <= share <= 1.5
+    assert any(r[1] == "WUE" and r[3] == "University of Idaho" and "WA" in r[5].split() for r in rows)
+    assert not any(r[1] == "MN_RECIPROCITY" and "SD" in r[5].split() for r in rows)   # ended after 2023-24
+
+
+def test_regional_tuition_csv_rejects_bad_rows(tmp_path):
+    import load_regional_tuition as loader
+
+    head = ("program,host_state,institution_name,school_id,two_year,home_states,max_tuition_share_of_in_state,rule,"
+            "source_url,checked_on,note\n")
+    bad = tmp_path / "bad.csv"
+    bad.write_text(head + "WUE,ID,X,1,no,WA,1.5,r,http://example.org,2026-12-27,\n")
+    with pytest.raises(ValueError):
+        loader.read_rows(bad)
+    skipped = tmp_path / "skip.csv"
+    skipped.write_text(head + "WUE,WY,New College,,yes,WA,1.5,r,https://www.wiche.edu/x,2026-12-27,\n")
+    assert loader.read_rows(skipped) == []
+
+
+def test_far_away_regional_publics_are_left_out(list_db):
+    result = build_school_list({"sat": 1300, "home_state": "TX"}, 5)
+    assert not any(s["ownership"] == "Public" for s in shown(result))       # CA/NV publics: no reason to go
+    assert result["left_out"]["out_of_state_public"] >= 1

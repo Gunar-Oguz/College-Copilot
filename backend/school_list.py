@@ -259,7 +259,8 @@ def _columns() -> dict:
                            "('schools', 'ipeds_admissions', 'ipeds_costs', 'ipeds_profile', 'ipeds_enrollment', "
                            "'ipeds_outcomes', 'cds_admissions', 'cds_aid', 'program_awards', 'programs', "
                            "'program_accreditation', 'school_designations', 'closed_schools', "
-                           "'heightened_cash_monitoring', 'state_aid_programs', 'school_deadlines')")
+                           "'heightened_cash_monitoring', 'state_aid_programs', 'school_deadlines', "
+                           "'regional_tuition')")
         found: dict = {}
         for r in rows:
             found.setdefault(r["table_name"], set()).add(r["column_name"])
@@ -426,6 +427,96 @@ def miles(lat1, lon1, lat2, lon2) -> float | None:
     return round(3958.8 * 2 * math.asin(math.sqrt(h)), 1)
 
 
+# ---------- Where a list looks (section 6.1b) ----------
+
+# Neighboring states (shared land border; US Census Bureau TIGER/Line state boundaries). Used for the out-of-state
+# public rule below; DC counts as a neighbor of MD and VA.
+STATE_NEIGHBORS = {
+    "AL": "FL GA MS TN", "AK": "", "AZ": "CA CO NM NV UT", "AR": "LA MO MS OK TN TX", "CA": "AZ NV OR",
+    "CO": "AZ KS NE NM OK UT WY", "CT": "MA NY RI", "DE": "MD NJ PA", "DC": "MD VA", "FL": "AL GA",
+    "GA": "AL FL NC SC TN", "HI": "", "ID": "MT NV OR UT WA WY", "IL": "IA IN KY MO WI", "IN": "IL KY MI OH",
+    "IA": "IL MN MO NE SD WI", "KS": "CO MO NE OK", "KY": "IL IN MO OH TN VA WV", "LA": "AR MS TX",
+    "ME": "NH", "MD": "DC DE PA VA WV", "MA": "CT NH NY RI VT", "MI": "IN OH WI", "MN": "IA ND SD WI",
+    "MS": "AL AR LA TN", "MO": "AR IA IL KS KY NE OK TN", "MT": "ID ND SD WY", "NE": "CO IA KS MO SD WY",
+    "NV": "AZ CA ID OR UT", "NH": "MA ME VT", "NJ": "DE NY PA", "NM": "AZ CO OK TX UT",
+    "NY": "CT MA NJ PA VT", "NC": "GA SC TN VA", "ND": "MN MT SD", "OH": "IN KY MI PA WV",
+    "OK": "AR CO KS MO NM TX", "OR": "CA ID NV WA", "PA": "DE MD NJ NY OH WV", "RI": "CT MA",
+    "SC": "GA NC", "SD": "IA MN MT ND NE WY", "TN": "AL AR GA KY MO MS NC VA", "TX": "AR LA NM OK",
+    "UT": "AZ CO ID NM NV WY", "VT": "MA NH NY", "VA": "DC KY MD NC TN WV", "WA": "ID OR",
+    "WV": "KY MD OH PA VA", "WI": "IA IL MI MN", "WY": "CO ID MT NE SD UT",
+}
+STATE_NEIGHBORS = {k: set(v.split()) for k, v in STATE_NEIGHBORS.items()}
+# Out-of-state public universities with a national draw: research universities (Carnegie 2021 basic
+# classification R1, "highest research activity"). Regional publics elsewhere are rarely a sensible out-of-state
+# choice (no state aid, full out-of-state tuition, little merit money): we suggest them only next door or through
+# a tuition exchange.
+NATIONAL_PUBLIC_TYPES = ("Doctoral Universities: Highest Research Activity",)
+# Not auto-suggested (the school's own admission process or mission doesn't fit a general list): federal service
+# academies (admission needs a congressional nomination and medical/fitness clearance), faith-related special-focus
+# institutions (seminaries, rabbinical and bible colleges), and very small institutions.
+SERVICE_ACADEMY = re.compile(r"^United States (Military|Naval|Air Force|Coast Guard|Merchant Marine) Academy$")
+NOT_SUGGESTED_TYPES = ("Special Focus Four-Year: Faith-Related Institutions",)
+MIN_UNDERGRADS = 300
+# Home-state publics are the backbone of an affordable list; their graduation rates reflect open-access commuter
+# populations, so they use this lower floor (6.6) instead of the student's floor.
+HOME_PUBLIC_FLOOR = 0.40
+
+
+EXCHANGE_NAMES = {"WUE": "Western Undergraduate Exchange (WUE)", "MSEP": "Midwest Student Exchange Program (MSEP)",
+                  "MN_RECIPROCITY": "Minnesota tuition reciprocity"}
+
+
+def _exchanges() -> dict:
+    """{school id: [(program, home states, tuition share of in-state, source url)]} from regional_tuition (5.5)."""
+    if "home_states" not in _columns().get("regional_tuition", set()):
+        return {}
+
+    def load():
+        found: dict = {}
+        for r in execute_sql("SELECT school_id, program, home_states, max_tuition_share_of_in_state, source_url "
+                             "FROM regional_tuition"):
+            found.setdefault(r["school_id"], []).append(
+                (r["program"], set((r["home_states"] or "").split()), float(r["max_tuition_share_of_in_state"]),
+                 r["source_url"]))
+        return found
+    return _cached("exchanges", load)
+
+
+def exchange_for(profile: dict, row: dict) -> dict | None:
+    """The regional tuition deal this student could get at an out-of-state public, cheapest first, or None."""
+    home = profile.get("_us_state")
+    if not home or row.get("ownership") != 1 or row.get("state") == home or row.get("id") is None:
+        return None
+    deals = [d for d in _exchanges().get(row["id"], []) if home in d[1]]
+    if not deals:
+        return None
+    program, _, share, url = min(deals, key=lambda d: d[2])
+    return {"program": program, "name": EXCHANGE_NAMES.get(program, program), "share": share, "url": url}
+
+
+def suggestible(row: dict) -> bool:
+    """False for schools a list never suggests on its own (they can still be saved and placed)."""
+    if SERVICE_ACADEMY.match(row.get("name") or "") or row.get("carnegie_basic") in NOT_SUGGESTED_TYPES:
+        return False
+    size = _num(row.get("student_size"))
+    return size is None or size >= MIN_UNDERGRADS
+
+
+def out_of_state_public_ok(profile: dict, row: dict, distance: float | None, exchange: dict | None) -> bool:
+    """An out-of-state public is suggested when it has a national draw, is next door, or offers a tuition deal."""
+    if row.get("ownership") != 1:
+        return True
+    home, state = profile.get("_us_state"), row.get("state")
+    if home and state == home:
+        return True
+    if row.get("carnegie_basic") in NATIONAL_PUBLIC_TYPES or exchange or state in profile["_states"]:
+        return True
+    if home and state in STATE_NEIGHBORS.get(home, ()):
+        return True
+    limit = profile.get("max_distance_miles")
+    return bool(limit and distance is not None and distance <= limit)
+
+
 # ---------- Placement (section 3) ----------
 
 def _num(value) -> float | None:
@@ -513,6 +604,8 @@ COMPETITIVE_MAX_RATE = 0.35
 SUBMITTER_SHIFT_BANDS = ("E",)
 # Band A: a score just under the middle 50% (p from this value to 0) is still a reach for both experts.
 BAND_A_REACH_FROM = -0.25
+# Band C with a score in the lower half of the middle 50% is still a Reach below this acceptance rate (3.5c).
+BAND_C_LOW_REACH_BELOW = 0.45
 NURSING_ANY_SCHOOL = True
 
 
@@ -609,6 +702,8 @@ def place(profile: dict, row: dict, major: dict | None = None, program_awards: f
             category = REACH
         if b == "C" and z == "above" and rate < 0.50:
             category = MATCH
+        if b == "C" and z == "low" and rate < BAND_C_LOW_REACH_BELOW:
+            category = REACH
         out.update(basis="scores", position=position, zone=z)
         if z in ("below", "far_below") and policy == "Considered but not required" and b in ("C", "D", "E") \
                 and _ORDER.index(as_test_optional) > _ORDER.index(category):
@@ -732,7 +827,10 @@ def _coa(profile: dict, row: dict) -> tuple[float | None, bool]:
 def price_for(profile: dict, row: dict) -> dict:
     """The price shown to this family and how sure it is (5.1). profile must be normalize()d.
 
-    basis: cost_of_attendance (full pay, income 200K+, or no other figure), full_price_no_income (income
+    basis: exchange (a regional tuition deal applies: WUE, MSEP, Minnesota reciprocity; estimate),
+    out_of_state_range (income up to 110K at an out-of-state public: in-state net price plus the tuition
+    difference to the out-of-state cost, midpoint used), cost_of_attendance (full pay, income 200K+, or no other
+    figure), full_price_no_income (income
     missing: the cost of attendance, never compared as "within budget" on aid), income (the bracket's net price),
     average_fallback (bracket not reported), range (income 110-200K: midpoint of the 110K+ net price and cost).
     """
@@ -744,7 +842,28 @@ def price_for(profile: dict, row: dict) -> dict:
         ti, to = _num(row.get("tuition_fees_in_state")), _num(row.get("tuition_fees_out_of_state"))
         diff = max(to - ti, 0.0) if to is not None and ti is not None else 0.0
     result = {"value": None, "low": None, "high": None, "basis": "unknown", "certain": False, "estimate": False,
-              "coa": coa, "average_net": max(avg, 0.0) if avg is not None else None, "out_of_state": oos}
+              "coa": coa, "average_net": max(avg, 0.0) if avg is not None else None, "out_of_state": oos,
+              "exchange": None}
+    deal = exchange_for(profile, row) if oos else None
+    ti = _num(row.get("tuition_fees_in_state"))
+    if deal and ti is not None and coa is not None:
+        # 5.5: a regional tuition deal caps tuition at a share of in-state tuition. The price is the in-state
+        # figure plus that extra tuition: an estimate, since each college decides who gets the rate.
+        extra = min(max(deal["share"] - 1.0, 0.0) * ti, diff)
+        deal_coa = coa - diff + extra
+        value, low = deal_coa, None
+        if not profile.get("_full_pay") and income is not None and income < 200_000:
+            column = income_column(income)[0] if income <= 110_000 else "cost_net_price_income_110k_plus"
+            base = _num(row.get(column))
+            if base is None:
+                base = _num(row.get("cost_avg_net_price"))
+            if base is not None:
+                low = min(max(base, 0.0) + extra, deal_coa)
+                value = low if income <= 110_000 else round((low + deal_coa) / 2)
+        result.update(value=value, low=low if income is not None and 110_000 < income < 200_000 else None,
+                      high=deal_coa if income is not None and 110_000 < income < 200_000 else None,
+                      basis="exchange", estimate=True, exchange={**deal, "coa": deal_coa})
+        return result
 
     def net(column):
         value = _num(row.get(column))
@@ -764,7 +883,13 @@ def price_for(profile: dict, row: dict) -> dict:
     if income <= 110_000:
         column, _ = income_column(income)
         value = net(column)
-        if value is not None:
+        if value is not None and oos and diff and coa is not None:
+            # 5.1b: an out-of-state public's net price for your income isn't published. The in-state figure plus
+            # the tuition difference is a floor (it still counts state grants you won't get); the out-of-state cost
+            # of attendance is the ceiling. We show both and use the midpoint, never as a certain price.
+            result.update(value=round((value + coa) / 2), low=value, high=coa, basis="out_of_state_range",
+                          estimate=True)
+        elif value is not None:
             result.update(value=value, basis="income", certain=True, estimate=bool(oos and diff))
         elif avg is not None:
             result.update(value=net("cost_avg_net_price"), basis="average_fallback", estimate=True)
@@ -843,6 +968,21 @@ def price_line(price: dict, fit: str | None) -> str:
     if basis == "range":
         text = (f"Between {_money(price['low'])} and {_money(price['high'])} a year depending on aid; use the net "
                 "price calculator.")
+    elif basis == "merit_estimate":
+        text = (f"Estimated with merit aid: about {_money(price['value'])} a year (price before merit "
+                f"{_money(price['before_merit'])}; {price['merit_share']:.0f}% of first-years without financial need "
+                f"got merit aid averaging {_money(price['merit_award'])}, Common Data Set). Merit aid isn't "
+                "guaranteed.")
+    elif basis == "exchange":
+        deal = price["exchange"]
+        pct = f"{deal['share'] * 100:.0f}% of in-state tuition" if deal["share"] > 1 else "about in-state tuition"
+        text = (f"With the {deal['name']} rate: about {_money(price['value'])} a year (tuition capped at {pct}; "
+                f"full out-of-state cost {_money(price['coa'])}). Each college decides who gets the rate, and for "
+                "which majors: check its exchange page.")
+    elif basis == "out_of_state_range":
+        text = (f"Out of state: between {_money(price['low'])} and {_money(price['high'])} a year (in-state net price "
+                "for your income plus the out-of-state tuition difference, up to the full out-of-state cost); "
+                "out-of-state aid is limited, so check the net price calculator.")
     else:
         label = {"cost_of_attendance": "Full price (cost of attendance)",
                  "full_price_no_income": "Full price (cost of attendance)",
@@ -856,7 +996,13 @@ def price_line(price: dict, fit: str | None) -> str:
     if basis == "full_price_no_income" and price.get("average_net") is not None:
         text += (f" Many families pay less: average net price for aided students {_money(price['average_net'])}. "
                  "Add your income for your price.")
-    if fit == "fits":
+    if fit == "fits" and basis == "out_of_state_range":
+        text += " May fit your budget depending on aid."
+    elif fit == "fits" and basis == "merit_estimate":
+        text += " Fits your budget only with merit aid like this."
+    elif fit == "fits" and basis == "exchange":
+        text += " Fits your budget if you get the exchange rate."
+    elif fit == "fits":
         text += {"full_price_no_income": " Fits your budget at full price.",
                  "average_fallback": " Estimated to fit your budget (aided students' average)."}.get(
                      basis, " Within your budget.")
@@ -998,7 +1144,7 @@ def _is_home_public(profile: dict, c: dict) -> bool:
 def _candidates(profile: dict, major: dict | None, data: dict, rows: list[dict]) -> tuple[list[dict], dict]:
     """Every school that passes the hard filters (6.1), placed and priced, plus counts of what was left out."""
     left = {"no_admission_rate": 0, "no_program": 0, "long_shot": 0, "over_budget": 0, "requires_scores": 0,
-            "quality": 0, "no_price": 0, "not_accredited": 0}
+            "quality": 0, "no_price": 0, "not_accredited": 0, "out_of_state_public": 0}
     home = profile.get("_home")
     budget = profile.get("budget")
     nursing = bool(major and major["key"] == "nursing")
@@ -1017,6 +1163,11 @@ def _candidates(profile: dict, major: dict | None, data: dict, rows: list[dict])
             if home else None
         limit = profile.get("max_distance_miles")
         if home and limit and (distance is None or distance > limit):
+            continue
+        if not suggestible(row):
+            continue
+        if not out_of_state_public_ok(profile, row, distance, exchange_for(profile, row)):
+            left["out_of_state_public"] += 1
             continue
         if nursing and row.get("nursing_accredited") is False:
             left["not_accredited"] += 1
@@ -1049,17 +1200,44 @@ def _candidates(profile: dict, major: dict | None, data: dict, rows: list[dict])
         price = price_for(profile, row)
         fit = budget_fit(price, budget)
         if fit == "over" and (price["certain"] or placed["category"] == SAFETY
+                              or price["basis"] in ("out_of_state_range", "exchange", "merit_estimate")
                               or (price["basis"] == "average_fallback" and placed["category"] != REACH)):
             # 5.2: over budget is only shown when aid could change the price (income missing, or the 110-200K
             # range), and then only as a reach or match.
             left["over_budget"] += 1      # 5.2: certain prices over budget; likely schools over at full price
             continue
-        if fit == "unknown" and placed["category"] != REACH:
+        if fit == "over" and price["basis"] == "full_price_no_income" and price["out_of_state"] \
+                and not _merit(profile, row, placed):
+            # 5.2b: aid could bring a private college under the budget, but public universities rarely meet
+            # need for out-of-state students; over budget at full price, they stay out unless merit aid is common.
+            left["over_budget"] += 1
+            continue
+        if price["value"] is None or (fit == "unknown" and placed["category"] != REACH):
             left["no_price"] += 1
             continue
         out.append({"row": row, "distance": distance, "major": info, "placed": placed, "price": price,
                     "fit": fit, "related_home": related_home})
     return out, left
+
+
+MERIT_PRICE_MIN_SHARE = 20   # 5.4b: % of first-years without need who got merit aid (CDS H2A) to estimate with merit
+
+
+def merit_price(profile: dict, row: dict, placed: dict, price: dict) -> dict | None:
+    """The price with the college's average merit award (CDS) for a strong applicant, or None (5.4b).
+
+    Only where the college's own Common Data Set shows merit aid is common for students without need and the
+    student is in the top half of its range (or above its average GPA). Always an estimate, never certain, never the
+    financial safety."""
+    share, award = _num(row.get("pct_ftfy_merit_aid_no_need")), _num(row.get("avg_merit_award_ftfy"))
+    if price["value"] is None or share is None or award is None or share < MERIT_PRICE_MIN_SHARE:
+        return None
+    if not _merit(profile, row, placed):
+        return None
+    value = max(price["value"] - award, 0.0)
+    return {**price, "value": value, "basis": "merit_estimate", "certain": False, "estimate": True,
+            "before_merit": price["value"], "merit_award": award, "merit_share": share,
+            "low": None, "high": None}
 
 
 def _merit(profile: dict, row: dict, placed: dict) -> str | None:
@@ -1137,32 +1315,78 @@ def _score(profile: dict, major: dict | None, cands: list[dict], data: dict, all
 
 
 # Fit weights (6.2), calibrated on the 30 benchmark profiles against the schools the two counselors chose
-# (a logistic fit of their 24 picks per profile on these terms, docs/counseling/BENCHMARK_RESULTS.md). The terms
-# are the method's five scores plus what counselors weigh that the first draft left out: graduation rate,
-# closeness to home, the home state, public universities and campus size. Admission rate and rankings are not
-# terms: fit is never prestige.
-FIT_WEIGHTS = {"academic": 1.7, "major": 1.2, "money": 0.4, "outcomes": 1.1, "prefs": 1.4, "grad_rate": 3.0,
-               "log_size": 0.19, "log_awards": 0.13, "public": 1.0, "home_state": 3.1, "log_distance": -0.43}
+# (a weighted logistic fit of their picks on fit_features(), ridge 1.0; leave-one-profile-out overlap 53% vs 56%
+# in sample, docs/counseling/BENCHMARK_RESULTS.md). The terms are the method's five scores plus what counselors
+# weigh: graduation rate and retention, closeness to home, the home state and its publics, neighboring states,
+# research universities and liberal arts colleges (Carnegie types), a tuition exchange, campus size. Admission
+# rate and rankings are not terms: fit is never prestige.
+FIT_WEIGHTS = {"academic": 1.399, "major": 1.684, "money": -0.82, "outcomes": 0.564, "prefs": 2.025,
+               "grad_rate": 2.291, "log_size": 0.236, "log_awards": 0.111, "public": 0.05, "home_state": 2.81,
+               "log_distance": -0.328, "home_public": 1.65, "neighbor": 0.937, "research": 1.118,
+               "liberal_arts": 0.935, "retention": 0.765, "over": -0.475, "stretch": -0.325, "religious": -0.262,
+               "exchange": 2.057}
+LIBERAL_ARTS_TYPES = ("Baccalaureate Colleges: Arts & Sciences Focus",)
 
 
-def _fit(profile: dict, c: dict, s_acad, s_major, s_money, s_out, s_pref) -> float:
-    w = FIT_WEIGHTS
-    row = c["row"]
+def _state_centers() -> dict:
+    """{state: (latitude, longitude)}: the mean of the state's ZIP code points (Census ZCTA), for a rough distance
+    from home when only the home state is known."""
+    def load():
+        try:
+            rows = execute_sql("SELECT state, avg(latitude) AS lat, avg(longitude) AS lon FROM zip_codes "
+                               "WHERE latitude IS NOT NULL GROUP BY state")
+        except Exception:  # noqa: BLE001 - a database without ZIP codes still builds lists
+            return {}
+        return {r["state"]: (float(r["lat"]), float(r["lon"])) for r in rows if r["lat"] is not None}
+    return _cached("state_centers", load)
+
+
+def _rough_distance(profile: dict, c: dict) -> float | None:
+    if c["distance"] is not None:
+        return c["distance"]
+    center = _state_centers().get(profile.get("_us_state")) if profile.get("_us_state") else None
+    if not center:
+        return None
+    return miles(center[0], center[1], c["row"].get("latitude"), c["row"].get("longitude"))
+
+
+def fit_features(profile: dict, c: dict) -> dict:
+    """The terms of the fit score for one candidate (6.2). c must carry "parts" from _score."""
+    row, parts = c["row"], c["parts"]
     major = c["major"] or {}
-    distance = c["distance"]
-    score = (w["academic"] * s_acad + w["major"] * s_major + w["money"] * s_money + w["outcomes"] * s_out
-             + w["prefs"] * s_pref + w["grad_rate"] * (_grad(row) or 0.5)
-             + w["log_size"] * math.log1p(_num(row.get("student_size")) or 0)
-             + w["log_awards"] * (math.log1p(major.get("awards") or 0) if major and not major.get("related") else 0)
-             + w["public"] * (row.get("ownership") == 1)
-             + w["home_state"] * (row.get("state") == profile.get("_us_state"))
-             + w["log_distance"] * (math.log1p(distance) if distance is not None else 6.5))
-    return 10 * score
+    home, state = profile.get("_us_state"), row.get("state")
+    public = row.get("ownership") == 1
+    distance = _rough_distance(profile, c)
+    affiliation = (row.get("religious_affiliation") or "").lower()
+    return {
+        "academic": parts["academic"], "major": parts["major"], "money": parts["money"],
+        "outcomes": parts["outcomes"], "prefs": parts["prefs"], "grad_rate": _grad(row) or 0.5,
+        "log_size": math.log1p(_num(row.get("student_size")) or 0),
+        "log_awards": math.log1p(major.get("awards") or 0) if major and not major.get("related") else 0.0,
+        "public": float(public), "home_state": float(bool(home) and state == home),
+        "home_public": float(public and bool(home) and state == home),
+        "neighbor": float(bool(home) and state in STATE_NEIGHBORS.get(home, ())),
+        "log_distance": math.log1p(distance) if distance is not None else 6.5,
+        "research": float(row.get("carnegie_basic") in NATIONAL_PUBLIC_TYPES),
+        "liberal_arts": float(row.get("carnegie_basic") in LIBERAL_ARTS_TYPES),
+        "retention": _num(row.get("retention_rate")) or 0.7,
+        "over": float(c["fit"] == "over"), "stretch": float(c["fit"] == "stretch"),
+        "exchange": float(c["price"]["basis"] == "exchange"),
+        "merit": float(c["price"]["basis"] == "merit_estimate"),
+        "religious": float(bool(affiliation) and affiliation not in ("not applicable", "none", "no")),
+    }
 
 
-def _quality_ok(c: dict, floor: float) -> bool:
+def _fit(profile: dict, c: dict, *_parts) -> float:
+    features = fit_features(profile, c)
+    return 10 * sum(w * features.get(k, 0.0) for k, w in FIT_WEIGHTS.items())
+
+
+def _quality_ok(c: dict, floor: float, profile: dict | None = None) -> bool:
     """Quality floor (6.6): graduation rate (higher for likely schools) and first-year retention."""
     row = c["row"]
+    if profile is not None and _is_home_public(profile, c):
+        floor = min(floor, HOME_PUBLIC_FLOOR - 0.05)   # the likely bonus below brings it back to the home floor
     ret = _num(row.get("retention_rate"))
     if ret is not None and ret < 0.60:
         return False
@@ -1181,7 +1405,7 @@ def _financial_safety(c: dict, budget) -> bool:
     price = c["price"]
     if price["value"] is None or c["placed"]["category"] != SAFETY:
         return False
-    if price["basis"] == "range":   # 110-200K: only the full cost of attendance is a certain price
+    if price["basis"] in ("range", "out_of_state_range"):   # only the full cost of attendance is certain
         return price["high"] is not None and (budget is None or price["high"] <= budget)
     sure = price["certain"] or price["basis"] == "full_price_no_income"
     return sure and (budget is None or price["value"] <= budget)
@@ -1190,6 +1414,22 @@ def _financial_safety(c: dict, budget) -> bool:
 # Diversity penalties in fit points (7.2).
 PENALTIES = {"state": 8, "ownership": 5, "size": 4}
 STATE_REPEAT_AFTER = 3
+
+
+# 7.1b: the shape follows the student, as both counselors do ("balance follows the student, not a fixed 4/4/4"):
+# from the default 3/5/4, each group gets at least its target minus FLEX_UNDER (1 reach, 3 match, 3 likely) and at
+# most its target plus FLEX_OVER (4 reach, 7 match, 7 likely); the rest of the list goes to the best fits.
+FLEX_OVER = {REACH: 1, MATCH: 2, SAFETY: 3}
+FLEX_UNDER = {REACH: 2, MATCH: 2, SAFETY: 1}
+FLEX_MIN = {REACH: 1, MATCH: 1, SAFETY: 1}
+
+
+def flex_bounds(targets: dict) -> tuple[dict, dict]:
+    """(minimum, maximum) schools per group for a list of this size; small (free) lists keep a fixed shape."""
+    if sum(targets.values()) < sum(DEFAULT_TARGETS.values()):
+        return dict(targets), dict(targets)
+    low = {k: max(FLEX_MIN.get(k, 1), n - FLEX_UNDER.get(k, 1)) for k, n in targets.items()}
+    return low, {k: n + FLEX_OVER[k] for k, n in targets.items()}
 
 
 def _select(profile: dict, pool: dict, targets: dict, extra: int) -> tuple[dict, dict]:
@@ -1203,6 +1443,7 @@ def _select(profile: dict, pool: dict, targets: dict, extra: int) -> tuple[dict,
         row = c["row"]
         pen = 0.0
         if not (profile["_states_only"] and len(profile["_states"]) == 1) \
+                and row.get("state") != profile.get("_us_state") \
                 and sum(1 for x in chosen if x["row"].get("state") == row.get("state")) >= STATE_REPEAT_AFTER:
             pen += PENALTIES["state"]
         if not profile["_ownership"] and len(chosen) >= 2:
@@ -1268,12 +1509,20 @@ def _select(profile: dict, pool: dict, targets: dict, extra: int) -> tuple[dict,
         c = best([x for x in pool[SAFETY] if not x["placed"]["competitive_fired"]], SAFETY)
         if c and len(picks[SAFETY]) < targets[SAFETY]:
             take(c, SAFETY, "major_safety")
+    low, high = flex_bounds(targets)
     for category in (SAFETY, MATCH, REACH):
-        while len(picks[category]) < targets[category]:
+        while len(picks[category]) < low[category]:
             c = best(pool[category], category)
             if c is None:
                 break
             take(c, category)
+    while sum(len(v) for v in picks.values()) < total:
+        options = [(best(pool[k], k), k) for k in CATEGORIES if len(picks[k]) < high[k]]
+        options = [(c, k) for c, k in options if c is not None]
+        if not options:
+            break
+        c, k = max(options, key=lambda o: o[0]["fit_score"] - penalty(o[0], o[1]))
+        take(c, k)
     more = {k: [] for k in CATEGORIES}
     for category in (SAFETY, MATCH, REACH):
         while len(more[category]) < extra:
@@ -1475,7 +1724,7 @@ def build_school_list(profile: dict, per_category: int, more: int = 0) -> dict:
         pool = {k: [] for k in CATEGORIES}
         missing_grad = 0
         for c in cands:
-            if not _quality_ok(c, f):
+            if not _quality_ok(c, f, profile):
                 continue
             if _grad(c["row"]) is None:
                 if missing_grad >= 1:
@@ -1627,12 +1876,15 @@ def list_notes(profile: dict, major: dict | None, targets: dict, left: dict, res
     if profile.get("_gpa_note") == "weighted":
         notes.append("Your GPA looks weighted (above 4.0); we used an unweighted estimate.")
     if profile.get("_test_optional"):
-        notes.append("You chose test-optional: scores aren't used, and schools that require SAT/ACT are left out.")
+        notes.append("You chose test-optional: scores aren't used, and schools that require SAT/ACT are left out. Test "
+                     "policies change from year to year and our policy data is the latest federal (IPEDS) report: "
+                     "confirm each college's current policy on its admissions site.")
     if major and major.get("note"):
         notes.append(major["note"])
+    low, _ = flex_bounds(targets)
     for category in CATEGORIES:
         n = len(result[category])
-        if n < targets[category]:
+        if n < low[category]:
             why = []
             if left["over_budget"]:
                 why.append("budget")
@@ -1657,6 +1909,10 @@ def list_notes(profile: dict, major: dict | None, targets: dict, left: dict, res
                      "(long shots).")
     if left["requires_scores"]:
         notes.append(f"Left out {_schools(left['requires_scores'])} that require SAT/ACT scores.")
+    if left.get("out_of_state_public"):
+        notes.append("Out-of-state public universities are suggested only when they are research universities, in a "
+                     "neighboring state, or offer you a regional tuition deal (WUE, MSEP, Minnesota reciprocity): "
+                     "elsewhere you'd pay full out-of-state price with little aid.")
     if left["over_budget"]:
         notes.append(f"Left out {_schools(left['over_budget'])} over your budget.")
     return notes, asks

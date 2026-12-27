@@ -271,19 +271,21 @@ function basisLine(s) {
 
 const PRICE_TILES = {
   cost_of_attendance: "Full price / year", full_price_no_income: "Full price / year", income: "Net price / year",
-  average_fallback: "Net price / year", range: "Price range / year",
+  average_fallback: "Net price / year", range: "Price range / year", out_of_state_range: "Out-of-state price range / year",
+  exchange: "With exchange rate / year", merit_estimate: "With merit aid / year",
 };
+const RANGE_BASES = ["range", "out_of_state_range"];
 
 function priceValue(s) {
   if (s.net_price == null) return null;
-  if (s.net_price_basis === "range" && s.net_price_low != null) return `${money(s.net_price_low)}–${money(s.net_price_high)}`;
+  if (RANGE_BASES.includes(s.net_price_basis) && s.net_price_low != null) return `${money(s.net_price_low)}–${money(s.net_price_high)}`;
   return money(s.net_price);
 }
 
 function netPriceExtra(s) {
   if (s.net_price == null) return "";
   const fit = { fits: ["positive", "Fits budget"], stretch: ["warn", "Stretch"], over: ["negative", "Over budget"] }[s.budget_fit];
-  const est = s.net_price_is_estimate && s.net_price_basis !== "range" ? `<span class="badge accent" title="Estimated price">Estimate</span>` : "";
+  const est = s.net_price_is_estimate && !RANGE_BASES.includes(s.net_price_basis) ? `<span class="badge accent" title="Estimated price">Estimate</span>` : "";
   return est + (fit ? `<span class="badge ${fit[0]}">${fit[1]}</span>` : "");
 }
 

@@ -167,6 +167,7 @@ Rows: admit band. Columns: score zone after 3.3.
 
 - **Long shot** = admission odds well below the school's own rate. Long shots are **never auto-suggested**. If the user pins one, it is shown in Reach with "Long shot: your score is well below the middle 50% here". This removes the "Duke for a 1430" problem: Duke's SAT range is 1510-1570, p = -1.3.
 - Open admission: Likely, basis "open admission" (unless 3.7 competitive-major rule applies).
+- v3 calibration: band C with a score in the lower half of the middle 50% ("low") is a **Reach** below a 45% acceptance rate (both counselors: Rochester 36%, UIUC 44% with a lower-half score). Band B "high" is a Match (v2).
 - Then apply, in this order: 3.4 GPA/rigor caps, 3.6 residency, 3.7 competitive majors. Each adjustment moves at most one step; the total move from the grid is at most two steps; no adjustment can make a band A school anything but Reach or long shot.
 
 ### 3.6 In-state vs out-of-state at public universities
@@ -262,6 +263,8 @@ A school **offers the major** if it has a `program_awards` bachelor's row (crede
 |---|---|---|
 | `full_pay = true` | Cost of attendance: `total_price_in_state_on_campus` (in-state public or any private) or `total_price_out_of_state_on_campus` (out-of-state public) | "Full price (cost of attendance 2023-24)" |
 | Income given, <= $110,000 | Scorecard net price for the bracket (`cost_net_price_income_*`); at an out-of-state public add `tuition_fees_out_of_state - tuition_fees_in_state` (the Scorecard bracket is for in-state students at publics); never above the cost of attendance | "Typical net price for families earning $X-$Y (aided students)" |
+| Income given, <= $110,000, **out-of-state public** (v3) | A range: low = in-state bracket net price + tuition difference (a floor: the in-state figure includes state grants a nonresident won't get), high = out-of-state cost of attendance; budget comparisons use the midpoint; never "within your budget", never a financial safety; over budget at the midpoint is left out | "Out of state: between $A and $B ...; out-of-state aid is limited" |
+| A regional tuition deal applies (5.5) | In-state cost of attendance (or in-state bracket net price) plus the deal's extra tuition (WUE/MSEP: up to 50% of in-state tuition more; Minnesota reciprocity: about in-state); an estimate, never certain, never the financial safety | "With the WUE rate: about $X a year (tuition capped at 150% of in-state; full out-of-state cost $Y). Each college decides who gets the rate" |
 | Income $110,001-$199,999 | Net price for the 110K+ bracket as the low estimate, cost of attendance as the high estimate; budget comparisons use the **midpoint** | "Between $A and $B depending on aid; use the net price calculator" |
 | Income >= $200,000 | Cost of attendance (the 110K+ bracket mixes families just over $110K with aid recipients and understates price for high incomes); need-based aid is unlikely, merit aid may apply (5.4) | "Full price unless you receive merit aid" |
 | **Income missing and not full pay** | **Cost of attendance**, with the all-income average net price shown underneath as information only | "Full price $X. Many families pay less: average net price for aided students $Y. Add your income for your price." |
@@ -282,10 +285,19 @@ The words **"within your budget" appear only when the price basis is cost of att
 ### 5.3 Financial safety
 At least one Likely school must be a **financial safety**: price certain and <= budget (or, with no budget, the lowest-price Likely school whose price is certain). Price is certain when it is the cost of attendance, or (income known, <= $110K) the in-state public bracket net price <= 0.85 * budget. A home-state public flagship or regional public usually fills this role; the selection step (7) forces one in if any qualifies.
 
-### 5.4 Merit aid (only from data)
-Show "Merit aid possible" only when the school's CDS reports `pct_ftfy_merit_aid_no_need >= 15` (the column is a percentage, e.g. 56.1 at Utah State: at least 15% of first-years without financial need received merit aid) **and** the student is in zone high/above (or above the CDS GPA average). Card: "X% of first-years without financial need received merit aid, averaging $Y (CDS YEAR)". Merit is never subtracted from the price and never changes financial fit. Also show `pct_need_met_ftfy` when the family needs aid ("Meets on average X% of need").
+**5.2b (v3).** When income is missing, a private college over budget at full price can still be shown as Reach/Match (need-based aid may close the gap), but an **out-of-state public** over budget at full price is left out: public universities rarely meet need for nonresidents. Exception: the college's own CDS shows merit aid is common for students like this one (5.4).
 
-### 5.5 State aid
+### 5.4 Merit aid (only from data)
+Show "Merit aid possible" only when the school's CDS reports `pct_ftfy_merit_aid_no_need >= 15` (the column is a percentage, e.g. 56.1 at Utah State: at least 15% of first-years without financial need received merit aid) **and** the student is in zone high/above (or above the CDS GPA average). Card: "X% of first-years without financial need received merit aid, averaging $Y (CDS YEAR)". **5.4b (v3): price with merit, as an honest estimate.** When a school is over budget or a stretch, its CDS reports `pct_ftfy_merit_aid_no_need >= 20` with an average award, and the student meets the 5.4 strength test, the card may show "Estimated with merit aid: about $X a year (price before merit $Y; Z% of first-years without financial need got merit aid averaging $W, CDS). Merit aid isn't guaranteed." The school's fit is then judged on that estimate, but it is never certain, never the financial safety, never "within your budget" (wording: "Fits your budget only with merit aid like this"). Published automatic-merit tables (score/GPA grids on university pages) are **not** used: they change every year and only a maintained, verified table could support them. Also show `pct_need_met_ftfy` when the family needs aid ("Meets on average X% of need").
+
+### 5.5 Regional tuition exchanges (v3; table `regional_tuition`, data/regional_tuition.csv)
+Official program pages only, read 2026-12-27 (loader: backend/load_regional_tuition.py):
+- **WUE** (WICHE, https://www.wiche.edu/tuition-savings/wue/wue-list-of-schools/): residents of AK, AZ, CA, CO, HI, ID, MT, NV, NM, ND, OR, SD, UT, WA, WY (and Guam, CNMI) pay no more than 150% of in-state tuition at participating colleges (170 listed; 166 matched to IPEDS; 4 new or merged campuses skipped).
+- **MSEP** (MHEC, https://mhec.org/what-we-do/programs/reduced-tuition-for-students-msep/): residents of IN, KS, MN, MO, NE, ND, OH, WI pay no more than 150% of in-state tuition at the 33 participating publics. (The page blocks scripted downloads; the list was read through the page and recorded by hand.)
+- **Minnesota reciprocity** (Minnesota Office of Higher Education, https://ohe.mn.gov/paying-college/other-ways-pay/tuition-reciprocity): MN with ND and WI at public colleges; the South Dakota agreement ended after 2023-24. The OHE page blocks automated reading; its terms were confirmed through a search excerpt of that page and a Minnesota State system budget document. **Data team: re-verify by hand each year.**
+- **Not loaded:** Academic Common Market (SREB) and New England RSP (NEBHE): both depend on the major and on approval by the home state, so a general rule would overstate them. A deal widens where the list looks (6.1b) and is priced as an estimate (5.1); each card names the program and says each college decides who gets the rate.
+
+### 5.6 State aid
 If `state_aid_programs` has programs for the home state, the list footer names them with award amount and deadline and source link (e.g. Cal Grant, TEXAS Grant, Georgia HOPE/Zell Miller, Florida Bright Futures). Not subtracted from prices.
 
 ## 6. Choosing which schools to show (fit ranking)
@@ -293,9 +305,15 @@ If `state_aid_programs` has programs for the home state, the list footer names t
 ### 6.1 Candidate pool (hard filters)
 `schools.year` = latest, `highest_degree >= 3`, not in `closed_schools`, not `online_only` (unless asked), not on Heightened Cash Monitoring 2, offers the major (4.2), passes user hard filters (ownership, distance, states "only", size "only", test-required exclusion for test-optional students), placement not long shot / not unplaceable, financial rules 5.2, quality floor 6.6.
 
+### 6.1b Where a list looks (v3)
+- **Out-of-state public universities** are candidates only when they have a national draw (Carnegie 2021 R1, "highest research activity"), are in a **neighboring state** (shared border, Census TIGER/Line), offer the student a **regional tuition deal** (5.5), are in a state the student listed, or are within the student's distance limit. Regional publics elsewhere mean full nonresident price, no state aid and little merit money; neither counselor ever picked one (v2 suggested e.g. Cal State campuses and CUNY colleges to students in Georgia, Texas and Vermont).
+- **Never auto-suggested:** federal service academies (admission needs a congressional nomination and medical/fitness clearance), faith-related special-focus institutions (Carnegie: seminaries, rabbinical and bible colleges), institutions with fewer than 300 undergraduates, and schools with no price at all.
+
 ### 6.2 Fit score (0-100), computed within each category
 
 `Fit = 30*S_academic + 25*S_major + 20*S_money + 15*S_outcomes + 10*S_prefs`
+
+**As implemented (v2-v3):** a weighted sum of `fit_features()` (the five scores above plus graduation rate, retention, log size, log program size, public, home state, home-state public, neighboring state, rough distance from home or from the home state's center, Carnegie R1 and liberal-arts types, over/stretch, religious affiliation, tuition exchange), with weights from a logistic fit on which candidates the two counselors recommended (ridge 1.0). Checked out of sample: leave-one-profile-out overlap 53.1% vs 55.7% in sample, so the weights are not memorizing profiles.
 
 No term uses admission rate, prestige, rankings or `copilot_score` (copilot_score contains a selectivity component; it remains a separate page feature).
 
@@ -314,6 +332,7 @@ Mean of the preferences the student gave (each 1 = fits, 0.5 = adjacent, 0 = no)
 - `retention_rate` < 0.60 (any student).
 - For Likely schools the floor is +0.05 higher: a safety must be a school the student would attend.
 - If applying the floor leaves fewer than the target number in a category, lower it in 0.05 steps to 0.40 and add a note.
+- **Home-state publics (v3)** use a floor of 0.40 whatever the student's level: their averages reflect open-access commuter populations, and both counselors build affordable lists on them (Kennesaw State, Georgia Southern, UT San Antonio, Austin Peay).
 
 ### 6.7 Tie-breakers
 Fit (rounded to 0.1), then S_major, then lower price, then higher graduation rate, then name. Never `copilot_score` or admit rate.
@@ -329,11 +348,13 @@ Fit (rounded to 0.1), then S_major, then lower price, then higher graduation rat
 
 Counselors commonly recommend 8-12 applications with more matches than reaches and at least two likely schools (Clark and Barnard; NACAC guidance on balanced lists). If Reach has more available than needed it never borrows slots; if Likely or Match is short, the shortfall is reported, never filled by reaches.
 
+**7.1b Shape follows the student (v3).** Both counselors vary the shape ("balance follows the student, not a fixed 4/4/4"). From the default 3/5/4 each group gets at least 1 reach, 3 match, 3 likely and at most 4, 7, 7; after the minimums and the forced picks, the remaining slots go to the best fits across groups. The free 2/2/2 list keeps its fixed shape. A shortfall note appears only below the minimum.
+
 ### 7.2 Greedy selection with diversity (per category, in this order: Likely, Match, Reach)
 Pick the highest Fit school; then each next pick maximizes `Fit - penalties`:
-- -15 if the same state as 2 already chosen in the list (skip when states "only" has one state);
-- -10 if the same ownership type as 75% of the list so far (keeps a public/private mix when no ownership preference);
-- -8 if the same size class as all previous picks in the category (when no size preference);
+- -8 if the same state as 3 already chosen in the list, except the home state (skip when states "only" has one state; v3: counselors build budget lists on the home state, so it is never penalized);
+- -5 if the same ownership type as 75% of the list so far (keeps a public/private mix when no ownership preference);
+- -4 if the same size class as all previous picks in the category (when no size preference);
 - -20 if the same university system name prefix (e.g. "University of California-") already appears twice;
 - -25 for a second school with the same name root ("... Main Campus" branch campuses).
 Forced picks (applied first, if any candidate qualifies): (1) **one financial safety** (5.3) among Likely; (2) **at least one home-state public** in the whole list (Likely or Match first), when `home_state` is a US state and no ownership "private" filter; (3) for competitive majors, the major-safe Likely school (3.7); (4) user pins.
@@ -366,6 +387,8 @@ Before building, the page asks for home state and income. If the user skips both
 - Likely candidates: University of Minnesota-Twin Cities (77%, p = 0.71, band D high: Likely, 93 degrees, $52,780 fits at full price), Virginia Tech (57%, p = 1.06, band C above with rate >= 50%: Likely, 219 degrees), University of Colorado Boulder (83%, p = 1.05: Likely, 133 degrees). University of Arizona (86%, p = 1.04, 90 degrees) is excluded by the quality floor for a Likely school at SAT 1430 (graduation rate 66.7% < 70%) unless the floor has to be lowered.
 - Financial safety (cost of attendance <= $55,000, Likely): Minnesota ($52,780) qualifies. BYU (69%, p = 0.88: Likely; $22,992; 145 neuroscience degrees) would also qualify; the card notes it is sponsored by The Church of Jesus Christ of Latter-day Saints (`ipeds_profile.religious_affiliation`).
 These numbers come from the local database on 2026-12-27; the final list depends on the ranking weights.
+
+**v3 output (list-v3, 2026-12-27):** Reach: UNC Chapel Hill (19%, $56,450 stretch), Tulane (15%), Boston University (11%), USC (10%) — the three privates are over budget at full price and shown only because no income was given (need-based aid may close the gap). Match: Ohio State, Pittsburgh, Wisconsin-Madison, UT Austin, Binghamton. Likely: Minnesota-Twin Cities (financial safety, $52,780 at full price), Indiana-Bloomington, Virginia Tech. All 15 consensus categories for this profile agree with both counselors; 6 of 12 schools are counselor picks (v2: 4). Out-of-state publics over $55,000 at full price (Michigan) are no longer suggested.
 
 ## 10. Sources
 
@@ -401,3 +424,14 @@ State residency policies cited in 3.6 (examples; confirm before quoting numbers 
 
 ## 11. Benchmark use
 For each profile in PROFILES.json, the QA role builds the list and checks automatically: (1) no long shot auto-suggested; (2) every suggested school offers the mapped primary CIP (or is labeled related); (3) no "within your budget" without income/full-pay basis; (4) target counts met or a shortfall note given; (5) at least one financial safety; (6) a home-state public present when one qualifies; (7) no category sorted by admit rate or copilot_score; (8) each card's `adjustments` consistent with the rules. A counselor then reviews 10 profiles by hand for face validity (would a professional counselor give this list?).
+
+
+## 12. What public data cannot capture, and how the product should say so (v3)
+
+Evidence (docs/counseling/BENCHMARK_RESULTS.md): a model given every public field we have plus the rule output reaches only **79% category agreement out of sample** (82% in sample) on the 531 consensus schools, against the 85% bar; and a perfect choice from our candidate pool would reach only **76% overlap** (the tool gets 56%, 53% out of sample), against the 70% bar. The remaining gap is knowledge the counselors brought that is not in federal or CDS data:
+- current test policies (IPEDS lags a cycle: e.g. a flagship that returned to required testing still shows "considered");
+- program caps and direct-admit rules for nursing, engineering, CS and business, which change yearly;
+- published automatic merit grids and institution-specific scholarships;
+- program-specific exchanges (ACM, RSP), audition and portfolio programs, and each counselor's personal picks (the two counselors share only 72% of their lists).
+
+**Presentation:** keep the Beta label and call the list "a researched starting list, not a final list". On each card show what the placement is based on (score position, admit rate, CDS GPA) and the price basis (certain, estimate, exchange, merit). Add one line at the top: "Check each college's current test policy, major admission rules and scholarships before you apply; a counselor can adjust this list." For Professional (counselor) users, the list is a first draft they edit, which matches how counselors work. A maintained, verified table of test policies, capped majors and automatic merit (official pages, re-checked each summer) is the next step that would move both numbers.
