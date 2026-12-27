@@ -7,6 +7,7 @@ import re
 from datetime import date
 
 from clock import eastern_today
+from column_labels import FORMATS, LABELS, VALUE_LABELS
 from decimal import ROUND_HALF_UP, Decimal
 
 HIDDEN_COLUMNS = {"id", "school_id", "unitid", "role", "year", "latitude", "longitude", "carnegie_class", "highest_degree",  # noqa: E501
@@ -56,8 +57,9 @@ COLUMNS = {
     "earnings_median_10yr": ("Median earnings 10 yrs after starting college", "money", "higher"),
     "earnings_6yr": ("Median earnings (6 yrs)", "money", "higher"),
     "earnings_8yr": ("Median earnings (8 yrs)", "money", "higher"),
-    "earnings_median_1yr": ("Median earnings (1 yr after)", "money", "higher"),
-    "earnings_median_4yr": ("Median earnings (4 yrs after)", "money", "higher"),
+    # College Scorecard field of study: measured after completing the program (inspection M3)
+    "earnings_median_1yr": ("Median earnings 1 yr after graduating", "money", "higher"),
+    "earnings_median_4yr": ("Median earnings 4 yrs after graduating", "money", "higher"),
     "student_size": ("Students", "int", None),
     "undergraduate_size": ("Undergraduates", "int", None),
     "pell_grant_rate": ("Pell grant recipients", "percent", None),
@@ -173,28 +175,46 @@ TABLE_LABELS = {
 }
 
 
+# Database abbreviations spelled out when a computed column has no label (e.g. "with_need_ftfy" -> "with need
+# (first-years)"). Inspection: cards showed "With need ftfy", "Sat 25th composite".
+_ABBREVIATIONS = [
+    (r"\bftfy\b", "(first-years)"), (r"\bft\b", "(full-time)"), (r"\bpct\b", "percent"),
+    (r"\bavg\b", "average"), (r"\bnum\b", "number of"), (r"\bsat\b", "SAT"), (r"\bact\b", "ACT"),
+    (r"\bgpa\b", "GPA"), (r"\bed\b", "early decision"), (r"\bea\b", "early action"), (r"\bcds\b", "CDS"),
+    (r"\b(\d+)yr\b", r"\1-year"), (r"\b(25th|75th|10th|90th)\b", r"\1 percentile"), (r"\bamount\b", ""),
+    (r"\bshare\b", "(share)"), (r"\btotal\b", "(total)"), (r"\bfy(\d{4})\b", r"\1"), (r"\brd\b", "research"),
+]
+
+
 def _humanize(key: str) -> str:
-    return key.replace("_", " ").strip().capitalize()
+    text = key.replace("_", " ").strip().lower()
+    for pattern, plain in _ABBREVIATIONS:
+        text = re.sub(pattern, plain, text)
+    text = re.sub(r"\s+", " ", text).strip()
+    return text[:1].upper() + text[1:]
 
 
 def column_meta(key: str, sample=None) -> tuple[str, str, str | None]:
     if key in COLUMNS:
         return COLUMNS[key]
+    label = LABELS.get(key) or _humanize(key)
+    if key in FORMATS:
+        return label, FORMATS[key], None
     if isinstance(sample, bool):
-        return _humanize(key), "yesno", None
+        return label, "yesno", None
     if isinstance(sample, date):
-        return _humanize(key), "date", None
+        return label, "date", None
     if key in TEXT_COLUMNS or isinstance(sample, str):
-        return _humanize(key), "text", None
+        return label, "text", None
     if isinstance(sample, list):
-        return _humanize(key), "list", None
+        return label, "list", None
     if re.search(r"rate|share|pct|percent", key):
-        return _humanize(key), "percent", None
-    if re.search(r"price|cost|earning|salary|debt|loan|amount|payment|tuition", key):
-        return _humanize(key), "money", None
+        return label, "percent", None
+    if re.search(r"price|cost|earning|salary|debt|loan|amount|payment|tuition|income", key):
+        return label, "money", None
     if re.search(r"count|number|total|size", key):
-        return _humanize(key), "int", None
-    return _humanize(key), "number", None
+        return label, "int", None
+    return label, "number", None
 
 
 def _to_float(value) -> float | None:
@@ -217,6 +237,8 @@ def format_value(value, fmt: str) -> str:
     if fmt == "date" and isinstance(value, date):
         return f"{value:%B} {value.day}, {value.year}"
     number = _to_float(value)
+    if isinstance(value, str) and value in VALUE_LABELS:
+        return VALUE_LABELS[value]  # "very_important" -> "Very important"
     if fmt == "text" or number is None:
         return str(value)
     if fmt == "pct100":  # already 0-100 (Common Data Set percents)
@@ -512,6 +534,33 @@ def _number_forms(value) -> set[str]:
     return {_canonical(c) for c in candidates}
 
 
+MAX_DIFFERENCE_ROWS = 6  # comparisons of a few schools may state the gap ("about $7,700 a year cheaper")
+
+
+def difference_forms(rows: list[dict]) -> set[str]:
+    """Gaps between two schools' values of the same measure, as a comparison may state them: exact, in percentage
+    points for rates, and money rounded to the nearest $100 or $1,000 (inspection m8: name the cheaper school and
+    by how much). Only for a handful of rows, so a wrong number rarely matches by chance."""
+    if len(rows) < 2:
+        return set()
+    if len(rows) > MAX_DIFFERENCE_ROWS:
+        rows = rows[:3]  # a long list: only the gaps between its top results ("$7,464 less than the top school")
+    out: set[str] = set()
+    for key in (k for k in _all_keys(rows) if k not in HIDDEN_COLUMNS):
+        values = [v for v in (_to_float(r.get(key)) for r in rows) if v is not None]
+        for i, a in enumerate(values):
+            for b in values[i + 1:]:
+                gap = abs(a - b)
+                if gap == 0:
+                    continue
+                out |= _number_forms(gap)
+                if abs(a) <= 1 and abs(b) <= 1:  # rates: the gap in percentage points
+                    out |= _number_forms(gap * 100)
+                if gap >= 1000:
+                    out |= {_canonical(round(gap, -2)), _canonical(round(gap, -3))}
+    return out
+
+
 def _tokens(text: str) -> list[tuple[str, str]]:
     """(token, normalized value) for each number in text; "60k" is 60,000, "$2.5 billion" 2.5e9."""
     tokens = []
@@ -575,21 +624,192 @@ def unsupported_numbers(summary: str, rows: list[dict], context: str) -> list[st
         allowed.add("50")  # 25th-75th percentile = the "middle 50%" (QA v3: Michigan SAT range summary dropped)
     if any("ratio" in k for k in keys):
         allowed.add("1")  # a student-faculty ratio of 6 is written "6 to 1"
+    if any(k.startswith("cost_net_price_income_") for k in keys):  # "families earning $75,001 to $110,000"
+        allowed |= {"30000", "30001", "48000", "48001", "75000", "75001", "110000", "110001"}
+    allowed |= difference_forms(rows)
+    allowed |= derived_forms(summary, rows, allowed)
     bad = [token for token, norm in _tokens(summary) if norm not in allowed]
     # "percent" after digits ("92.6 percent") is a number already checked above.
     text = re.sub(r"(\d)\s+percent\b", r"\1%", summary, flags=re.IGNORECASE)
     # PSEO earnings are measured 1, 5 and 10 years after graduation, so "five years"/"ten-year" names a column.
-    after_graduation_ok = any(re.match(r"y(1|5|10)_earnings", k) for k in keys)
+    # So are College Scorecard field-of-study earnings (programs.earnings_median_1yr/4yr), measured after completion.
+    after_graduation_ok = any(re.match(r"y(1|5|10)_earnings|earnings_median_[14]yr$", k) for k in keys)
     words_text = (re.sub(r"\b(?:five|ten)(?=[\s-]+years?\b)", "", text, flags=re.IGNORECASE)
                   if after_graduation_ok else text)
     # A spelled-out number is fine when its digits are (e.g. "six-year graduation rate" for a "6-year" column, "two
     # programs" for two results): QA v3 found good summaries dropped for these.
     bad += [m.group(0) for m in _NUMBER_WORD_RE.finditer(words_text)
-            if m.group(0).lower() not in allowed_words and _word_value(m.group(0)) not in allowed]
+            if m.group(0).lower() not in allowed_words and _word_value(m.group(0)) not in allowed
+            and not (m.group(0).lower() == "third" and not re.match(r"\s+of\b", words_text[m.end():]))]  # ordinal
     # PSEO earnings are measured after graduation, so that phrase is true for them (and only for them).
     bad += [m.group(0) for m in _CLAIM_RE.finditer(summary)
             if not (after_graduation_ok and m.group(0).lower() == "after graduation")]
-    return bad + mislabeled_percentages(text, rows)
+    return bad + mislabeled_percentages(text, rows) + derived_stat_problems(text, rows, context)
+
+
+# ---------- derived statistics: percentages, "A of B" and "N times" must agree with the rows ----------
+# Inspection B2 (2026-12-27): "65.3% of first-year students with need had their need fully met (549 of 3,311)".
+# Every number was in the data, but 549 / 3,311 is 16.6%: 65.3% is the average share of need met.
+
+_OF_PAIR = r"(\d[\d,]*)\s+(?:of|out of)\s+(?:the\s+|its\s+|their\s+|all\s+)?(\d[\d,]*)(?![\d.]|\s?%)"
+_OF_RE = re.compile(_OF_PAIR, re.IGNORECASE)
+_PCT_TOKEN_RE = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s?%")
+_TIMES_RE = re.compile(r"\b(\d+(?:\.\d+)?)\s*(?:times|x)\b|\b(twice|double|triple)\b(?=\s+(?:as|the|that))",
+                       re.IGNORECASE)
+_TIMES_WORDS = {"twice": 2.0, "double": 2.0, "triple": 3.0}
+_CLAUSE_SPLIT_RE = re.compile(r";|(?<=[.!?])\s+(?=[A-Z])")
+# A phrase that names one measure, and the columns that hold a different measure it must not be given.
+_PHRASE_MISMATCHES = [
+    (re.compile(r"fully met|full need met|need met in full|meets? (?:full|all|100%) (?:of )?(?:their |its )?need",
+                re.IGNORECASE),
+     re.compile(r"^pct_need_met"), re.compile(r"fully met|fully_met"),
+     "the average share of need met, not the share of students whose need was fully met"),
+]
+# Words that say the percentage is the average share of need met (so "full need met" nearby is another figure).
+_AVERAGE_NEED_RE = re.compile(r"\baverage\b|share of (?:their |its )?need|percent of (?:their |its )?need|of need met",
+                              re.IGNORECASE)
+_NOT_PERCENT_FORMATS = {"money", "net_price", "int", "gpa", "miles", "rank", "score1"}
+
+
+def _pct_tolerance(token: str) -> float:
+    decimals = len(token.split(".")[1]) if "." in token else 0
+    return 0.5 * 10 ** -decimals + 1e-9
+
+
+def _ratio_pct(a: str, b: str) -> float | None:
+    numerator, denominator = float(a.replace(",", "")), float(b.replace(",", ""))
+    return None if denominator <= 0 or numerator > denominator else 100 * numerator / denominator
+
+
+def _pair_percent_with_of(clause: str) -> list[tuple[str, str, str]]:
+    """(percent token, A, B) pairs a reader would take as the same statistic: "P% ... (A of B)", "A of B (P%)",
+    "A of B, or P%", "P%, or A of B"."""
+    pairs = []
+    percents = list(_PCT_TOKEN_RE.finditer(clause))
+    for of in _OF_RE.finditer(clause):
+        start = of.start()
+        before = clause[:start].rstrip()
+        after = clause[of.end():]
+        if before.endswith("("):  # "(A of B)": the nearest percent before it, with no other "A of B" between
+            prior = [p for p in percents if p.end() <= start and not _OF_RE.search(clause, p.end(), start - 1)]
+            if prior:
+                pairs.append((prior[-1].group(1), of.group(1), of.group(2)))
+                continue
+        follow = re.match(r"[^\d%()]{0,25}?\(\s*(\d[\d,]*(?:\.\d+)?)\s?%\s*\)", after) or \
+            re.match(r"\s*(?:[\w'-]+\s*){0,3}?(?:,\s*)?(?:or|which is|that is|i\.e\.)\s+(\d[\d,]*(?:\.\d+)?)\s?%",
+                     after)
+        if follow:
+            pairs.append((follow.group(1), of.group(1), of.group(2)))
+            continue
+        lead = re.search(r"(\d[\d,]*(?:\.\d+)?)\s?%\s*,?\s*(?:or|that is)?\s*\(?\s*$", before)
+        if lead and re.search(r"\(\s*$|,\s*or\s*$|\bor\s*$", before):
+            pairs.append((lead.group(1), of.group(1), of.group(2)))
+    return pairs
+
+
+def _column_formats(rows: list[dict]) -> dict[str, str]:
+    formats = {}
+    for key in _all_keys(rows):
+        sample = next((r[key] for r in rows if r.get(key) is not None), None)
+        formats[key] = column_meta(key, sample)[1]
+    return formats
+
+
+def _ratios(rows: list[dict]) -> list[float]:
+    """Ratios of two values a summary may state as "N times": the same column across rows, or two columns of one
+    row."""
+    numeric = [{k: _to_float(v) for k, v in r.items() if _to_float(v) not in (None, 0.0)} for r in rows[:50]]
+    out = []
+    keys = {k for r in numeric for k in r}
+    for key in keys:
+        values = [r[key] for r in numeric if key in r]
+        out += [a / b for a in values for b in values if b and a != b]
+    for r in numeric:
+        values = list(r.values())[:40]
+        out += [a / b for a in values for b in values if b and a != b]
+    return [abs(x) for x in out]
+
+
+def derived_forms(summary: str, rows: list[dict], allowed: set[str]) -> set[str]:
+    """Computed numbers that check out: a percentage written next to "A of B" (both in the data) that equals A/B,
+    and "N times" that is the ratio of two values in the data."""
+    out = set()
+    for sentence in _CLAUSE_SPLIT_RE.split(summary):
+        # "Of 3,311 first-years with need, 549 had their need fully met (about 16.6%)": a percentage that is the
+        # ratio of two numbers from the data written in the same sentence.
+        numbers = [float(n) for _, n in _tokens(_PCT_TOKEN_RE.sub("", sentence)) if n in allowed]
+        for match in _PCT_TOKEN_RE.finditer(sentence):
+            pct = float(match.group(1).replace(",", ""))
+            if any(0 < a < b and abs(100 * a / b - pct) <= _pct_tolerance(match.group(1))
+                   for a in numbers for b in numbers):
+                out.add(_canonical(pct))
+    for clause in _CLAUSE_SPLIT_RE.split(summary):
+        for pct, a, b in _pair_percent_with_of(clause):
+            ratio = _ratio_pct(a, b)
+            in_data = all(_canonical(float(x.replace(",", ""))) in allowed for x in (a, b))
+            if in_data and ratio is not None and abs(float(pct.replace(",", "")) - ratio) <= _pct_tolerance(pct):
+                out.add(_canonical(float(pct.replace(",", ""))))
+    ratios = None
+    for match in _TIMES_RE.finditer(summary):
+        if match.group(1):
+            n = float(match.group(1))
+            ratios = _ratios(rows) if ratios is None else ratios
+            if any(abs(r - n) <= max(0.1 * n, 0.05) for r in ratios):
+                out.add(_canonical(n))
+    return out
+
+
+def derived_stat_problems(summary: str, rows: list[dict], context: str = "") -> list[str]:
+    """Computed claims that disagree with the rows: a percentage next to "A of B" that isn't A/B, "N times" that is
+    no ratio of two values, a percentage that is really a dollar amount or count, or a percentage given a meaning
+    its column doesn't have ("had their need fully met" with the average share of need met)."""
+    if not rows:
+        return []
+    problems = []
+    context_numbers = {norm for _, norm in _tokens(context)}
+    for clause in _CLAUSE_SPLIT_RE.split(summary):
+        for pct, a, b in _pair_percent_with_of(clause):
+            ratio = _ratio_pct(a, b)
+            if ratio is not None and abs(float(pct.replace(",", "")) - ratio) > _pct_tolerance(pct):
+                problems.append(f"{pct}% does not match {a} of {b} (that is {ratio:.1f}%): a percentage next to "
+                                f"\"A of B\" must be A divided by B")
+    formats = _column_formats(rows)
+    forms_by_key: dict[str, set[str]] = {}
+    for row in rows:
+        for key, forms in _row_forms(row).items():
+            forms_by_key.setdefault(key, set()).update(forms)
+    for match in _PCT_TOKEN_RE.finditer(summary):
+        norm = _canonical(float(match.group(1).replace(",", "")))
+        if norm in context_numbers:
+            continue
+        holders = [k for k, forms in forms_by_key.items() if norm in forms]
+        if holders and all(formats.get(k) in _NOT_PERCENT_FORMATS for k in holders):
+            problems.append(f"{match.group(0)} is not a percentage in the data (it is the "
+                            f"{column_meta(holders[0])[0].lower()})")
+    for clause in _CLAUSE_SPLIT_RE.split(summary):
+        percents = list(_PCT_TOKEN_RE.finditer(clause))
+        for phrase, wrong, right, why in _PHRASE_MISMATCHES:
+            for i, match in enumerate(percents):
+                # The words around this percentage only (up to the percentages before and after it).
+                window = clause[percents[i - 1].end() if i else 0: percents[i + 1].start() if i + 1 < len(percents)
+                                else len(clause)]
+                if not phrase.search(window) or _AVERAGE_NEED_RE.search(window):
+                    continue
+                norm = _canonical(float(match.group(1).replace(",", "")))
+                holders = [k for k, forms in forms_by_key.items() if norm in forms]
+                others = [k for k in holders if not wrong.search(k)]
+                if len(others) < len(holders) and \
+                        not any(right.search(f"{k} {column_meta(k)[0].lower()}") for k in others):
+                    problems.append(f"{match.group(0)} is {why}")
+    ratios = None
+    for match in _TIMES_RE.finditer(summary):
+        n = _TIMES_WORDS[match.group(2).lower()] if match.group(2) else float(match.group(1))
+        if n <= 1 or _canonical(n) in context_numbers:
+            continue
+        ratios = _ratios(rows) if ratios is None else ratios
+        if not any(abs(r - n) <= max(0.1 * n, 0.05) for r in ratios):
+            problems.append(f"\"{match.group(0)}\" is not the ratio of two values in the data")
+    return problems
 
 
 # A measure named in prose -> pattern for the columns (key or label) that hold it.
@@ -748,6 +968,9 @@ def attribution_problems(summary: str, rows: list[dict], context: str = "",
     keys = _all_keys(rows)
     free = {norm for _, norm in _tokens(f"{context} {' '.join(keys + [column_meta(k)[0] for k in keys])}")}
     free |= {str(n) for n in range(0, max(len(rows), 10) + 1)}
+    free |= difference_forms(rows)
+    if any(k.startswith("cost_net_price_income_") for k in keys):  # income bracket bounds name no school
+        free |= {"30000", "30001", "48000", "48001", "75000", "75001", "110000", "110001"}
     forms = [_row_forms(r) for r in rows]
     problems = []
     for sentence in _SENTENCE_RE.split(summary.strip()):
