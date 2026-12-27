@@ -58,7 +58,7 @@ SOURCES = [
     ("American Community Survey", "U.S. Census Bureau", "https://www.census.gov/programs-surveys/acs/data/summary-file.html",
      "The community around each campus", "2020-2024", ("area_demographics",)),
     ("Higher Education Research and Development Survey", "National Science Foundation",
-     "https://ncses.nsf.gov/surveys/higher-education-research-development", "Research spending", "FY2024",
+     "https://ncses.nsf.gov/surveys/higher-education-research-development", "Research spending", "FY2025",
      ("research_spending",)),
     ("GI Bill Comparison Tool", "U.S. Department of Veterans Affairs",
      "https://www.va.gov/education/gi-bill-comparison-tool/", "GI Bill benefits and veteran students",
