@@ -18,9 +18,10 @@ def stripe_price(monkeypatch):
     monkeypatch.setenv("STRIPE_PRICE_ID", "price_pro")
     for name in ("APP_URL", "RENDER"):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setattr(billing, "_price_id", None)
-    monkeypatch.setattr(billing, "_price_info", {})
-    monkeypatch.setattr(billing, "_price_retry_at", 0.0)
+    for name in ("STRIPE_PRO_MONTHLY_PRICE_ID", "STRIPE_PRO_YEARLY_PRICE_ID", "STRIPE_PROFESSIONAL_MONTHLY_PRICE_ID",
+                 "STRIPE_PROFESSIONAL_YEARLY_PRICE_ID"):
+        monkeypatch.delenv(name, raising=False)
+    billing.reset_cache()
     calls = []
 
     def retrieve(price_id):

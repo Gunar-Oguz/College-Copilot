@@ -94,6 +94,9 @@ CREATE TABLE IF NOT EXISTS user_plans (
     updated_at TIMESTAMP DEFAULT NOW()
 );
 ALTER TABLE user_plans ADD COLUMN IF NOT EXISTS current_period_start TIMESTAMP;
+-- 'month' or 'year' (from the subscription's Stripe price) and the end of a Stripe free trial, for the billing menu.
+ALTER TABLE user_plans ADD COLUMN IF NOT EXISTS billing_interval TEXT;
+ALTER TABLE user_plans ADD COLUMN IF NOT EXISTS trial_end TIMESTAMP;
 
 CREATE TABLE IF NOT EXISTS usage_tracking (
     user_id TEXT NOT NULL,
@@ -150,7 +153,9 @@ def next_daily_reset(now: datetime | None = None) -> datetime:
 # ---------- Plans ----------
 
 def get_plan(user_id: str | None) -> dict:
-    """{'plan': 'free'|'pro'|'professional', 'status', 'current_period_end', 'cancel_at_period_end', 'has_billing'}."""
+    """{'plan': 'free'|'pro'|'professional', 'status', 'current_period_end', 'cancel_at_period_end', 'has_billing',
+    'interval' ('month'/'year' or None), 'trial_end', 'subscribed_plan' (the plan of the stored subscription, live
+    or not: what the billing menu names when a payment failed)}."""
     row = None
     if user_id:
         rows = execute_sql("SELECT * FROM user_plans WHERE user_id = %s", (user_id,))
@@ -163,6 +168,9 @@ def get_plan(user_id: str | None) -> dict:
         "current_period_end": row["current_period_end"] if row else None,
         "cancel_at_period_end": bool(row and row["cancel_at_period_end"]),
         "has_billing": bool(row and row["stripe_customer_id"]),
+        "interval": row.get("billing_interval") if row else None,
+        "trial_end": row.get("trial_end") if row else None,
+        "subscribed_plan": row["plan"] if row and row.get("stripe_subscription_id") else None,
     }
 
 
@@ -245,15 +253,21 @@ def user_for_customer(customer_id: str) -> str | None:
 
 def save_subscription(user_id: str, customer_id: str | None, subscription_id: str, status: str,
                       period_end: datetime | None, cancel_at_period_end: bool,
-                      period_start: datetime | None = None, paid_plan: str = "pro") -> None:
-    """paid_plan: which paid plan the subscription is for ('pro' or 'professional'; billing reads it from the price)."""
+                      period_start: datetime | None = None, paid_plan: str = "pro", interval: str | None = None,
+                      trial_end: datetime | None = None) -> None:
+    """paid_plan: which paid plan the subscription is for ('pro' or 'professional'; billing reads it from the price).
+
+    The plan column keeps the paid plan while Stripe is retrying a payment (past_due), so the billing menu can say
+    "your Pro payment failed"; get_plan() decides from the status and the grace period whether it is live. Every
+    other status (canceled, unpaid, incomplete, incomplete_expired, paused) is stored as 'free'."""
     paid_plan = paid_plan if paid_plan in PAID_PLANS else "pro"
     plan = paid_plan if status in PRO_STATUSES else "free"
+    interval = interval if interval in ("month", "year") else None
     execute_write(
         """
         INSERT INTO user_plans (user_id, plan, stripe_customer_id, stripe_subscription_id, current_period_end,
-                                status, cancel_at_period_end, current_period_start)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                                status, cancel_at_period_end, current_period_start, billing_interval, trial_end)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         ON CONFLICT (user_id) DO UPDATE SET
             plan = EXCLUDED.plan,
             stripe_customer_id = COALESCE(EXCLUDED.stripe_customer_id, user_plans.stripe_customer_id),
@@ -262,9 +276,12 @@ def save_subscription(user_id: str, customer_id: str | None, subscription_id: st
             status = EXCLUDED.status,
             cancel_at_period_end = EXCLUDED.cancel_at_period_end,
             current_period_start = EXCLUDED.current_period_start,
+            billing_interval = EXCLUDED.billing_interval,
+            trial_end = EXCLUDED.trial_end,
             updated_at = NOW()
         """,
-        (user_id, plan, customer_id, subscription_id, period_end, status, cancel_at_period_end, period_start),
+        (user_id, plan, customer_id, subscription_id, period_end, status, cancel_at_period_end, period_start,
+         interval, trial_end),
     )
 
 

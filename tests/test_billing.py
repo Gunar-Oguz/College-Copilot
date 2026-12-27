@@ -265,10 +265,12 @@ class FakeStripe:
 def stripe_env(monkeypatch):
     monkeypatch.setenv("STRIPE_SECRET_KEY", "sk_test_dummy")
     monkeypatch.setenv("STRIPE_WEBHOOK_SECRET", WEBHOOK_SECRET)
-    for name in ("APP_URL", "RENDER", "STRIPE_PRICE_ID"):
+    for name in ("APP_URL", "RENDER", "STRIPE_PRICE_ID", "STRIPE_PRO_MONTHLY_PRICE_ID", "STRIPE_PRO_YEARLY_PRICE_ID",
+                 "STRIPE_PROFESSIONAL_MONTHLY_PRICE_ID", "STRIPE_PROFESSIONAL_YEARLY_PRICE_ID",
+                 "STRIPE_PROFESSIONAL_PRICE_IDS", "STRIPE_AUTOMATIC_TAX", "STRIPE_PORTAL_CONFIGURATION_ID"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(billing, "_client", None)
-    monkeypatch.setattr(billing, "_price_id", None)
+    billing.reset_cache()
     plans.save_customer("test-bill-free", "cus_test-bill-free")
 
 
@@ -374,7 +376,8 @@ def test_checkout_session_parameters(client, fake_stripe):
     assert params["customer"] == "cus_new" and plans.customer_id_for("test-bill-free") == "cus_new"
     assert 30 * 60 <= params["expires_at"] - before <= 41 * 60
     window = int(before // billing.CHECKOUT_WINDOW)
-    assert options["idempotency_key"] in (f"checkout-test-bill-free-{window}", f"checkout-test-bill-free-{window + 1}")
+    assert options["idempotency_key"] in (f"checkout-test-bill-free-pro-month-{window}",
+                                          f"checkout-test-bill-free-pro-month-{window + 1}")
     # Pro users can't buy a second subscription.
     assert client.post("/api/create-checkout-session", headers=auth("tok-pro")).status_code == 400
 
@@ -383,7 +386,7 @@ def test_second_checkout_blocked_when_stripe_has_a_live_subscription(client, fak
     # Our database still says Free (the webhook hasn't arrived), but Stripe already has the subscription.
     fake_stripe.subs["cus_test-bill-free"] = [_sub("sub_paid", "active")]
     response = client.post("/api/create-checkout-session", headers=auth("tok-free"))
-    assert response.status_code == 400 and response.json()["detail"] == "You are already on Pro."
+    assert response.status_code == 400 and response.json()["detail"].startswith("You are already on Pro.")
     assert not fake_stripe.called("checkout")
     assert plans.get_plan("test-bill-free")["plan"] == "pro"
 

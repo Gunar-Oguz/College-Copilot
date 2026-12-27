@@ -1043,8 +1043,36 @@ def subscription(http: Request, sync: bool = False, authorization: str | None = 
     return {**plan, "limits": limits, "questions_today": used, "questions_this_month": month,
             "questions_reset_at": plans.next_daily_reset().isoformat(), "signed_in": bool(user_id),
             "payments_enabled": billing.configured(), "plans": plans.plan_catalog(),
-            # The price the upgrade screens show: the Stripe price checkout charges (billing.display_price).
-            "pro_price": billing.display_price(), "workspace": _workspace_summary(user_id)}
+            # The prices the pages show: the Stripe prices checkout charges (billing.display_prices).
+            "prices": billing.display_prices(), "pro_price": billing.display_price(),
+            # Only adults (the sign-up age answer "18 or older") can buy a plan; None for visitors.
+            "can_purchase": _is_adult(authorization) if user_id else None,
+            "professional_trial": billing.trial_preview(user_id), "workspace": _workspace_summary(user_id)}
+
+
+MINOR_PURCHASE_MESSAGE = ("Paid plans can only be bought by an adult. Ask a parent or guardian to sign up with their "
+                          "own account and choose a plan; everything on the Free plan keeps working for you.")
+
+
+def _is_adult(authorization: str | None) -> bool:
+    """The account answered the sign-up age question with 18 or older (a record of their answer, not proof)."""
+    token = (authorization or "").removeprefix("Bearer ").strip()
+    try:
+        meta = user_data.get_user(token).get("user_metadata") or {}
+    except user_data.AuthError:
+        return False
+    return meta.get("age_group") == "18_plus"
+
+
+class CheckoutRequest(BaseModel):
+    plan: Literal["pro", "professional"] = "pro"
+    interval: Literal["month", "year"] = "month"
+
+
+class PortalRequest(BaseModel):
+    """Optional: open the portal on confirming a switch to this plan and interval."""
+    plan: Literal["pro", "professional"] | None = None
+    interval: Literal["month", "year"] | None = None
 
 
 def _workspace_summary(user_id: str | None) -> dict | None:
@@ -1061,18 +1089,28 @@ def _workspace_summary(user_id: str | None) -> dict | None:
 
 
 @app.post("/api/create-checkout-session")
-def create_checkout_session(http: Request, authorization: str | None = Header(default=None)):
+def create_checkout_session(http: Request, checkout: CheckoutRequest | None = None,
+                            authorization: str | None = Header(default=None)):
+    """Stripe Checkout for a plan and interval (default Pro monthly). Adults only."""
     _rate_limit(http, "billing")
     token = (authorization or "").removeprefix("Bearer ").strip()
     user_id = _user_id(authorization)
+    if not _is_adult(authorization):
+        raise HTTPException(status_code=403, detail={"message": MINOR_PURCHASE_MESSAGE, "minor": True})
+    checkout = checkout or CheckoutRequest()
     email = user_data.get_user(token).get("email")
-    return {"url": _billing_call(billing.create_checkout_session, user_id, email, _origin(http))}
+    return {"url": _billing_call(billing.create_checkout_session, user_id, email, _origin(http),
+                                 checkout.plan, checkout.interval)}
 
 
 @app.post("/api/billing-portal")
-def billing_portal(http: Request, authorization: str | None = Header(default=None)):
+def billing_portal(http: Request, portal: PortalRequest | None = None,
+                   authorization: str | None = Header(default=None)):
+    """Stripe Customer Portal (card, invoices, switch plan or period, cancel)."""
     _rate_limit(http, "billing")
-    return {"url": _billing_call(billing.create_portal_session, _user_id(authorization), _origin(http))}
+    portal = portal or PortalRequest()
+    return {"url": _billing_call(billing.create_portal_session, _user_id(authorization), _origin(http),
+                                 portal.plan, portal.interval)}
 
 
 @app.delete("/me/account")
@@ -1098,6 +1136,7 @@ def cancel_subscription(authorization: str | None = Header(default=None)):
 
 
 @app.post("/api/webhook")
+@app.post("/stripe/webhook")  # same handler; either URL works as the Stripe webhook endpoint
 async def stripe_webhook(http: Request):
     payload = await http.body()
     try:

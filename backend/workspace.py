@@ -7,8 +7,10 @@ Who can use it
   - Professional plan: user_plans.plan = 'professional' with a live status (plans.status_is_pro: active,
     trialing, or past_due within the grace period). The billing code owns that row; this module only reads it.
   - The 14-day workspace trial: one per account, adults only (checked by the endpoint), stored in
-    user_workspace.trial_started_at / trial_ends_at. Stripe is not involved; when the paid Professional
-    checkout exists, its own Stripe trial simply shows up as plan 'professional' with status 'trialing'.
+    user_workspace.trial_started_at / trial_ends_at. The paid Professional checkout (billing.py) shows up as
+    plan 'professional' with status 'trialing' or 'active'. No double trials: a Stripe trial is recorded here too
+    (record_stripe_trial), so it uses up the in-app trial, and checkout gives no new Stripe trial to an account
+    that already had one (an in-app trial still running carries over to its end date instead).
 
 Minimal data (privacy by design)
   A student folder holds a display name (first name or initials), graduation year and, optionally, SAT/ACT,
@@ -290,6 +292,31 @@ def start_trial(user_id: str, now: datetime | None = None) -> dict:
     """, (user_id, now, now + timedelta(days=TRIAL_DAYS)))
     audit(user_id, "trial_started")
     return access(user_id, now)
+
+
+def trial_state(user_id: str, now: datetime | None = None) -> dict:
+    """The account's free trial, for billing (no Stripe call): {"used": bool, "active": bool, "ends_at": datetime|None}.
+
+    One free trial per account, whether it started here (no card) or in Stripe Checkout (record_stripe_trial)."""
+    now = now or _now()
+    row = _workspace_row(user_id)
+    if not row or not row["trial_started_at"]:
+        return {"used": False, "active": False, "ends_at": None}
+    ends = row["trial_ends_at"]
+    return {"used": True, "active": bool(ends and ends > now), "ends_at": ends}
+
+
+def record_stripe_trial(user_id: str, started_at: datetime, ends_at: datetime | None) -> None:
+    """A Stripe subscription with a free trial counts as this account's one trial (written by billing webhooks).
+
+    Only fills an empty trial record: an earlier in-app trial keeps its own dates."""
+    _run(user_id, """
+        INSERT INTO user_workspace (user_id, trial_started_at, trial_ends_at, last_access_on)
+        VALUES (%s, %s, %s, CURRENT_DATE)
+        ON CONFLICT (user_id) DO UPDATE SET trial_started_at = EXCLUDED.trial_started_at,
+            trial_ends_at = EXCLUDED.trial_ends_at
+        WHERE user_workspace.trial_started_at IS NULL
+    """, (user_id, started_at, ends_at or started_at))
 
 
 # ---------- Validation (minimal data) ----------
