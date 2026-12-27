@@ -6,6 +6,8 @@ source tables (IPEDS, Clery, CollegeCopilot Score, deadlines, reviews, photos).
 """
 
 import logging
+import re
+import unicodedata
 
 import federal_oversight
 from database import backend, execute_sql, get_data_sources, get_latest_year, table_exists
@@ -21,6 +23,22 @@ CREDENTIAL_LABELS = {
     5: "Master's", 6: "Doctoral", 7: "Professional", 8: "Graduate certificates",
 }
 OWNERSHIP = {1: "Public", 2: "Private nonprofit", 3: "Private for-profit"}
+
+
+def slugify(name: str | None) -> str:
+    """'University of California-Los Angeles' -> 'university-of-california-los-angeles' (ASCII, at most 80 chars)."""
+    spaced = "".join(" " if unicodedata.category(c)[0] in "PZS" and c != "&" else c for c in name or "")  # dashes too
+    text = unicodedata.normalize("NFKD", spaced).encode("ascii", "ignore").decode("ascii").lower()
+    text = text.replace("&", " and ")
+    slug = re.sub(r"[^a-z0-9]+", "-", text).strip("-")
+    if len(slug) > 80:
+        slug = slug[:80].rsplit("-", 1)[0]
+    return slug or "college"
+
+
+def school_path(unitid: int, name: str | None) -> str:
+    """The one canonical path of a school page."""
+    return f"/school/{int(unitid)}/{slugify(name)}"
 
 
 def _reported(value):
@@ -98,7 +116,7 @@ def _shape(row: dict) -> dict:
         }
     return {
         "id": row["id"], "name": row["name"], "city": row["city"], "state": row["state"],
-        "type": OWNERSHIP.get(row["ownership"]), "website": _website(row), "url": f"/school/{row['id']}",
+        "type": OWNERSHIP.get(row["ownership"]), "website": _website(row), "url": school_path(row["id"], row["name"]),
         "locale": row["locale"], "carnegie": row["carnegie_basic"], "religious_affiliation": row["religious_affiliation"],  # noqa: E501
         "hbcu": row["hbcu"], "score": score,
         "stats": {

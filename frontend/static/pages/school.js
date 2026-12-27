@@ -1,5 +1,6 @@
 // school.html: page script (moved out of the HTML so the CSP needs no 'unsafe-inline').
-    const schoolId = Number(location.pathname.split("/").filter(Boolean).pop());
+    // /school/{id}/{slug} (the canonical URL) or /school/{id}
+    const schoolId = Number((location.pathname.match(/^\/school\/(\d+)/) || [])[1]);
     const root = document.getElementById("profile");
     let profile = null;
     let myReview = null;
@@ -260,6 +261,7 @@
       const facts = [p.locale ? ["Setting", p.locale] : null, p.carnegie ? ["Kind of school", p.carnegie] : null,
         p.religious_affiliation ? ["Religious affiliation", p.religious_affiliation] : null].filter(Boolean);
       return section("sec-overview", sectionHead("sec-overview", "Overview", "Who studies here and how big it is.")
+        + (p.summary ? '<p class="profile-summary">' + escapeHtml(p.summary) + "</p>" : "")
         + '<div class="stat-grid">'
         + tile("Students", show.int(s.students), "all levels")
         + tile("Undergraduates", show.int(s.undergraduates))
@@ -585,7 +587,7 @@ let fitCache = null;  // one AI analysis per page view, until the profile change
     // "College Scorecard 2024-25 (graduation, ...); IPEDS 2023-24 (...); ...; user reviews"
     
     function render() {
-      document.title = profile.name + " · CollegeCopilot";
+      if (!root.dataset.ssr) document.title = profile.name + " · CollegeCopilot";  // the server wrote a fuller title
       root.innerHTML = renderClosed(profile) + renderHero(profile) + renderGlance(profile) + renderNav()
         + '<div class="container profile-layout"><div class="profile-main">'
         + renderOversight(profile) + renderOverview(profile) + renderCost(profile) + renderAidGenerosity(profile) + renderAdmissions(profile) + renderCds(profile) + renderOutcomes(profile) + renderPseo(profile)
@@ -638,12 +640,18 @@ let fitCache = null;  // one AI analysis per page view, until the profile change
         const res = await fetch(`/api/school/${schoolId}`, {
           headers: session ? { Authorization: `Bearer ${session.access_token}` } : {},
         });
-        if (!res.ok) throw new Error(res.status === 404 ? "We couldn't find that school." : "Couldn't load this school.");
+        if (!res.ok) {
+          const err = new Error(res.status === 404 ? "We couldn't find that school." : "Couldn't load this school.");
+          err.status = res.status;
+          throw err;
+        }
         profile = await res.json();
         render();
         if (!loadAnnounced) announce("School loaded");
         loadAnnounced = true;
       } catch (err) {
+        // The server already drew the key facts: keep them when only the extra detail failed to load.
+        if (root.dataset.ssr && !profile && err.status !== 404) { announce("Some details couldn't load. Try again later."); return; }
         root.innerHTML = notFound(err.message);
         announce(err.message);
       }

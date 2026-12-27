@@ -144,3 +144,25 @@ All values must be HTML-escaped and come from the same data as the page; JSON-LD
 
 Owner tasks for SEO (in OWNER_LAUNCH_STEPS.md): verify the domain in Google Search Console and Bing Webmaster Tools,
 submit the sitemap, check "Pages" and "URL inspection" monthly.
+
+## 10. Implementation status (branch seo, 2026-12-27)
+
+| # | Status | Notes |
+|---|---|---|
+| 1 | done | robots.txt allows /api/school/ and /api/stats; blocks /api/, /admin, /me/, /workspace, /report/, /config, /chat?, /compare? |
+| 2 | done | canonical, og:url, og:site_name, absolute og:image, twitter title/description on /, /chat, /compare, /lists, /pricing, /privacy, /terms (backend/main.py `_seo_head`) |
+| 3 | done, off | `CANONICAL_HOST_REDIRECT=1` + `APP_URL` on the custom domain turns on the 301 (skips /health*, /api/webhook, /stripe/webhook). Leave off until the domain is live |
+| 4 | done | backend/school_seo.py renders hero, at a glance, overview + code-written summary, cost and net price by income, admissions, outcomes, deadlines, sources and the score into the HTML; school.js draws the full profile over it. Canonical URL /school/{id}/{slug}; /school/{id} and wrong slugs 301 there. Cache-Control public 1 h; in-process LRU cache (one profile build per school per hour, ~1 ms cached) |
+| 5 | done | JSON-LD CollegeOrUniversity + WebPage(about) + BreadcrumbList; data year in the description; no review/rating markup |
+| 6 | done | /sitemap.xml index -> /sitemaps/pages.xml + /sitemaps/schools-N.xml (canonical slug URLs, lastmod = newest data_sources load) |
+| 7 | done | /lists indexable |
+| 8 | done | Organization + WebSite JSON-LD on /; description 148 chars |
+| 9 | done | section 3 titles; compare description no longer says "up to 3"; pricing description shortened to 150 chars |
+| 10 | skipped | /for-consultants needs designed marketing copy and demo-data screenshots: designer + owner task |
+| 11 | done | /static URLs get ?v=<content hash> when pages are served; versioned files cached 1 year immutable, bare URLs 10 min |
+| 12 | partly | preconnect to jsDelivr; campus photo preloaded on school pages. `defer` skipped: all scripts already sit at the end of <body> (no gain) and the landing redirect script must stay blocking |
+| 13 | done | tests/test_seo.py (26 tests, pass without a database) + updated tests/test_launch.py |
+
+X-Robots-Tag noindex is also sent on /me/, /admin, /report/, /workspace, /api/ and /config responses.
+Mobile check (390 px, slow 4G + 4x CPU, headless Chrome): landing LCP 1.2 s, pricing 1.3 s, school page FCP 1.7 s,
+LCP 2.9-3.6 s (the Wikimedia campus photo), CLS 0, no long tasks, no console errors or CSP violations.

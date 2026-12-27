@@ -98,9 +98,10 @@ def test_admin_needs_a_token_when_reached_through_a_proxy(client, monkeypatch):
 
 def test_school_page_has_school_title_and_description(client):
     page = client.get(f"/school/{UCLA}")
-    assert page.status_code == 200
-    assert "<title>University of California-Los Angeles (Los Angeles, CA) · CollegeCopilot</title>" in page.text
+    assert page.status_code == 200 and page.url.path == f"/school/{UCLA}/university-of-california-los-angeles"
+    assert "<title>University of California-Los Angeles (CA) · CollegeCopilot</title>" in page.text
     assert page.text.count('name="description"') == 1
+    assert "University of California-Los Angeles" in page.text.split('id="school-name"')[1][:80]  # drawn on the server
 
 
 def test_unknown_school_and_broken_links_get_the_404_page(client):
@@ -114,7 +115,9 @@ def test_unknown_school_and_broken_links_get_the_404_page(client):
 def test_sitemap_and_robots(client):
     sitemap = client.get("/sitemap.xml")
     assert sitemap.status_code == 200 and sitemap.headers["content-type"].startswith("application/xml")
-    assert "/pricing</loc>" in sitemap.text and f"/school/{UCLA}</loc>" in sitemap.text
+    assert "/sitemaps/pages.xml</loc>" in sitemap.text and "/sitemaps/schools-1.xml</loc>" in sitemap.text
+    assert "/pricing</loc>" in client.get("/sitemaps/pages.xml").text
+    assert f"/school/{UCLA}/university-of-california-los-angeles</loc>" in client.get("/sitemaps/schools-1.xml").text
     robots = client.get("/robots.txt").text
     assert "Disallow: /admin" in robots and "Sitemap: " in robots
 

@@ -11,6 +11,7 @@
   <meta property="og:image" content="/static/og-image.png">
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary_large_image">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="/static/common.css">
   <link rel="stylesheet" href="/static/school.css">
   <link rel="stylesheet" href="/static/product.css">
@@ -36,12 +37,12 @@
 
   <div class="sr-only" id="sr-status" role="status" aria-live="polite"></div>
   <main class="profile-page" id="profile" tabindex="-1">
-    <div class="container profile-loading" aria-hidden="true">
+    <!--school-profile--><div class="container profile-loading" aria-hidden="true">
       <span class="skeleton-block sk-hero"></span>
       <div class="sk-glance"><span class="skeleton-block"></span><span class="skeleton-block"></span><span class="skeleton-block"></span><span class="skeleton-block"></span></div>
       <span class="skeleton-block sk-card"></span>
     </div>
-    <p class="sr-only">Loading school…</p>
+    <p class="sr-only">Loading school…</p><!--/school-profile-->
   </main>
 
   <!--#include site-footer-->
