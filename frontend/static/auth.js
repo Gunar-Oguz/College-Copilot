@@ -389,6 +389,8 @@ function planPrice(planName, interval) {
   const price = plan.prices?.[planName]?.[interval];
   if (price && price.amount_cents != null) return price;
   if (planName === "pro" && interval === "month" && plan.pro_price?.amount_cents != null) return plan.pro_price;
+  // data-price="professional.founding": the founding offer /api/subscription reports (null when not offered).
+  if (planName === "professional" && interval === "founding" && plan.founding?.amount_cents != null) return plan.founding;
   return null;
 }
 
@@ -671,7 +673,7 @@ function updatePlanUI() {
   document.body.classList.toggle("is-pro", isPro());
   // "Upgrade" button in the header (not on the landing or pricing pages).
   const account = document.querySelector("header .header-inner > .account");
-  const skip = ["/", "/pricing", "/for-consultants"].includes(location.pathname);
+  const skip = ["/", "/pricing", "/for-consultants", "/for-families"].includes(location.pathname);
   if (account && !skip && !document.getElementById("upgrade-btn")) {
     account.insertAdjacentHTML("afterbegin",
       `<a class="header-btn upgrade-btn" id="upgrade-btn" href="/pricing" aria-label="Upgrade to Pro"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/></svg><span class="btn-label">Upgrade</span></a>`);

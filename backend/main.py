@@ -2002,6 +2002,13 @@ def consultants_page(http: Request):
     return HTMLResponse(help_page.fill_numbers(response.body.decode("utf-8")))
 
 
+@app.get("/for-families")
+def families_page(http: Request):
+    """Marketing page for students and parents: cost at your income, compare, lists, deadlines, warnings."""
+    response = _page("for-families.html", http, "/for-families")
+    return HTMLResponse(help_page.fill_numbers(response.body.decode("utf-8")))
+
+
 @app.get("/workspace")
 def workspace_page():
     return _page("workspace.html")
@@ -2025,7 +2032,8 @@ def privacy_page(http: Request):
 @app.api_route("/", methods=["GET", "HEAD"])
 def home(http: Request):
     """Landing page; it forwards signed-in visitors to /chat in the browser."""
-    return _page("landing.html", http, "/", school_seo.site_json_ld(_base_url(http), os.getenv("SUPPORT_EMAIL")))
+    response = _page("landing.html", http, "/", school_seo.site_json_ld(_base_url(http), os.getenv("SUPPORT_EMAIL")))
+    return HTMLResponse(help_page.fill_numbers(response.body.decode("utf-8")))
 
 
 @app.get("/chat")
@@ -2059,7 +2067,8 @@ def robots(http: Request):
     return ROBOTS_TXT.format(base=_base_url(http))
 
 
-SITEMAP_PAGES = ["/", "/chat", "/compare", "/lists", "/pricing", "/for-consultants", "/help", "/privacy", "/terms"]
+SITEMAP_PAGES = ["/", "/chat", "/compare", "/lists", "/pricing", "/for-families", "/for-consultants", "/help",
+                 "/privacy", "/terms"]
 SITEMAP_SCHOOLS_PER_FILE = 45000  # under the 50,000-URL limit
 SITEMAP_HEADERS = {"Cache-Control": "public, max-age=86400"}
 SITEMAP_NS = "http://www.sitemaps.org/schemas/sitemap/0.9"
@@ -2152,4 +2161,8 @@ def site_stats():
         "(SELECT count(*) FROM school_deadlines) AS deadlines, "
         "(SELECT count(DISTINCT unitid) FROM school_deadlines) AS deadline_schools"
     )[0]
+    try:  # colleges with a checked Common Data Set; left out where that table isn't loaded
+        counts["cds_colleges"] = execute_sql("SELECT count(DISTINCT school_id) AS n FROM cds_admissions")[0]["n"]
+    except Exception:  # noqa: BLE001
+        pass
     return counts

@@ -70,7 +70,7 @@ Sitemap: {APP_URL}/sitemap.xml
 
 **Sitemap:** limits are 50,000 URLs / 50 MB per file; use a sitemap index so schools can grow.
 - `/sitemap.xml` → index listing `/sitemaps/pages.xml` and `/sitemaps/schools-1.xml`.
-- `pages.xml`: `/`, `/chat`, `/compare`, `/lists`, `/pricing`, `/for-consultants`, `/privacy`, `/terms`.
+- `pages.xml`: `/`, `/chat`, `/compare`, `/lists`, `/pricing`, `/for-families`, `/for-consultants`, `/help`, `/privacy`, `/terms`.
 - `schools-1.xml`: the 3,060 scored schools (keep excluding closed schools), each with `<lastmod>` = date of the last data refresh
   (`data_sources` latest load date). Don't add the other ~3,200 tiny/non-degree schools until their pages have enough data.
 - Always build URLs from `APP_URL` (custom domain), never the request host.

@@ -36,7 +36,7 @@ def client(monkeypatch):
     help_page._cache.clear()
 
 
-@pytest.mark.parametrize("path", ["/help", "/for-consultants"])
+@pytest.mark.parametrize("path", ["/help", "/for-consultants", "/for-families"])
 def test_content_pages_are_indexable_with_canonical_and_short_meta(client, path):
     res = client.get(path)
     assert res.status_code == 200
@@ -52,7 +52,7 @@ def test_content_pages_are_indexable_with_canonical_and_short_meta(client, path)
 
 def test_sitemap_lists_the_content_pages(client):
     pages = client.get("/sitemaps/pages.xml").text
-    for path in ("/help", "/for-consultants"):
+    for path in ("/help", "/for-consultants", "/for-families"):
         assert f"<loc>https://collegecopilot.example{path}</loc>" in pages
 
 
@@ -108,6 +108,7 @@ def test_consultant_page_is_honest():
         assert claim not in lowered, claim
     assert "Review your own obligations (for example FERPA, COPPA" in text
     assert '<span data-price="professional.month">$49</span>' in text and 'href="/workspace"' in text
+    assert '<span data-price="professional.founding">$39</span>' in text and "first 50 consultants" in text
 
 
 def test_consultant_page_numbers_and_screenshots(client):
@@ -127,3 +128,22 @@ def test_help_page_is_an_app_page_and_links_are_natural():
     assert 'href="/for-consultants"' in (FRONTEND / "workspace.html").read_text()
     landing = (FRONTEND / "landing.html").read_text()
     assert 'href="/for-consultants"' in landing and 'href="/help"' in landing
+
+
+def test_home_and_family_pages_are_honest_and_show_both_audiences(client):
+    for path in ("/", "/for-families"):
+        text = client.get(path).text
+        lowered = text.lower()
+        for claim in ("testimonial", "trusted by", "#1", "% chance of getting in", "compliant", "copilot score"):
+            assert claim not in lowered, (path, claim)
+        assert 'data-plan-value="free.daily_questions"' in text and "data-pro-price" in text
+        assert f'<span data-plan-value="free.compare_schools">{plans.FREE_COMPARE_SCHOOLS}</span>' in text
+        assert 'class="plan-tag beta"' in text  # the list builder keeps its Beta label
+        assert "/static/pages/landing-2.js" in text and "<script>" not in text  # no inline scripts (CSP)
+    home = client.get("/").text
+    for anchor in ('id="families"', 'id="consultants"', 'href="/for-families"', 'href="/for-consultants"',
+                   'href="/workspace"', 'data-stat="cds_colleges"', '<span data-fact="trial-days">14</span>'):
+        assert anchor in home, anchor
+    for image in re.findall(r'(?:src|srcset)="(/static/img/[^"?]+)', home):
+        assert (FRONTEND / image.removeprefix("/")).exists(), image
+    assert 'loading="lazy"' in home  # the only screenshot on the home page waits until it is near
