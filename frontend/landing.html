@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>CollegeCopilot · College answers you can check</title>
+  <title>CollegeCopilot: College answers you can check</title>
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#f7f5f0" media="(prefers-color-scheme: light)">
@@ -11,9 +11,9 @@
   <meta property="og:image" content="/static/og-image.png">
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="description" content="Ask about 6,273 U.S. colleges in plain English: cost at your income, admissions, outcomes and deadlines, with the official source on every number.">
-  <meta property="og:title" content="CollegeCopilot · College answers you can check">
-  <meta property="og:description" content="Every college number with its official source and year attached. No ads. No college pays us. We never sell student data.">
+  <meta name="description" content="Cost at your income, admissions, outcomes and deadlines for 6,000+ U.S. colleges, each number with its official source. Free for families.">
+  <meta property="og:title" content="CollegeCopilot: College answers you can check">
+  <meta property="og:description" content="Every college number with its official source and year. For families, and for the counselors and consultants who advise them. No ads. No college pays us.">
   <script src="/static/pages/landing-1.js"></script>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="/static/common.css">
@@ -29,10 +29,10 @@
       </a>
       <nav class="site-nav" id="site-nav" aria-label="Main">
         <a href="#features">What it does</a>
-        <a href="#audiences">Who it helps</a>
-        <a href="#data">How we check</a>
+        <a href="#families">Families</a>
+        <a href="#consultants">Consultants</a>
+        <a href="#trust">How we check</a>
         <a href="#pricing">Pricing</a>
-        <a href="#faq">FAQ</a>
         <a class="btn nav-cta" href="/chat">Open the app</a>
       </nav>
       <div class="account">
@@ -52,8 +52,7 @@
             <li>No ads</li><li>No college pays us</li><li>We never sell student data</li>
           </ul>
           <h1 class="display" id="hero-title">College answers <em>you can check.</em></h1>
-          <p class="lead">Ask about any of <span data-stat="schools">6,273</span> U.S. colleges in plain English. Cost at your income, admissions, outcomes, deadlines and financial health,
-            each number with its official source and year attached.</p>
+          <p class="lead">Cost at your income, admissions, outcomes and deadlines for <span data-stat="schools">6,273</span> U.S. colleges, each number with its official source and year. For families, and for the counselors who advise them.</p>
           <form class="hero-ask" action="/chat" method="get" role="search">
             <span class="ask-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
             <label for="hero-q" class="sr-only">Ask a question about any U.S. college</label>
@@ -67,6 +66,20 @@
             <a class="chip" href="/chat?q=Compare%20UCLA%20and%20UC%20Berkeley%20on%20cost%20and%20outcomes">Compare UCLA and UC Berkeley</a>
             <a class="chip" href="/chat?q=Test-optional%20colleges%20in%20Ohio">Test-optional colleges in Ohio</a>
           </div>
+          <nav class="doors" aria-label="Choose your path">
+            <a class="door" href="#families">
+              <span class="icon-tile accent"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg></span>
+              <span class="door-who">Students and parents</span>
+              <span class="door-title">See what you get <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+              <span class="door-sub">Ask, compare, see real cost. Free, no card.</span>
+            </a>
+            <a class="door pro-door" href="#consultants">
+              <span class="icon-tile"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M17.5 14.6A6.5 6.5 0 0 1 21.5 20"/></svg></span>
+              <span class="door-who">Counselors and consultants</span>
+              <span class="door-title">See the workspace <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+              <span class="door-sub"><span data-fact="trial-days">14</span>-day free trial, no card.</span>
+            </a>
+          </nav>
           <ul class="trust-line" aria-label="Why people trust it">
             <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Free to start, no credit card</li>
             <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Official public data</li>
@@ -91,23 +104,17 @@
                 </div>
                 <div class="p-block-title">Net price by family income, per year</div>
                 <div class="rank-bars">
-                  <div class="rank-row"><span class="rank-name">Under $30k</span><div class="rank-track"><div class="rank-fill" style="width:18.8%"></div></div><span class="rank-value">$5,579</span></div>
-                  <div class="rank-row"><span class="rank-name">$30k–48k</span><div class="rank-track"><div class="rank-fill" style="width:22.5%"></div></div><span class="rank-value">$6,682</span></div>
-                  <div class="rank-row"><span class="rank-name">$48k–75k</span><div class="rank-track"><div class="rank-fill" style="width:33.1%"></div></div><span class="rank-value">$9,811</span></div>
-                  <div class="rank-row"><span class="rank-name">$75k–110k</span><div class="rank-track"><div class="rank-fill" style="width:47.6%"></div></div><span class="rank-value">$14,142</span></div>
-                  <div class="rank-row"><span class="rank-name">Over $110k</span><div class="rank-track"><div class="rank-fill" style="width:100%"></div></div><span class="rank-value">$29,682</span></div>
+                  <div class="rank-row"><span class="rank-name">Under $30k</span><div class="rank-track"><div class="rank-fill w19"></div></div><span class="rank-value">$5,579</span></div>
+                  <div class="rank-row"><span class="rank-name">$30k–48k</span><div class="rank-track"><div class="rank-fill w23"></div></div><span class="rank-value">$6,682</span></div>
+                  <div class="rank-row"><span class="rank-name">$48k–75k</span><div class="rank-track"><div class="rank-fill w33"></div></div><span class="rank-value">$9,811</span></div>
+                  <div class="rank-row"><span class="rank-name">$75k–110k</span><div class="rank-track"><div class="rank-fill w48"></div></div><span class="rank-value">$14,142</span></div>
+                  <div class="rank-row"><span class="rank-name">Over $110k</span><div class="rank-track"><div class="rank-fill w100"></div></div><span class="rank-value">$29,682</span></div>
                 </div>
-                <div class="p-foot">
-                  <span class="source-note"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6c0-1.1 3.6-2 8-2s8 .9 8 2-3.6 2-8 2-8-.9-8-2z"/><path d="M4 6v6c0 1.1 3.6 2 8 2s8-.9 8-2V6"/><path d="M4 12v6c0 1.1 3.6 2 8 2s8-.9 8-2v-6"/></svg> Source: U.S. Department of Education, College Scorecard, 2024-25</span>
-                  <span class="p-votes"><span><svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M7 11v9H4v-9zM7 11l4-7a2 2 0 0 1 3 2l-1 4h5.5a2 2 0 0 1 2 2.3l-1.2 6A2 2 0 0 1 17.3 20H7"/></svg></span><span><svg class="icon icon-sm" viewBox="0 0 24 24" style="transform:scaleY(-1)"><path d="M7 11v9H4v-9zM7 11l4-7a2 2 0 0 1 3 2l-1 4h5.5a2 2 0 0 1 2 2.3l-1.2 6A2 2 0 0 1 17.3 20H7"/></svg></span></span>
-                </div>
+                <div class="p-foot"><p class="source-note"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6c0-1.1 3.6-2 8-2s8 .9 8 2-3.6 2-8 2-8-.9-8-2z"/><path d="M4 6v6c0 1.1 3.6 2 8 2s8-.9 8-2V6"/><path d="M4 12v6c0 1.1 3.6 2 8 2s8-.9 8-2v-6"/></svg> Source: U.S. Department of Education, College Scorecard, 2024-25</p></div>
               </div>
             </div>
           </figure>
-          <div class="preview-float" aria-hidden="true">
-            <span class="icon-tile"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2 2 4-4"/></svg></span>
-            <span><b>Source and year on every number</b>Formatted by code from official data, never typed by the AI.</span>
-          </div>
+          <p class="preview-caption">A real answer from CollegeCopilot. The AI wrote the sentence; code set every number from the data.</p>
         </div>
       </div>
     </section>
@@ -117,410 +124,447 @@
         <div class="proof-item"><b data-stat="schools">6,273</b><span>U.S. colleges and universities, from federal data</span></div>
         <div class="proof-item"><b id="stat-deadlines">784</b><span>application deadlines for Fall 2027 entry</span></div>
         <div class="proof-item"><b data-stat="deadline_schools">410</b><span>colleges whose deadlines we read from their own pages</span></div>
+        <div class="proof-item"><b data-stat="cds_colleges">167</b><span>colleges' own Common Data Sets, checked two ways</span></div>
       </div>
       <p class="proof-note"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg> Counts come live from our database. Numbers are never written by the AI.</p>
     </section>
 
-    <section class="section" id="features" aria-labelledby="features-title">
+    <section class="hv-section" id="features" aria-labelledby="features-title">
       <div class="container">
-        <div class="section-head">
+        <div class="hv-head center">
           <span class="eyebrow">What it does</span>
           <h2 class="title-1" id="features-title">The research you do in forty tabs, in one place.</h2>
-          <p class="lead">Plain-English answers, full school profiles, side-by-side comparisons, and the cost and earnings numbers families ask about most. Free to use, with sources on screen.</p>
+          <p class="lead">Ask, research, decide, and for professionals, advise. Each tool shows which plan it's on.</p>
         </div>
-        <div class="bento">
-          <article class="tile span-4">
-            <span class="icon-tile"><svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M6 8l-3 6a3 3 0 0 0 6 0zM18 8l-3 6a3 3 0 0 0 6 0zM6 8h12M8 20h8"/></svg></span>
-            <h3>Compare schools side by side</h3>
-            <p>Up to <span data-plan-value="free.compare_schools">3</span> schools free (<span data-plan-value="pro.compare_schools">10</span> on Pro) on cost, graduation, earnings, safety and more, with the better value marked on each measure.</p>
-            <div class="tile-visual" aria-hidden="true">
-              <div class="table-scroll">
-                <table class="data-table">
-                  <thead role="rowgroup"><tr><th>Measure</th><th class="num">UC Berkeley</th><th class="num">UCLA</th></tr></thead>
-                  <tbody>
-                    <tr><td>Net price, income $48k–75k</td><td class="num best">$9,693<span class="badge positive">Best</span></td><td class="num">$9,811</td></tr>
-                    <tr><td>Graduation rate</td><td class="num best">92.9%<span class="badge positive">Best</span></td><td class="num">92.6%</td></tr>
-                    <tr><td>Median earnings after 10 years</td><td class="num best">$92,446<span class="badge positive">Best</span></td><td class="num">$82,511</td></tr>
-                    <tr><td>Acceptance rate</td><td class="num">11.0%</td><td class="num">9.0%</td></tr>
-                  </tbody>
-                </table>
-              </div>
-              <p class="source-note"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6c0-1.1 3.6-2 8-2s8 .9 8 2-3.6 2-8 2-8-.9-8-2z"/><path d="M4 6v6c0 1.1 3.6 2 8 2s8-.9 8-2V6"/><path d="M4 12v6c0 1.1 3.6 2 8 2s8-.9 8-2v-6"/></svg> College Scorecard, 2024-25</p>
-            </div>
-          </article>
-          <article class="tile span-2">
-            <span class="icon-tile accent"><svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg></span>
-            <h3>Ask in plain English</h3>
-            <p>"Cheapest public colleges in Ohio" or "Test-optional colleges in Texas with graduation rate above 60%". You get a short answer, tiles, charts and tables, and the source under every block.</p>
-            <div class="tile-visual mini-sources" aria-hidden="true">
-              <span><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>College Scorecard<small>2024-25</small></span>
-              <span><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>IPEDS admissions<small>NCES</small></span>
-              <span><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Gaps say "Not reported"<small>never a guess</small></span>
-            </div>
-          </article>
-          <article class="tile span-3">
-            <span class="icon-tile accent"><svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M14.8 9.2c-.5-.8-1.5-1.3-2.8-1.3-1.6 0-2.8.8-2.8 2s1.1 1.7 2.8 2.1 2.8 1 2.8 2.2-1.2 2-2.8 2c-1.4 0-2.5-.6-3-1.5M12 6.2v1.7M12 16.2v1.6"/></svg></span>
-            <h3>Cost at your family income</h3>
-            <p>The average price after grants for families like yours, not the sticker price. Save your income once and lists, profiles and reports use it.</p>
-            <div class="tile-visual">
-              <div class="stat-grid">
-                <div class="stat-tile"><span class="stat-label">Average net price</span><span class="stat-value">$24,402</span><span class="stat-context">all aided students</span></div>
-                <div class="stat-tile"><span class="stat-label">Income $48k–75k</span><span class="stat-value">$11,778</span><span class="stat-context">per year, after grants</span></div>
-              </div>
-              <p class="source-note"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6c0-1.1 3.6-2 8-2s8 .9 8 2-3.6 2-8 2-8-.9-8-2z"/><path d="M4 6v6c0 1.1 3.6 2 8 2s8-.9 8-2V6"/><path d="M4 12v6c0 1.1 3.6 2 8 2s8-.9 8-2v-6"/></svg> Boston University · College Scorecard, 2024-25</p>
-            </div>
-          </article>
-          <article class="tile span-3">
-            <span class="icon-tile"><svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg></span>
-            <h3>Earnings by major</h3>
-            <p>Ask what graduates of a specific major at a specific college earn four years after graduating, and what they borrowed.</p>
-            <div class="tile-visual">
-              <div class="rank-bars">
-                <div class="rank-row"><span class="rank-name" title="Computer and information sciences">Computer science</span><div class="rank-track"><div class="rank-fill" style="width:100%"></div></div><span class="rank-value">$216,722</span></div>
-                <div class="rank-row"><span class="rank-name">Economics</span><div class="rank-track"><div class="rank-fill" style="width:44%"></div></div><span class="rank-value">$95,440</span></div>
-                <div class="rank-row"><span class="rank-name">Psychology</span><div class="rank-track"><div class="rank-fill" style="width:28.2%"></div></div><span class="rank-value">$61,050</span></div>
-                <div class="rank-row"><span class="rank-name">English</span><div class="rank-track"><div class="rank-fill" style="width:25.5%"></div></div><span class="rank-value">$55,346</span></div>
-              </div>
-              <p class="source-note"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6c0-1.1 3.6-2 8-2s8 .9 8 2-3.6 2-8 2-8-.9-8-2z"/><path d="M4 6v6c0 1.1 3.6 2 8 2s8-.9 8-2V6"/><path d="M4 12v6c0 1.1 3.6 2 8 2s8-.9 8-2v-6"/></svg> UCLA, bachelor's degrees, median earnings 4 years after graduating · College Scorecard, 2024-25</p>
-            </div>
-          </article>
-          <article class="tile span-3">
-            <span class="icon-tile accent"><svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V10M19 21V10M9 21v-6h6v6M2.5 10 12 4l9.5 6z"/></svg></span>
-            <h3>A full profile for every school</h3>
-            <p>Everything public about a college on one page: admissions, cost by income, majors, earnings, campus safety, deadlines and federal oversight status. <span class="num" id="stat-ranked">3,060</span> colleges also get a CollegeCopilot Score, our own formula, not an official ranking.</p>
-            <div class="tile-visual profile-facts" aria-hidden="true">
-              <span><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Admissions</span><span><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Cost by income</span>
-              <span><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Majors and earnings</span><span><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Campus safety</span>
-              <span><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Deadlines</span><span><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Financial health</span>
-            </div>
-          </article>
-          <article class="tile span-3">
-            <span class="icon-tile"><svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 3 8l9 5 9-5z"/><path d="m3 13 9 5 9-5"/></svg></span>
-            <h3>Reach, match and safety lists</h3>
-            <p>From your scores, budget and home state. Clear rules, not a black box, with the reason for every school and no made-up "% chance".</p>
-            <div class="tile-visual groups" aria-hidden="true">
-              <div class="group"><i class="dot-reach"></i><b>Reach</b><small>Admit rate and scores above you</small></div>
-              <div class="group"><i class="dot-match"></i><b>Match</b><small>Your scores in their range</small></div>
-              <div class="group"><i class="dot-safety"></i><b>Safety</b><small>Likely admit, in budget</small></div>
-            </div>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <section class="section spotlight" id="cds" aria-labelledby="cds-title">
-      <div class="container spotlight-grid">
-        <div class="section-head">
-          <span class="eyebrow">From colleges' own reports</span>
-          <h2 class="title-1" id="cds-title">GPAs, Early Decision odds and aid generosity, straight from the college.</h2>
-          <p class="lead">Many colleges publish a Common Data Set each year. We read the ones on colleges' own websites and keep a number only when two separate reading methods agree and the totals match federal records.</p>
-          <ul class="spot-points">
-            <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span><b>Admitted-student GPA:</b> the high school GPA and class rank of the students who enrolled</span></li>
-            <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span><b>Early Decision and Early Action</b> applicants and admits, next to the overall rate</span></li>
-            <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span><b>Aid generosity:</b> the share of need a college says it meets, and its average need-based grant</span></li>
-          </ul>
-          <p class="callout note"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg> <span>This covers a subset: about 150 colleges that publish a Common Data Set and passed every check. For other colleges you see federal admissions data instead, and we say so.</span></p>
-        </div>
-        <figure class="cds-card" aria-labelledby="cds-card-title">
-          <figcaption class="cds-head">
-            <span class="cds-school" id="cds-card-title">Boston University</span>
-            <span class="badge outline">Common Data Set 2025-26</span>
-          </figcaption>
-          <div class="cds-compare">
-            <div><span class="stat-label">Early Decision admit rate</span><span class="cds-big">31.3%</span><span class="stat-context">2,165 of 6,907 applicants</span></div>
-            <div><span class="stat-label">Overall admit rate</span><span class="cds-big muted">12.8%</span><span class="stat-context">all first-year applicants</span></div>
+        <div class="cap-map">
+          <div class="cap-col reveal">
+            <h3><span class="icon-tile accent"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg></span>Ask</h3>
+            <p class="cap-sub">Plain English in, cited answers out.</p>
+            <ul class="cap-list">
+              <li><span class="cap-name">Questions about any college <span class="plan-tag free">Free</span></span><p>"Cheapest public colleges in Ohio with graduation above 60%": a short answer, tiles, a chart and a table, each with its source.</p></li>
+              <li><span class="cap-name">Earnings and debt by major <span class="plan-tag free">Free</span></span><p>What graduates of a specific major at a specific college earn and borrow.</p></li>
+              <li><span class="cap-name">Follow-up questions <span class="plan-tag free">Free</span></span><p>Narrow an answer ("only public", "under $20k") without starting over.</p></li>
+            </ul>
           </div>
-          <div class="stat-grid">
-            <div class="stat-tile"><span class="stat-label">Average high school GPA, entering class</span><span class="stat-value">3.86</span></div>
-            <div class="stat-tile"><span class="stat-label">Average share of need met</span><span class="stat-value">98.0%</span></div>
+          <div class="cap-col reveal">
+            <h3><span class="icon-tile"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V10M19 21V10M9 21v-6h6v6M2.5 10 12 4l9.5 6z"/></svg></span>Research</h3>
+            <p class="cap-sub">Everything public about a college.</p>
+            <ul class="cap-list">
+              <li><span class="cap-name">Full school profiles <span class="plan-tag free">Free</span></span><p>Admissions, cost by income, majors, outcomes, campus safety and deadlines on one page.</p></li>
+              <li><span class="cap-name">Cost at your income <span class="plan-tag free">Free</span></span><p>The average price after grants for families in your income range, not the sticker price.</p></li>
+              <li><span class="cap-name">GPA and Early Decision data <span class="plan-tag free">Free</span></span><p>From colleges' own Common Data Sets, for the <span data-stat="cds_colleges">167</span> colleges that passed our checks.</p></li>
+              <li><span class="cap-name">Financial-health warnings <span class="plan-tag free">Free</span></span><p>Federal cash monitoring, failing financial responsibility scores and closures, explained plainly.</p></li>
+              <li><span class="cap-name">Deadlines and state grants <span class="plan-tag free">Free</span></span><p>Fall 2027 deadlines from colleges' own pages, and major state grant programs from state agencies.</p></li>
+            </ul>
           </div>
-          <p class="source-note"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6c0-1.1 3.6-2 8-2s8 .9 8 2-3.6 2-8 2-8-.9-8-2z"/><path d="M4 6v6c0 1.1 3.6 2 8 2s8-.9 8-2V6"/><path d="M4 12v6c0 1.1 3.6 2 8 2s8-.9 8-2v-6"/></svg> Boston University, Common Data Set 2025-26, bu.edu</p>
-        </figure>
+          <div class="cap-col reveal">
+            <h3><span class="icon-tile accent"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M6 8l-3 6a3 3 0 0 0 6 0zM18 8l-3 6a3 3 0 0 0 6 0zM6 8h12M8 20h8"/></svg></span>Decide</h3>
+            <p class="cap-sub">Turn research into a list.</p>
+            <ul class="cap-list">
+              <li><span class="cap-name">Side-by-side compare <span class="plan-tag free">Free</span><span class="plan-tag pro">Pro</span></span><p>Up to <span data-plan-value="free.compare_schools">3</span> schools free, <span data-plan-value="pro.compare_schools">10</span> on Pro, with the stronger value marked on each line.</p></li>
+              <li><span class="cap-name">Reach, match and likely list <span class="plan-tag beta">Beta</span><span class="plan-tag free">Free</span></span><p>A balanced list from scores, major, budget and home state, with the reason for every school. No made-up "% chance".</p></li>
+              <li><span class="cap-name">My Schools and list health check <span class="plan-tag account">Free account</span></span><p>Flags lists with nothing affordable, no likely school, bunched deadlines, or a school under federal watch.</p></li>
+              <li><span class="cap-name">Family report link <span class="plan-tag account">Free account</span></span><p>A printable, cited page of your list to share. The link expires in <span data-fact="report-days">30</span> days.</p></li>
+              <li><span class="cap-name">Calendar, CSV and checklists <span class="plan-tag pro">Pro</span></span><p>Deadlines on your phone (.ics), your list in a spreadsheet, a checklist for each application.</p></li>
+            </ul>
+          </div>
+          <div class="cap-col advise reveal">
+            <h3><span class="icon-tile"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg></span>Advise</h3>
+            <p class="cap-sub">For independent consultants.</p>
+            <ul class="cap-list">
+              <li><span class="cap-name">Student folders <span class="plan-tag professional">Professional</span></span><p>One private, encrypted folder per student, with a first name or initials only.</p></li>
+              <li><span class="cap-name">Caseload dashboard <span class="plan-tag professional">Professional</span></span><p>Every deadline and list warning across all your students, sortable and searchable.</p></li>
+              <li><span class="cap-name">Health check per student <span class="plan-tag professional">Professional</span></span><p>Each student's list checked for cost, balance, deadlines and federal warnings.</p></li>
+              <li><span class="cap-name">One-click family reports <span class="plan-tag professional">Professional</span></span><p>A cited report for each family. Never the student's name.</p></li>
+            </ul>
+          </div>
+        </div>
+        <p class="cap-legend"><span><span class="plan-tag free">Free</span> no account needed</span><span><span class="plan-tag account">Free account</span> sign up free</span><span><span class="plan-tag pro">Pro</span> paid plan for families</span><span><span class="plan-tag professional">Professional</span> for consultants</span></p>
       </div>
     </section>
 
-    <section class="section audiences-section" id="audiences" aria-labelledby="aud-title">
+    <section class="hv-section hv-sunken" id="families" aria-labelledby="families-title">
       <div class="container">
-        <div class="section-head center">
-          <span class="eyebrow">Who it helps</span>
-          <h2 class="title-1" id="aud-title">One set of checked facts for everyone in the decision.</h2>
-          <p class="lead">Families, school counselors and independent consultants ask different questions. Here is what each of them gets.</p>
+        <div class="aud-head">
+          <div class="hv-head">
+            <span class="eyebrow">For students and families</span>
+            <h2 class="title-1" id="families-title">Know what you'd pay, and where you stand.</h2>
+            <p class="lead">Ask anything about a college in plain English. See the price for families at your income, not the sticker price. Build a balanced list with the reason for every school. Every number shows where it came from.</p>
+            <ul class="aud-highlights" aria-label="Highlights">
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Cost at your income</li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Lists with reasons, no made-up chances</li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Deadlines from the college's own page</li>
+            </ul>
+          </div>
+          <a class="hv-link" href="/for-families">Everything for families <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
         </div>
-        <div class="aud-grid">
-          <article class="aud">
-            <div class="aud-head"><span class="icon-tile accent"><svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/></svg></span><div><span class="aud-who">Families and students</span><h3>Know what you would pay, and where you stand.</h3></div></div>
-            <ul class="caps">
-            <li class="cap">
-              <span class="icon-tile"><svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 3 8l9 5 9-5z"/><path d="m3 13 9 5 9-5"/></svg></span>
-              <div>
-                <h4>Reach, match and safety list builder</h4>
-                <p>A balanced list from your scores, budget and home state, with the reason for every school.</p>
-                <a class="cap-link" href="/lists">Build a list <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+
+        <div class="show-grid">
+          <div class="show wide reveal">
+            <div class="show-copy">
+              <h3>School profiles with the true cost for your income</h3>
+              <p>Pick your income range once. Profiles, lists and reports show what families like yours paid after grants.</p>
+            </div>
+            <figure class="panel" role="img" aria-label="Example school profile for University of Wisconsin-Madison: acceptance rate 45.2%, average net price for families earning $48k to 75k is $8,134 a year, graduation rate 89.4%, median earnings 10 years after starting college $73,792. Source: College Scorecard 2024-25.">
+              <div class="panel-bar" aria-hidden="true"><i></i><i></i><i></i><span class="panel-path">/school/240444/university-of-wisconsin-madison</span></div>
+              <div class="panel-body" aria-hidden="true">
+                <div class="sp-head"><span class="sp-name">University of Wisconsin-Madison</span><span class="sp-meta">Madison, WI · Public · 36,902 undergraduates</span></div>
+                <div class="sp-tabs"><span class="on">Cost by income</span><span>Admissions</span><span>Outcomes</span><span>Majors</span><span>Deadlines</span><span>Safety</span></div>
+                <div class="income-pick"><span>Family income</span><b>$48k–75k</b></div>
+                <div class="stat-grid">
+                  <div class="stat-tile"><span class="stat-label">Net price for your income</span><span class="stat-value">$8,134</span><span class="stat-context">a year, after grants</span></div>
+                  <div class="stat-tile"><span class="stat-label">Average net price</span><span class="stat-value">$17,354</span><span class="stat-context">all aided students</span></div>
+                  <div class="stat-tile"><span class="stat-label">Acceptance rate</span><span class="stat-value">45.2%</span></div>
+                  <div class="stat-tile"><span class="stat-label">Graduation rate</span><span class="stat-value">89.4%</span></div>
+                </div>
               </div>
-            </li>
-            <li class="cap">
-              <span class="icon-tile"><svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9 12 4.5 21.5 9 12 13.5z"/><path d="M6.5 11v4.5c0 1.4 2.5 3 5.5 3s5.5-1.6 5.5-3V11"/><path d="M21.5 9v5"/></svg></span>
-              <div>
-                <h4>Admitted-student GPA and Early Decision rates</h4>
-                <p>High school GPA and class rank of the entering class, and Early Decision and Early Action admits, from the Common Data Set. Covers a subset: about 150 colleges that publish one and passed our checks.</p>
+              <div class="panel-foot" aria-hidden="true"><p class="source-note"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6c0-1.1 3.6-2 8-2s8 .9 8 2-3.6 2-8 2-8-.9-8-2z"/><path d="M4 6v6c0 1.1 3.6 2 8 2s8-.9 8-2V6"/><path d="M4 12v6c0 1.1 3.6 2 8 2s8-.9 8-2v-6"/></svg> U.S. Department of Education, College Scorecard, 2024-25</p></div>
+            </figure>
+          </div>
+          <div class="show narrow reveal">
+            <div class="show-copy">
+              <h3>Compare side by side</h3>
+              <p>Cost, graduation, earnings and more, with the stronger value marked.</p>
+            </div>
+            <figure class="panel" role="img" aria-label="Example comparison of UC Berkeley and UCLA: net price for income $48k to 75k $9,693 versus $9,811, graduation rate 92.9% versus 92.6%, median earnings after 10 years $92,446 versus $82,511, acceptance rate 11.0% versus 9.0%. College Scorecard 2024-25.">
+              <div class="panel-bar" aria-hidden="true"><i></i><i></i><i></i><span class="panel-path">/compare</span></div>
+              <div class="panel-body" aria-hidden="true">
+                <div class="table-scroll">
+                  <table class="data-table">
+                    <thead><tr><th>Measure</th><th class="num">UC Berkeley</th><th class="num">UCLA</th></tr></thead>
+                    <tbody>
+                      <tr><td>Net price, income $48k–75k</td><td class="num best">$9,693<span class="badge positive">Best</span></td><td class="num">$9,811</td></tr>
+                      <tr><td>Graduation rate</td><td class="num best">92.9%<span class="badge positive">Best</span></td><td class="num">92.6%</td></tr>
+                      <tr><td>Median earnings, 10 years</td><td class="num best">$92,446<span class="badge positive">Best</span></td><td class="num">$82,511</td></tr>
+                      <tr><td>Acceptance rate</td><td class="num">11.0%</td><td class="num">9.0%</td></tr>
+                    </tbody>
+                  </table>
+                </div>
               </div>
-            </li>
-            <li class="cap">
-              <span class="icon-tile accent"><svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M14.8 9.2c-.5-.8-1.5-1.3-2.8-1.3-1.6 0-2.8.8-2.8 2s1.1 1.7 2.8 2.1 2.8 1 2.8 2.2-1.2 2-2.8 2c-1.4 0-2.5-.6-3-1.5M12 6.2v1.7M12 16.2v1.6"/></svg></span>
-              <div>
-                <h4>Aid generosity and state grants</h4>
-                <p>How much need a college meets, plus major state grant programs with amounts and deadlines quoted from the state agency's own page.</p> 
+              <div class="panel-foot" aria-hidden="true"><p class="source-note"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6c0-1.1 3.6-2 8-2s8 .9 8 2-3.6 2-8 2-8-.9-8-2z"/><path d="M4 6v6c0 1.1 3.6 2 8 2s8-.9 8-2V6"/><path d="M4 12v6c0 1.1 3.6 2 8 2s8-.9 8-2v-6"/></svg> College Scorecard, 2024-25</p></div>
+            </figure>
+          </div>
+          <div class="show narrow reveal">
+            <div class="show-copy">
+              <h3>Reach, match and likely <span class="plan-tag beta">Beta</span></h3>
+              <p>Clear rules, the reason for every school, and no "% chance". We're rebuilding it with experienced counselors, so it's marked Beta.</p>
+            </div>
+            <figure class="panel" role="img" aria-label="Layout of the list builder: schools grouped as reach, match and likely, each with its reason. Shown for a sample student in Wisconsin.">
+              <div class="panel-bar" aria-hidden="true"><i></i><i></i><i></i><span class="panel-path">/lists</span></div>
+              <div class="panel-body" aria-hidden="true">
+                <div class="lb-groups">
+                  <div class="lb-group"><span class="lb-group-title"><i class="lb-dot reach"></i>Reach</span>
+                    <div class="lb-school"><b>Rice University</b><span>Admits 8% of applicants</span></div>
+                    <div class="lb-school"><b>Univ. of Michigan</b><span>Admits 16% of applicants</span></div>
+                  </div>
+                  <div class="lb-group"><span class="lb-group-title"><i class="lb-dot match"></i>Match</span>
+                    <div class="lb-school"><b>UW–Madison</b><span>Admits 45%; your home state</span></div>
+                    <div class="lb-school"><b>Ohio State</b><span>Admits 61%</span></div>
+                  </div>
+                  <div class="lb-group"><span class="lb-group-title"><i class="lb-dot likely"></i>Likely</span>
+                    <div class="lb-school"><b>Univ. of Minnesota</b><span>Admits 80%</span></div>
+                    <div class="lb-school"><b>Michigan State</b><span>Admits 85%</span></div>
+                  </div>
+                </div>
               </div>
-            </li>
-            <li class="cap">
-              <span class="icon-tile"><svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span>
-              <div>
-                <h4>Deadlines from colleges' own pages</h4>
-                <p>Fall 2027 deadlines for <span data-stat="deadline_schools">410</span> colleges, with passed dates marked. Always confirm on the college's site.</p>
+              <div class="panel-foot" aria-hidden="true"><p class="source-note"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6c0-1.1 3.6-2 8-2s8 .9 8 2-3.6 2-8 2-8-.9-8-2z"/><path d="M4 6v6c0 1.1 3.6 2 8 2s8-.9 8-2V6"/><path d="M4 12v6c0 1.1 3.6 2 8 2s8-.9 8-2v-6"/></svg> Acceptance rates: College Scorecard, 2024-25. Sample student; groups also use test scores when given.</p></div>
+            </figure>
+          </div>
+          <div class="show wide reveal">
+            <div class="show-copy">
+              <h3>My Schools, with a list health check</h3>
+              <p>Save schools and get warned about what's easy to miss: costs over budget, no likely school, deadlines bunched together, and colleges that are closed or under federal financial watch.</p>
+            </div>
+            <figure class="panel" role="img" aria-label="My Schools for a sample student with six schools, net price for a $48k to 75k family income, and next deadlines. The list health check found 2 things to look at: 2 of 6 schools cost more than the $9,000 budget, and 3 deadlines fall in the same week, January 1 to 4. Federal cash monitoring, financial responsibility scores and the closed-school list were also checked.">
+              <div class="panel-bar" aria-hidden="true"><i></i><i></i><i></i><span class="panel-path">/chat#saved · My Schools</span></div>
+              <div class="panel-body" aria-hidden="true">
+                <div class="table-scroll">
+                  <table class="data-table ms-table">
+                    <thead><tr><th>School</th><th class="hide-sm">Group</th><th class="num">Net price</th><th class="num">Next deadline</th></tr></thead>
+                    <tbody>
+                      <tr><td>Rice University</td><td class="hide-sm"><span class="grp"><i class="lb-dot reach"></i>Reach</span></td><td class="num">$3,217</td><td class="num">Jan 4</td></tr>
+                      <tr><td>Northeastern</td><td class="hide-sm"><span class="grp"><i class="lb-dot reach"></i>Reach</span></td><td class="num">$5,301</td><td class="num">Jan 1</td></tr>
+                      <tr><td>Univ. of Michigan</td><td class="hide-sm"><span class="grp"><i class="lb-dot reach"></i>Reach</span></td><td class="num">$4,895</td><td class="num"><span class="ms-missing">Not reported</span></td></tr>
+                      <tr><td>UW–Madison</td><td class="hide-sm"><span class="grp"><i class="lb-dot match"></i>Match</span></td><td class="num">$8,134</td><td class="num">Jan 15</td></tr>
+                      <tr><td>Ohio State</td><td class="hide-sm"><span class="grp"><i class="lb-dot match"></i>Match</span></td><td class="num">$9,807</td><td class="num">Jan 15</td></tr>
+                      <tr><td>Univ. of Minnesota</td><td class="hide-sm"><span class="grp"><i class="lb-dot likely"></i>Likely</span></td><td class="num">$9,931</td><td class="num">Jan 1</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="hc">
+                  <div class="hc-head"><b><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2 2 4-4"/></svg>List health check</b><span class="hc-summary">2 things to look at</span></div>
+                  <ul class="hc-flags">
+                    <li class="caution"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.5 20h19z"/><path d="M12 10v4.5M12 17.5h.01"/></svg><span><b>2 of 6 schools cost more than your budget</b><small>Ohio State and Minnesota are over $9,000 a year for your income. Merit aid isn't included.</small></span></li>
+                    <li class="caution"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.5 20h19z"/><path d="M12 10v4.5M12 17.5h.01"/></svg><span><b>3 deadlines fall in the same week</b><small>Rice, Northeastern and Minnesota, Jan 1 to Jan 4.</small></span></li>
+                    <li class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>No school is on federal cash monitoring, fails the financial responsibility test or is closed.</span></li>
+                  </ul>
+                </div>
               </div>
-            </li>
-            </ul>
-          </article>
-          <article class="aud">
-            <div class="aud-head"><span class="icon-tile"><svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="17" rx="2"/><path d="M9 4V3h6v1M8 10h8M8 14h8M8 18h5"/></svg></span><div><span class="aud-who">School counselors</span><h3>Answer every family in seconds, with the source attached.</h3></div></div>
-            <ul class="caps">
-            <li class="cap">
-              <span class="icon-tile"><svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.5-6 5 12 2.5-6h4"/></svg></span>
-              <div>
-                <h4>List health check</h4>
-                <p>Flags a list with no school the family can afford, all reaches and no safety, three deadlines in the same week, or a school under federal financial oversight. Each flag says why, with its source and year.</p>
-              </div>
-            </li>
-            <li class="cap">
-              <span class="icon-tile accent"><svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></span>
-              <div>
-                <h4>Shareable family report</h4>
-                <p>One click turns a list into a clean, printable page: cost at the family's income, outcomes, deadlines and sources. The private link expires in 30 days, you can turn it off any time, and it shows an income range, never names.</p> 
-              </div>
-            </li>
-            <li class="cap">
-              <span class="icon-tile"><svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.5 20h19z"/><path d="M12 10v4.5M12 17.5h.01"/></svg></span>
-              <div>
-                <h4>Financial-risk warnings and closures</h4>
-                <p>Heightened Cash Monitoring, failing financial responsibility scores and closures, from Federal Student Aid, on school pages, comparisons and list checks. An oversight status, not a quality rating.</p>
-              </div>
-            </li>
-            </ul>
-          </article>
-          <article class="aud">
-            <div class="aud-head"><span class="icon-tile accent"><svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 12.5h18"/></svg></span><div><span class="aud-who">Independent consultants</span><h3>Client-ready research, without the spreadsheet.</h3></div></div>
-            <ul class="caps">
-            <li class="cap">
-              <span class="icon-tile"><svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></span>
-              <div>
-                <h4>Reports families can check</h4>
-                <p>Send each family a report with every number cited, so the conversation is about fit, not about whose figures are right.</p>
-              </div>
-            </li>
-            <li class="cap">
-              <span class="icon-tile accent"><svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M6 8l-3 6a3 3 0 0 0 6 0zM18 8l-3 6a3 3 0 0 0 6 0zM6 8h12M8 20h8"/></svg></span>
-              <div>
-                <h4>Bigger comparisons and exports</h4>
-                <p>Compare up to <span data-plan-value="pro.compare_schools">10</span> schools, export lists to CSV and deadlines to your calendar (.ics), and keep application checklists (Pro).</p> 
-              </div>
-            </li>
-            <li class="cap">
-              <span class="icon-tile"><svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg></span>
-              <div>
-                <h4>Shaped by your feedback</h4>
-                <p>Every page has a feedback button that goes straight to the team. Tell us what would save you time.</p>
-                <button type="button" class="cap-link link-btn" data-feedback>Send feedback <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-              </div>
-            </li>
-            </ul>
-            <a class="cap-link" href="/for-consultants">See the consultant workspace <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-          </article>
+              <div class="panel-foot" aria-hidden="true"><p class="source-note"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6c0-1.1 3.6-2 8-2s8 .9 8 2-3.6 2-8 2-8-.9-8-2z"/><path d="M4 6v6c0 1.1 3.6 2 8 2s8-.9 8-2V6"/><path d="M4 12v6c0 1.1 3.6 2 8 2s8-.9 8-2v-6"/></svg> Sample student, family income $48k–75k, budget $9,000. College Scorecard 2024-25; deadlines from colleges' own pages, Fall 2027 entry.</p></div>
+            </figure>
+          </div>
         </div>
-        <figure class="health" aria-labelledby="health-title">
-          <figcaption id="health-title" class="health-title"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.5-6 5 12 2.5-6h4"/></svg> What a list health check can flag <span>(the kinds of flags, not a real student's list)</span></figcaption>
-          <ul class="health-flags">
-            <li class="warn"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.5 20h19z"/><path d="M12 10v4.5M12 17.5h.01"/></svg><span><b>Warning</b> No school's price for your family is at or under your budget.</span></li>
-            <li class="caution"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span><b>Caution</b> Three or more deadlines fall within the same 7 days.</span></li>
-            <li class="caution"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 3 8l9 5 9-5z"/><path d="m3 13 9 5 9-5"/></svg><span><b>Caution</b> Every school is a reach; there is no match or safety.</span></li>
-            <li class="warn"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2 2 4-4"/></svg><span><b>Warning</b> A school is on the federal Heightened Cash Monitoring list.</span></li>
-          </ul>
-        </figure>
+
+        <p class="teen-note"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2 2 4-4"/></svg><span><b>Teens:</b> students 13 and older can use the free plan, and confirm a parent or guardian knows. Paid plans are bought by a parent or guardian.</span></p>
+        <div class="aud-cta">
+          <button type="button" class="btn btn-primary btn-lg" data-signup>Start free, no card</button>
+          <a class="btn btn-secondary btn-lg" href="/chat">Ask a question now</a>
+          <a class="hv-link" href="/for-families">See everything for families <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        </div>
       </div>
     </section>
 
-    <section class="section trust-band" id="data" aria-labelledby="data-title">
+    <section class="hv-section band" id="consultants" aria-labelledby="consultants-title">
       <div class="container">
-        <div class="section-head">
+        <div class="band-grid">
+          <div class="band-copy">
+            <span class="eyebrow">For counselors and consultants</span>
+            <h2 class="title-1" id="consultants-title">Every student you advise, checked against official data.</h2>
+            <p class="lead">A folder for each student, their list checked for cost, balance and deadlines, one dashboard for your caseload, and a family report you can send in one click. Works alongside the practice software you already use.</p>
+            <ul class="band-feats">
+              <li><b><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>Student folders</b><span>Scores, income range, budget and major: enough to place and price schools.</span></li>
+              <li><b><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>Caseload dashboard</b><span>Every deadline and list warning across all your students.</span></li>
+              <li><b><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2 2 4-4"/></svg>List health check</b><span>Nothing affordable, all reaches, bunched deadlines, federal warnings.</span></li>
+              <li><b><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h8l4 4V20a.5.5 0 0 1-.5.5h-11A.5.5 0 0 1 6 20z"/><path d="M14 3.5V8h4M9 12h6M9 15.5h6"/></svg>Cited family reports</b><span>One click, every number sourced, link expires in <span data-fact="report-days">30</span> days.</span></li>
+            </ul>
+            <p class="band-privacy"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span><b>First names or initials only. Encrypted.</b> No ads, and no college pays us. School counselors can use a free account today; we're working on a version for schools.</span></p>
+            <div class="hv-actions">
+              <a class="btn btn-inverse btn-lg" href="/workspace"><span>Start your <span data-fact="trial-days">14</span>-day free trial</span></a>
+              <a class="btn btn-lg btn-ghost-inverse" href="/for-consultants">See the workspace</a>
+            </div>
+            <p class="hv-fine">Professional is <b data-price="professional.month">$49</b> a month after the trial. Founding price <b data-price="professional.founding">$39</b> a month for the first 50 consultants. The trial needs no card.</p>
+          </div>
+          <figure class="shot">
+            <div class="shot-frame">
+              <picture>
+                <source media="(max-width: 640px) and (prefers-color-scheme: dark)" srcset="/static/img/workspace-dashboard-390-dark.png" width="390" height="844">
+                <source media="(max-width: 640px)" srcset="/static/img/workspace-dashboard-390-light.png" width="390" height="844">
+                <source media="(prefers-color-scheme: dark)" srcset="/static/img/workspace-dashboard-1440-dark.jpg" width="1200" height="750">
+                <img src="/static/img/workspace-dashboard-1440-light.jpg" width="1200" height="750" loading="lazy" decoding="async" alt="The workspace dashboard: counts of students, schools and deadlines, a sortable students table with each list's health check, and upcoming deadlines across all students.">
+              </picture>
+            </div>
+            <figcaption>The real workspace, shown with sample students.</figcaption>
+          </figure>
+        </div>
+        <div class="band-sub">
+          <div class="band-panel reveal"><figure class="panel" role="img" aria-label="Upcoming application deadlines for Fall 2027 entry: Northeastern regular January 1, Rice regular January 4, Boston University regular January 5, UW-Madison regular January 15, each read from the college's own admissions page.">
+              <div class="panel-bar" aria-hidden="true"><i></i><i></i><i></i><span class="panel-path">Deadlines · Fall 2027 entry</span></div>
+              <div class="panel-body" aria-hidden="true">
+                <ul class="dl-list">
+                  <li><span class="dl-date"><small>Jan</small><b>1</b></span><span class="dl-what"><b>Northeastern University</b><span>Regular decision · admissions.northeastern.edu</span></span><span class="badge accent">Next</span></li>
+                  <li><span class="dl-date"><small>Jan</small><b>4</b></span><span class="dl-what"><b>Rice University</b><span>Regular decision · admission.rice.edu</span></span><span></span></li>
+                  <li><span class="dl-date"><small>Jan</small><b>5</b></span><span class="dl-what"><b>Boston University</b><span>Regular decision · bu.edu</span></span><span></span></li>
+                  <li><span class="dl-date"><small>Jan</small><b>15</b></span><span class="dl-what"><b>UW–Madison</b><span>Regular decision · admissions.wisc.edu</span></span><span></span></li>
+                </ul>
+              </div>
+              <div class="panel-foot" aria-hidden="true"><p class="source-note"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6c0-1.1 3.6-2 8-2s8 .9 8 2-3.6 2-8 2-8-.9-8-2z"/><path d="M4 6v6c0 1.1 3.6 2 8 2s8-.9 8-2V6"/><path d="M4 12v6c0 1.1 3.6 2 8 2s8-.9 8-2v-6"/></svg> Colleges' own admissions pages, checked by CollegeCopilot. Confirm on each college's site.</p></div>
+            </figure></div>
+          <div class="band-panel reveal"><figure class="panel" role="img" aria-label="The kinds of financial-health warnings shown on school pages, comparisons and list checks: federal Heightened Cash Monitoring, a failing financial responsibility score, and a closure, each with its date and a link to the official Federal Student Aid list.">
+              <div class="panel-bar" aria-hidden="true"><i></i><i></i><i></i><span class="panel-path">Federal oversight</span></div>
+              <div class="panel-body" aria-hidden="true">
+                <ul class="warn-list">
+                  <li class="warning"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.5 20h19z"/><path d="M12 10v4.5M12 17.5h.01"/></svg><span><b>Closed.</b> Federal Student Aid lists this campus as closed. It is left out of lists and rankings.</span></li>
+                  <li class="warning"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.5 20h19z"/><path d="M12 10v4.5M12 17.5h.01"/></svg><span><b>Heightened Cash Monitoring.</b> The Education Department watches how this college handles federal aid money.</span></li>
+                  <li class="info"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span><b>Financial responsibility score.</b> Below the passing mark in the latest federal list.</span></li>
+                </ul>
+                <p class="panel-label">An oversight status, not a quality rating.</p>
+              </div>
+              <div class="panel-foot" aria-hidden="true"><p class="source-note"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6c0-1.1 3.6-2 8-2s8 .9 8 2-3.6 2-8 2-8-.9-8-2z"/><path d="M4 6v6c0 1.1 3.6 2 8 2s8-.9 8-2V6"/><path d="M4 12v6c0 1.1 3.6 2 8 2s8-.9 8-2v-6"/></svg> U.S. Department of Education, Federal Student Aid, with each list's date</p></div>
+            </figure></div>
+          <div class="band-panel reveal"><figure class="panel" role="img" aria-label="A family report: a printable page of a student's list with cost for the family's income range, outcomes, deadlines and the source of every number, shared by a private link that expires in 30 days and never shows the student's name.">
+              <div class="panel-bar" aria-hidden="true"><i></i><i></i><i></i><span class="panel-path">Family report</span></div>
+              <div class="panel-body fr" aria-hidden="true">
+                <span class="fr-title">College list for your family</span>
+                <span class="fr-meta"><span>6 schools</span><span>Income range $48k–75k</span><span>No student name</span></span>
+                <div class="fr-link"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span>…/report/••••••••••</span><span class="badge outline">Expires in 30 days</span></div>
+              </div>
+            </figure></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="hv-section" id="trust" aria-labelledby="trust-title">
+      <div class="container">
+        <div class="hv-head">
           <span class="eyebrow">How we check every number</span>
-          <h2 class="title-1" id="data-title">Numbers from the source. Never from the AI.</h2>
+          <h2 class="title-1" id="trust-title">Numbers from the source. Never from the AI.</h2>
           <p class="lead">The AI's job is to understand your question and write a short summary. The facts come from public records you can look up yourself.</p>
         </div>
-        <ol class="checks">
-          <li><h3>Official sources only</h3><p>Federal agencies, state aid agencies, and colleges' own websites and Common Data Sets. No rankings, review sites, forums or paid datasets.</p></li>
-          <li><h3>Source, year and link kept</h3><p>Every value is stored with where it came from and which year it describes, and shown next to the number.</p></li>
-          <li><h3>Code writes the numbers</h3><p>Your question becomes a read-only search. Tiles, charts and tables are formatted by code from the results, and the written summary is checked against the same numbers.</p></li>
-          <li><h3>Two independent reads</h3><p>Numbers read from documents are kept only when two separate methods agree. Deadlines must be quoted word for word from the college's page; Common Data Set totals must match federal records.</p></li>
-          <li><h3>Gaps stay gaps</h3><p>Missing or disputed values say "Not reported". We leave a number out rather than guess.</p></li>
-          <li><h3>Audited and correctable</h3><p>A separate review re-checks samples against the original documents before new data goes live. See something wrong? <button type="button" class="link-btn" data-feedback>Tell us</button>.</p></li>
-        </ol>
-        <div class="source-list">
-          <div class="source-card"><b>College Scorecard</b><small>U.S. DEPARTMENT OF EDUCATION</small><p>Net price by income, graduation, debt, and earnings by college and by major.</p></div>
-          <div class="source-card"><b>IPEDS</b><small>NATIONAL CENTER FOR EDUCATION STATISTICS</small><p>Admissions, SAT and ACT ranges, test policy, enrollment and faculty.</p></div>
-          <div class="source-card"><b>Federal Student Aid</b><small>U.S. DEPARTMENT OF EDUCATION</small><p>Heightened Cash Monitoring, financial responsibility scores and school closures.</p></div>
-          <div class="source-card"><b>Common Data Sets</b><small>PUBLISHED BY EACH COLLEGE</small><p>GPA, Early Decision and Early Action, and need met, from the college's own file.</p></div>
-          <div class="source-card"><b>Colleges and states</b><small>.EDU AND STATE AGENCY PAGES</small><p>Application deadlines, and state grant amounts and deadlines.</p></div>
-          <div class="source-card"><b>Careers and safety</b><small>BLS AND CLERY ACT REPORTS</small><p>Wages and job outlook by career; reported crimes on and near campus.</p></div>
-          <p class="source-more"><b>Plus:</b> Census community data, NSF research spending, VA GI Bill benefits, accreditation records, IRS Form 990 filings and economic mobility research from Opportunity Insights.</p>
+        <div class="trust-grid">
+          <ol class="checks">
+            <li><div><h3>Official sources only</h3><p>Federal agencies, state aid agencies, and colleges' own websites and Common Data Sets. No rankings, review sites, forums or paid datasets.</p></div></li>
+            <li><div><h3>Code writes the numbers</h3><p>Your question becomes a read-only search. Tiles, charts and tables are set by code from the results, and the written summary is checked against the same numbers.</p></div></li>
+            <li><div><h3>Source and year on every number</h3><p>Each value is stored with where it came from and which year it describes, and shown next to it.</p></div></li>
+            <li><div><h3>Two independent reads</h3><p>Numbers read from documents are kept only when two separate methods agree, and Common Data Set totals must match federal records.</p></div></li>
+            <li><div><h3>Gaps stay gaps</h3><p>Missing or disputed values say "Not reported". We leave a number out rather than guess. See something wrong? <button type="button" class="link-btn" data-feedback>Tell us</button>.</p></div></li>
+          </ol>
+          <div class="trust-side">
+            <figure class="panel nr-demo" role="img" aria-label="Example: when a value is missing, the tile says Not reported instead of a guess.">
+              <div class="panel-body" aria-hidden="true">
+                <span class="panel-cap">Example: UW–Madison</span>
+                <div class="stat-grid">
+                  <div class="stat-tile"><span class="stat-label">Graduation rate</span><span class="stat-value">89.4%</span><span class="stat-context">Scorecard 2024-25</span></div>
+                  <div class="stat-tile"><span class="stat-label">Average GPA, entering class</span><span class="stat-value missing">Not reported</span><span class="stat-context">no checked Common Data Set</span></div>
+                  <div class="stat-tile"><span class="stat-label">Acceptance rate</span><span class="stat-value">45.2%</span><span class="stat-context">Scorecard 2024-25</span></div>
+                </div>
+              </div>
+            </figure>
+            <ul class="src-chips" aria-label="Main sources">
+              <li>College Scorecard<small>Dept. of Education, 2024-25</small></li>
+              <li>IPEDS<small>NCES, 2023-24</small></li>
+              <li>Common Data Sets<small>each college, 2023-24 to 2026-27</small></li>
+              <li>Federal Student Aid<small>oversight lists, dated</small></li>
+              <li>Census PSEO<small>earnings by major</small></li>
+              <li>Admissions pages<small>colleges' own sites</small></li>
+            </ul>
+            <a class="hv-link" href="/help#sources">Every source, with its year <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+            <div class="dont">
+              <h3>What we don't do</h3>
+              <ul>
+                <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg><span>Give a "% chance" of admission.</span></li>
+                <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg><span>Write essays for you.</span></li>
+                <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg><span>Sell names or data to colleges, or show ads.</span></li>
+                <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg><span>Replace a college's own net price calculator, or your counselor's judgment.</span></li>
+              </ul>
+            </div>
+          </div>
         </div>
       </div>
     </section>
 
-    <section class="section" id="why" aria-labelledby="why-title">
+    <section class="hv-section tight hv-sunken" id="privacy" aria-labelledby="privacy-title">
       <div class="container">
-        <div class="section-head center">
-          <span class="eyebrow">Why us</span>
-          <h2 class="title-1" id="why-title">Built for checking, not for guessing or selling.</h2>
-          <p class="lead">How CollegeCopilot differs from the two kinds of tools most families try first.</p>
-        </div>
-        <div class="table-scroll why-wrap">
-          <table class="data-table why-table" role="table">
-            <caption class="sr-only">CollegeCopilot compared with general AI chatbots and college sites funded by colleges</caption>
-            <thead>
-              <tr role="row"><th scope="col" role="columnheader"><span class="sr-only">Question</span></th><th scope="col" role="columnheader" class="us">CollegeCopilot</th><th scope="col" role="columnheader">General AI chatbots</th><th scope="col" role="columnheader">College sites funded by colleges</th></tr>
-            </thead>
-            <tbody role="rowgroup">
-              <tr role="row"><th scope="row" role="rowheader">Where numbers come from</th><td class="us" role="cell" data-label="CollegeCopilot">Official data, formatted by code</td><td role="cell" data-label="General AI chatbots">Written by a language model</td><td role="cell" data-label="College sites funded by colleges">Varies: official data, surveys, estimates</td></tr>
-              <tr role="row"><th scope="row" role="rowheader">Source and year next to each number</th><td class="us" role="cell" data-label="CollegeCopilot">Yes</td><td role="cell" data-label="General AI chatbots">Sometimes</td><td role="cell" data-label="College sites funded by colleges">Sometimes</td></tr>
-              <tr role="row"><th scope="row" role="rowheader">When the data is missing</th><td class="us" role="cell" data-label="CollegeCopilot">Says "Not reported"</td><td role="cell" data-label="General AI chatbots">May fill the gap with a guess</td><td role="cell" data-label="College sites funded by colleges">Varies</td></tr>
-              <tr role="row"><th scope="row" role="rowheader">How it is paid for</th><td class="us" role="cell" data-label="CollegeCopilot">Free plan and optional paid plans. No ads, no college pays us.</td><td role="cell" data-label="General AI chatbots">Varies by provider</td><td role="cell" data-label="College sites funded by colleges">Often colleges, through ads, leads or featured listings</td></tr>
-              <tr role="row"><th scope="row" role="rowheader">Student data</th><td class="us" role="cell" data-label="CollegeCopilot">Never sold or used for ads</td><td role="cell" data-label="General AI chatbots">Depends on the provider's policy</td><td role="cell" data-label="College sites funded by colleges">May be shared with colleges, often when you opt in</td></tr>
-              <tr role="row"><th scope="row" role="rowheader">College financial-risk warnings</th><td class="us" role="cell" data-label="CollegeCopilot">Shown, from Federal Student Aid</td><td role="cell" data-label="General AI chatbots">Varies</td><td role="cell" data-label="College sites funded by colleges">Varies</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <p class="why-note"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg> These describe kinds of tools in general, not any one product. Features differ, so check each tool's own policies.</p>
-      </div>
-    </section>
-
-    <section class="section privacy-section" id="privacy" aria-labelledby="privacy-title">
-      <div class="container privacy-grid">
-        <div class="section-head">
-          <span class="eyebrow">Our pledge</span>
+        <div class="hv-head">
+          <span class="eyebrow">Privacy, built for teens</span>
           <h2 class="title-1" id="privacy-title">No ads. No college pays us. We never sell student data.</h2>
-          <p class="lead">Families and the people who advise them are our only customers, so the answers have no one else to please.</p>
-          <p class="privacy-link"><a href="/privacy">Read the Privacy Policy</a></p>
+          <p class="lead">Families and the people who advise them are our only customers. <a href="/privacy">Read the Privacy Policy</a>.</p>
         </div>
-        <div class="privacy-points">
-          <div class="privacy-point"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 8.5 4.2 9.5 6-.4.8-1.3 2.1-2.6 3.3M6.6 7.6C4.6 8.9 3.2 10.8 2.5 12c1 1.8 4.5 6 9.5 6 1.5 0 2.9-.4 4.1-1"/><path d="M9.9 10a3 3 0 0 0 4.1 4.1"/></svg><b>No ads, no selling, no trackers</b><span>We never sell your data or use it for ads, and we don't use analytics or tracking cookies.</span></div>
-          <div class="privacy-point"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><b>Sensitive answers are encrypted</b><span>GPA, test scores, family income and budget are encrypted in our database with a separate key.</span></div>
-          <div class="privacy-point"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2 2 4-4"/></svg><b>Built with minors in mind</b><span>You must be 13 or older to make an account. Teens confirm a parent or guardian knows they use it.</span></div>
-          <div class="privacy-point"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg><b>Delete everything, any time</b><span>Delete your account from the account menu and your data goes with it, right away.</span></div>
-        </div>
+        <ul class="privacy-points">
+          <li><svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2 2 4-4"/></svg><b>13 and older</b><span>Teens confirm a parent or guardian knows they use it. Only adults can buy a plan.</span></li>
+          <li><svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><b>Sensitive answers encrypted</b><span>GPA, test scores, family income and budget are encrypted with a separate key.</span></li>
+          <li><svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg><b>No trackers</b><span>No ads, no tracking cookies, and we never sell data or share names with colleges.</span></li>
+          <li><svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg><b>Delete any time</b><span>Delete your account from the account menu and your data goes with it.</span></li>
+        </ul>
       </div>
     </section>
 
-    <section class="section pricing" id="pricing" aria-labelledby="pricing-title">
+    <section class="hv-section" id="pricing" aria-labelledby="pricing-title">
       <div class="container">
-        <div class="section-head center">
+        <div class="hv-head center">
           <span class="eyebrow">Pricing</span>
-          <h2 class="title-1" id="pricing-title">Free to start. Pro when you want more.</h2>
+          <h2 class="title-1" id="pricing-title">Free to start. Pay only for more.</h2>
           <p class="lead">No credit card to begin. Sources are on every plan.</p>
         </div>
         <div class="price-cards">
           <div class="price-card">
-            <div class="price-name">Free</div>
+            <span class="price-who">Students and families</span>
+            <span class="price-name">Free</span>
             <div class="price-amount"><b>$0</b><span>forever</span></div>
+            <p class="price-sub">Everything you need to research and start a list.</p>
             <ul class="price-list">
-              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span><span data-plan-value="free.daily_questions">10</span> AI questions per day, with sources</span></li>
-              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Reach, match and safety lists (<span data-plan-value="free.school_list_per_category">2</span> per group)</span></li>
-              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>List health check and shareable family reports</span></li>
-              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Save up to <span data-plan-value="free.saved_schools">3</span> schools; compare up to <span data-plan-value="free.compare_schools">3</span></span></li>
-              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Full school profiles</span></li>
-              <li class="locked"><span class="lock" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span><span class="sr-only">Pro only: </span>Exports, checklists, fit analysis and all student reviews</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span><span data-plan-value="free.daily_questions">10</span> AI questions a day, with sources</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Full school profiles, cost by income, deadlines</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Compare up to <span data-plan-value="free.compare_schools">3</span> schools; save <span data-plan-value="free.saved_schools">3</span></span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>List health check and family report links</span></li>
             </ul>
-            <a class="btn btn-secondary price-btn" href="/chat">Get started free</a>
+            <button type="button" class="btn btn-secondary" data-signup>Start free</button>
           </div>
-          <div class="price-card pro">
-            <span class="price-ribbon">For advisors and serious searchers</span>
-            <div class="price-name">Pro <span class="pro-badge big">PRO</span></div>
-            <div class="price-amount"><b data-pro-price>$29.99</b><span>/ month</span></div>
-            <p class="price-sub">or <span data-price="pro.year">$199</span> a year. Consultants: <a href="/for-consultants">Professional</a>, 14 days free.</p>
+          <div class="price-card featured">
+            <span class="price-ribbon">For the application season</span>
+            <span class="price-who">Families</span>
+            <span class="price-name">Pro</span>
+            <div class="price-amount"><b data-pro-price>$14.99</b><span>/ month</span></div>
+            <p class="price-sub">or a <b data-price="pro.season">$79</b> season pass. Bought by a parent or guardian.</p>
             <ul class="price-list">
-              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Up to <b><span data-plan-value="pro.daily_questions">60</span></b> AI questions a day</span></li>
-              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Save unlimited schools</span></li>
-              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Compare up to <span data-plan-value="pro.compare_schools">10</span> schools</span></li>
-              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>School lists with up to <span data-plan-value="pro.school_list_per_category">10</span> per group</span></li>
-              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Deadline calendar (.ics) and CSV export</span></li>
-              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Application checklists and "Why this school?" fit analysis</span></li>
-              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>All student reviews</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Up to <span data-plan-value="pro.daily_questions">60</span> AI questions a day</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Save unlimited schools; compare up to <span data-plan-value="pro.compare_schools">10</span></span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Longer lists: up to <span data-plan-value="pro.school_list_per_category">10</span> per group</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Deadline calendar (.ics), CSV export, checklists</span></li>
             </ul>
-            <a class="btn btn-primary price-btn" id="pro-cta" href="/pricing">Upgrade to Pro</a>
-            <p class="price-fine" id="pro-fine">Cancel anytime. Secure payment by Stripe.</p>
+            <a class="btn btn-primary" id="pro-cta" href="/pricing">See Pro</a>
+            <p class="hv-fine" id="pro-fine">Cancel anytime. Secure payment by Stripe.</p>
+          </div>
+          <div class="price-card">
+            <span class="price-who">Consultants</span>
+            <span class="price-name">Professional</span>
+            <div class="price-amount"><b data-price="professional.month">$49</b><span>/ month</span></div>
+            <p class="price-sub"><b>Founding price <span data-price="professional.founding">$39</span>/month</b> for the first 50 consultants. <span data-fact="trial-days">14</span> days free.</p>
+            <ul class="price-list">
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Workspace for up to <span data-fact="max-students">500</span> students</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Caseload dashboard: deadlines and warnings</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Health check and family report per student</span></li>
+              <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span><span data-plan-value="professional.daily_questions">200</span> AI questions a day, everything in Pro</span></li>
+            </ul>
+            <a class="btn btn-secondary" href="/workspace">Start free trial</a>
           </div>
         </div>
-        <p class="pricing-more"><a href="/pricing">See the full plan comparison</a></p>
+        <p class="pricing-more"><a href="/pricing">Compare all plans</a> · Consultants: <a href="/for-consultants">how the workspace works</a></p>
       </div>
     </section>
 
-    <section class="section" id="faq" aria-labelledby="faq-title">
+    <section class="hv-section hv-sunken" id="faq" aria-labelledby="faq-title">
       <div class="container faq-grid">
-        <div class="section-head">
+        <div class="hv-head">
           <span class="eyebrow">Questions</span>
           <h2 class="title-1" id="faq-title">Good questions to ask before you trust us.</h2>
           <!--support-email--><p class="lead">Something else? Email <a href="mailto:support@collegecopilot.com">support@collegecopilot.com</a>.</p><!--/support-email-->
-          <a class="cap-link" href="/help">All help topics <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          <a class="hv-link" href="/help">All help topics <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
         </div>
         <div class="faq-list">
           <details>
-            <summary>Where does the data come from?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
-            <p>From official public sources: the U.S. Department of Education's College Scorecard, IPEDS and Federal Student Aid, the Bureau of Labor Statistics, Clery Act campus safety reports, the Census and more, plus colleges' own websites and Common Data Sets and state aid agencies' pages. Each answer names its source and year.</p>
+            <summary>Where do your numbers come from?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+            <p>Official public sources: the U.S. Department of Education's College Scorecard, IPEDS and Federal Student Aid, the Census, Clery Act safety reports and more, plus colleges' own Common Data Sets and admissions pages and state aid agencies. Each answer names its source and year.</p>
           </details>
           <details>
-            <summary>Can the AI make up numbers?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
-            <p>Numbers in tiles, charts and tables are pulled from the data and formatted by code; the AI never types them. The short written summary is checked against the same numbers before you see it. When the data doesn't have something, we say "Not reported" instead of guessing.</p>
+            <summary>Does the AI ever make up numbers?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+            <p>Numbers in tiles, charts and tables are pulled from the data and set by code; the AI never types them. The short written summary is checked against the same numbers. When the data doesn't have something, we say "Not reported".</p>
           </details>
           <details>
-            <summary>Why do only some colleges show GPA and Early Decision numbers?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
-            <p>Those come from the Common Data Set, a report each college chooses to publish. We include about 150 colleges whose recent report is on their own website and passed every check: two separate reading methods agreed, and the totals matched federal records. For other colleges we show federal admissions data and say that the rest is not reported.</p>
+            <summary>Is it free? What do paid plans add?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+            <p>Asking questions, school profiles, comparing 3 schools, lists, the health check and family reports are free. Pro adds more questions, unlimited saved schools, bigger comparisons and lists, a deadline calendar and exports. Professional adds the consultant workspace.</p>
           </details>
           <details>
-            <summary>How current is it?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
-            <p>School data comes from the latest College Scorecard release (2024-25) and recent IPEDS files. Common Data Set figures show each college's report year. Application deadlines are for Fall 2027 entry. Always confirm deadlines and prices on each school's own site.</p>
+            <summary>Can you tell me my chances?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+            <p>No. Nobody outside the admissions office can, and we won't invent a percentage. We place schools as reach, match or likely with clear rules from acceptance rates and test scores, and show why.</p>
           </details>
           <details>
-            <summary>Do colleges pay you?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
-            <p>No. We show no ads, sell no placements and never sell student data. The only money we make is from people who choose a paid plan.</p>
+            <summary>How is this different from ChatGPT or Niche?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+            <p>Every number comes from official data with its source and year, and the AI never writes the numbers. No college pays us, there are no ads, and we never sell student data.</p>
           </details>
           <details>
-            <summary>What do the financial-risk warnings mean?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
-            <p>They are oversight statuses published by Federal Student Aid: Heightened Cash Monitoring, a failing or "zone" financial responsibility score, or a closure. They are not a quality rating and do not mean a college is closing or that students lose aid. Each warning shows its date and links to the official list.</p>
+            <summary>Is it safe for teens?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+            <p>You must be 13 or older to create an account, and teens confirm a parent or guardian knows they use CollegeCopilot. Test scores, GPA, income and budget are encrypted, and only adults can buy a plan.</p>
           </details>
           <details>
-            <summary>Do I need an account?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
-            <p>No. You can ask questions, read school profiles and compare schools without one. A free account lets you save schools, keep notes, build reach, match and safety lists, run the list health check and share family reports.</p>
+            <summary>I'm a consultant. Does it replace my practice software?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+            <p>No. It works alongside it: the research, list checks, deadlines and family reports, with sources, for every student.</p>
           </details>
           <details>
-            <summary>Is it safe for students under 18?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
-            <p>You must be 13 or older to create an account, and teens confirm that a parent or guardian knows they use CollegeCopilot. We never sell data or show ads, and test scores, GPA, income and budget are encrypted.</p>
-          </details>
-          <details>
-            <summary>Does it replace a school counselor?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
-            <p>No. It gives students, families and counselors the same facts quickly, so conversations can focus on what fits. Talk big decisions through with your counselor and confirm details with each school.</p>
+            <summary>How current is the data?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+            <p>School data comes from the latest College Scorecard release (2024-25) and recent IPEDS files. Common Data Set figures show each college's report year. Deadlines are for Fall 2027 entry. Always confirm deadlines and prices on each school's own site.</p>
           </details>
         </div>
       </div>
     </section>
 
-    <section class="final" aria-labelledby="final-title">
-      <div class="container">
-        <div class="final-card">
-          <div>
-            <h2 class="title-1" id="final-title">Start with one question.</h2>
-            <p>It's free, it takes seconds, and every answer shows its source.</p>
-          </div>
-          <div class="final-actions">
+    <section class="final hv-sunken" aria-label="Get started">
+      <div class="container final-split">
+        <div class="final-card families">
+          <span class="eyebrow">Students and families</span>
+          <h2 class="title-1">Start with one question.</h2>
+          <p>It's free, it takes seconds, and every answer shows its source.</p>
+          <div class="hv-actions">
             <a class="btn btn-lg btn-inverse" href="/chat">Ask your first question <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-            <button type="button" class="btn btn-lg btn-outline" data-signup>Create a free account</button>
+            <button type="button" class="btn btn-lg btn-outline-on" data-signup>Sign up free</button>
+          </div>
+        </div>
+        <div class="final-card pros">
+          <span class="eyebrow">Counselors and consultants</span>
+          <h2 class="title-1">Try it with one real student this week.</h2>
+          <p><span data-fact="trial-days">14</span> days free, no card. Tell us what's missing with the feedback button on any page.</p>
+          <div class="hv-actions">
+            <a class="btn btn-lg btn-inverse" href="/workspace">Start free trial <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+            <a class="btn btn-lg btn-outline-on" href="/for-consultants">See the workspace</a>
           </div>
         </div>
       </div>
