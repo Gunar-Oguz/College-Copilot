@@ -13,12 +13,12 @@ document.querySelector(".hero-ask").addEventListener("submit", event => {
   if (!box.value.trim()) { event.preventDefault(); location.href = "/chat"; }
 });
 
-// Payments turned off: the Pro card says "coming soon" instead of linking to checkout.
+// Payments turned off: the Pro card offers "Notify me when paid plans open" instead of linking to checkout.
 window.onPlanChanged = () => {
   setUpgradeCta(document.getElementById("pro-cta"), proPriceText() ? `Upgrade to Pro - ${proPriceText()}` : "Upgrade to Pro");
   document.getElementById("pro-fine").textContent = proComingSoon()
     ? "Paid plans open soon. Everything on Free works today."
-    : "Cancel anytime. Secure payment by Stripe.";
+    : "Monthly: cancel anytime. Season pass: one payment. Secure payment by Stripe.";
 };
 
 // Anyone who signs in here continues to the chat.

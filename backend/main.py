@@ -765,6 +765,11 @@ def admin(http: Request, authorization: str | None = Header(default=None)):
         logger.error("Moderation lists unavailable: %s", e)
     stats.update(_admin_feedback(http))
     try:
+        stats["plan_interest"] = plans.interest_counts()
+        stats["founding"] = {"claimed": plans.founding_claimed(), "limit": plans.FOUNDING_LIMIT}
+    except psycopg2.Error as e:
+        logger.error("Plan interest counts unavailable: %s", type(e).__name__)
+    try:
         stats["costs"] = ai_costs.admin_summary()
         stats["costs"]["cache"] = answer_cache.stats()
         stats["costs"]["cache_enabled"] = answer_cache.enabled()
@@ -1118,7 +1123,42 @@ def subscription(http: Request, sync: bool = False, authorization: str | None = 
             "prices": billing.display_prices(), "pro_price": billing.display_price(),
             # Only adults (the sign-up age answer "18 or older") can buy a plan; None for visitors.
             "can_purchase": _can_purchase_display(authorization) if user_id else None,
-            "professional_trial": billing.trial_preview(user_id), "workspace": _workspace_summary(user_id)}
+            "professional_trial": billing.trial_preview(user_id), "workspace": _workspace_summary(user_id),
+            "founding": billing.founding_offer(), "notify": _interest_display(user_id)}
+
+
+def _interest_display(user_id: str | None) -> dict | None:
+    """The account's "Notify me when paid plans open" choice ({'plan': ...}) or None."""
+    try:
+        return plans.interest_for(user_id)
+    except psycopg2.Error as e:  # never break the plan call over this
+        logger.error("Plan interest unavailable: %s", type(e).__name__)
+        return None
+
+
+class InterestRequest(BaseModel):
+    plan: Literal["pro", "professional"] = "pro"
+
+
+@app.post("/me/plan-interest")
+def note_plan_interest(http: Request, request: InterestRequest | None = None,
+                       authorization: str | None = Header(default=None)):
+    """"Notify me when paid plans open": a flag and the plan of interest on the account (no email is asked for;
+    the account's own sign-in email is used). Adults only, like buying a plan."""
+    _rate_limit(http, "billing")
+    _check_write_origin(http)
+    user_id = _user_id(authorization)
+    if not _is_adult(authorization):
+        raise HTTPException(status_code=403, detail={"message": MINOR_PURCHASE_MESSAGE, "minor": True})
+    return {"notify": plans.note_interest(user_id, (request or InterestRequest()).plan)}
+
+
+@app.delete("/me/plan-interest")
+def forget_plan_interest(http: Request, authorization: str | None = Header(default=None)):
+    _rate_limit(http, "billing")
+    _check_write_origin(http)
+    plans.forget_interest(_user_id(authorization))
+    return {"notify": None}
 
 
 MINOR_PURCHASE_MESSAGE = ("Paid plans can only be bought by an adult. Ask a parent or guardian to sign up with their "
@@ -1152,7 +1192,7 @@ def _can_purchase_display(authorization: str | None) -> bool:
 
 class CheckoutRequest(BaseModel):
     plan: Literal["pro", "professional"] = "pro"
-    interval: Literal["month", "year"] = "month"
+    interval: Literal["month", "year", "season"] = "month"  # season: the families' one-time season pass
 
 
 class PortalRequest(BaseModel):

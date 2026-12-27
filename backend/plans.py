@@ -18,12 +18,15 @@ Plans (Visitor / Free / Pro / Professional), AI question limits and the AI prior
 import hashlib
 import heapq
 import itertools
+import logging
 import os
 import threading
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
 from clock import EASTERN, eastern_today
 from database import execute_sql, get_db_connection
+
+logger = logging.getLogger(__name__)
 
 # Daily limits reset at midnight Eastern (EASTERN lives in clock.py, shared with every date comparison).
 
@@ -79,6 +82,12 @@ PRO_STATUSES = {"active", "trialing", "past_due"}  # live subscriptions; past_du
 # past_due keeps Pro for this long, so a failed card can't mean Pro forever. Stripe starts the new period
 # before charging for it, so the clock starts at the unpaid period's start (its end if that is unknown).
 PAST_DUE_GRACE = timedelta(days=7)
+# The families' season pass (owner decision 2026-12-27; docs/strategy/VERDICT.md "Application season pass: $79 for
+# 12 months, one payment"): Pro for this many months from the purchase, with no automatic renewal.
+SEASON_PASS_MONTHS = 12
+# Founding price for Professional: the first FOUNDING_LIMIT consultants who subscribe (owner decision 2026-12-27).
+FOUNDING_LIMIT = _env_int("FOUNDING_LIMIT", 50)
+INTEREST_PLANS = ("pro", "professional")
 
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS user_plans (
@@ -96,6 +105,27 @@ ALTER TABLE user_plans ADD COLUMN IF NOT EXISTS current_period_start TIMESTAMP;
 -- 'month' or 'year' (from the subscription's Stripe price) and the end of a Stripe free trial, for the billing menu.
 ALTER TABLE user_plans ADD COLUMN IF NOT EXISTS billing_interval TEXT;
 ALTER TABLE user_plans ADD COLUMN IF NOT EXISTS trial_end TIMESTAMP;
+-- The families' season pass (one payment, no renewal): Pro until season_pass_until. The checkout session and payment
+-- intent tie a refund or dispute back to the pass. Subscriptions never touch these columns.
+ALTER TABLE user_plans ADD COLUMN IF NOT EXISTS season_pass_until TIMESTAMP;
+ALTER TABLE user_plans ADD COLUMN IF NOT EXISTS season_pass_session TEXT;
+ALTER TABLE user_plans ADD COLUMN IF NOT EXISTS season_payment_intent TEXT;
+
+-- "Notify me when paid plans open": a flag and the plan of interest on the account (no new email is collected; the
+-- account already has one). One row per account; deleted with the account.
+CREATE TABLE IF NOT EXISTS plan_interest (
+    user_id TEXT PRIMARY KEY,
+    plan TEXT NOT NULL,
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW()
+);
+
+-- Professional subscribers who got the founding price (first FOUNDING_LIMIT). A place stays used once taken.
+CREATE TABLE IF NOT EXISTS founding_subscribers (
+    user_id TEXT PRIMARY KEY,
+    subscription_id TEXT,
+    claimed_at TIMESTAMP DEFAULT NOW()
+);
 
 CREATE TABLE IF NOT EXISTS usage_tracking (
     user_id TEXT NOT NULL,
@@ -151,17 +181,53 @@ def next_daily_reset(now: datetime | None = None) -> datetime:
 
 # ---------- Plans ----------
 
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def app_trial_end(user_id: str | None, now: datetime | None = None) -> datetime | None:
+    """End of the account's running in-app Professional trial (user_workspace, no card), or None.
+
+    Read here (not through workspace.py, which imports this module) under the same row-level security as the
+    workspace: app.user_id is set for the one statement's transaction. Any database trouble means "no trial"."""
+    if not user_id:
+        return None
+    try:
+        conn = get_db_connection()
+    except Exception as e:  # no database: Free
+        logger.debug("No trial check: %s", type(e).__name__)
+        return None
+    try:
+        with conn, conn.cursor() as cursor:
+            cursor.execute("SELECT set_config('app.user_id', %s, true)", (user_id,))
+            cursor.execute("SELECT trial_ends_at FROM user_workspace "
+                           "WHERE user_id = %s AND trial_started_at IS NOT NULL", (user_id,))
+            row = cursor.fetchone()
+    except Exception as e:  # the workspace tables don't exist yet
+        logger.debug("No trial check: %s", type(e).__name__)
+        return None
+    finally:
+        conn.close()
+    ends = row[0] if row else None
+    return ends if ends and ends > (now or _utcnow()) else None
+
+
 def get_plan(user_id: str | None) -> dict:
     """{'plan': 'free'|'pro'|'professional', 'status', 'current_period_end', 'cancel_at_period_end', 'has_billing',
-    'interval' ('month'/'year' or None), 'trial_end', 'subscribed_plan' (the plan of the stored subscription, live
-    or not: what the billing menu names when a payment failed)}."""
+    'interval' ('month'/'year'/'season' or None), 'trial_end', 'subscribed_plan' (the plan of the stored subscription,
+    live or not: what the billing menu names when a payment failed), 'source'}.
+
+    source says where a paid plan comes from: 'subscription' (Stripe), 'season_pass' (the families' one-time pass,
+    no renewal), 'app_trial' (the 14-day in-app Professional trial, no card) or None on Free. The plan the account
+    gets is the best of them: a live Stripe subscription first; an in-app Professional trial lifts Free or a Pro
+    season pass/subscription to Professional limits while it runs (owner blocker B1, docs/INSPECTION.md)."""
     row = None
     if user_id:
         rows = execute_sql("SELECT * FROM user_plans WHERE user_id = %s", (user_id,))
         row = rows[0] if rows else None
     paid = bool(row and row["plan"] in PAID_PLANS
                 and status_is_pro(row["status"], row["current_period_end"], row.get("current_period_start")))
-    return {
+    out = {
         "plan": row["plan"] if paid else "free",
         "status": row["status"] if row else None,
         "current_period_end": row["current_period_end"] if row else None,
@@ -170,7 +236,22 @@ def get_plan(user_id: str | None) -> dict:
         "interval": row.get("billing_interval") if row else None,
         "trial_end": row.get("trial_end") if row else None,
         "subscribed_plan": row["plan"] if row and row.get("stripe_subscription_id") else None,
+        "source": "subscription" if paid else None,
+        "subscription_live": paid,  # a live Stripe subscription, whatever else adds to it (checkout reads this)
+        "season_pass_until": None,
     }
+    season_until = row.get("season_pass_until") if row else None
+    if season_until and season_until > _utcnow():
+        out["season_pass_until"] = season_until
+        if not paid:
+            out.update(plan="pro", status="season", current_period_end=season_until, cancel_at_period_end=True,
+                       interval="season", trial_end=None, source="season_pass")
+    if out["plan"] != "professional":
+        trial_end = app_trial_end(user_id)
+        if trial_end:
+            out.update(plan="professional", status="trialing", trial_end=trial_end, current_period_end=trial_end,
+                       cancel_at_period_end=False, interval=None, source="app_trial")
+    return out
 
 
 def status_is_pro(status: str | None, period_end: datetime | None, period_start: datetime | None = None) -> bool:
@@ -310,6 +391,125 @@ def forget_customer(customer_id: str | None) -> None:
         """,
         (customer_id,),
     )
+
+
+def add_months(moment: datetime, months: int) -> datetime:
+    """The same day and time `months` later (the last day of the month when that day doesn't exist)."""
+    month_index = moment.month - 1 + months
+    year, month = moment.year + month_index // 12, month_index % 12 + 1
+    for day in (moment.day, 30, 29, 28):
+        try:
+            return moment.replace(year=year, month=month, day=day)
+        except ValueError:
+            continue
+    raise ValueError("bad date")
+
+
+def season_pass_end(purchased_at: datetime) -> datetime:
+    """When a season pass bought at purchased_at (naive UTC) ends: SEASON_PASS_MONTHS later, no renewal."""
+    return add_months(purchased_at, SEASON_PASS_MONTHS)
+
+
+def grant_season_pass(user_id: str, customer_id: str | None, session_id: str, payment_intent: str | None,
+                      purchased_at: datetime) -> datetime:
+    """Store a paid season pass (from the checkout webhook). The same checkout session twice changes nothing; a second
+    pass bought while one runs starts when the first one ends. Returns the end."""
+    rows = execute_sql("SELECT season_pass_until, season_pass_session FROM user_plans WHERE user_id = %s", (user_id,))
+    current = rows[0] if rows else {}
+    if current.get("season_pass_session") == session_id and current.get("season_pass_until"):
+        return current["season_pass_until"]
+    start = purchased_at
+    if current.get("season_pass_until") and current["season_pass_until"] > start:
+        start = current["season_pass_until"]
+    ends = season_pass_end(start)
+    execute_write(
+        """
+        INSERT INTO user_plans (user_id, stripe_customer_id, season_pass_until, season_pass_session,
+                                season_payment_intent)
+        VALUES (%s, %s, %s, %s, %s)
+        ON CONFLICT (user_id) DO UPDATE SET
+            stripe_customer_id = COALESCE(EXCLUDED.stripe_customer_id, user_plans.stripe_customer_id),
+            season_pass_until = EXCLUDED.season_pass_until, season_pass_session = EXCLUDED.season_pass_session,
+            season_payment_intent = EXCLUDED.season_payment_intent, updated_at = NOW()
+        """,
+        (user_id, customer_id, ends, session_id, payment_intent),
+    )
+    return ends
+
+
+def end_season_pass(customer_id: str | None = None, payment_intent: str | None = None) -> int:
+    """End a season pass now (full refund, dispute or fraud warning), by its payment or by the customer."""
+    if payment_intent:
+        rows = execute_write("UPDATE user_plans SET season_pass_until = NOW() AT TIME ZONE 'UTC', updated_at = NOW() "
+                             "WHERE season_payment_intent = %s AND season_pass_until IS NOT NULL RETURNING user_id",
+                             (payment_intent,))
+        if rows:
+            return len(rows)
+    if customer_id:
+        rows = execute_write("UPDATE user_plans SET season_pass_until = NOW() AT TIME ZONE 'UTC', updated_at = NOW() "
+                             "WHERE stripe_customer_id = %s AND season_pass_until > NOW() AT TIME ZONE 'UTC' "
+                             "RETURNING user_id", (customer_id,))
+        return len(rows)
+    return 0
+
+
+# ---------- "Notify me when paid plans open" ----------
+
+def note_interest(user_id: str, plan: str) -> dict:
+    """Flag the account as wanting to hear when paid plans open, for a plan ('pro' or 'professional')."""
+    if plan not in INTEREST_PLANS:
+        raise ValueError("Pick Pro or Professional.")
+    execute_write(
+        """
+        INSERT INTO plan_interest (user_id, plan) VALUES (%s, %s)
+        ON CONFLICT (user_id) DO UPDATE SET plan = EXCLUDED.plan, updated_at = NOW()
+        """,
+        (user_id, plan),
+    )
+    return {"plan": plan}
+
+
+def interest_for(user_id: str | None) -> dict | None:
+    if not user_id:
+        return None
+    rows = execute_sql("SELECT plan FROM plan_interest WHERE user_id = %s", (user_id,))
+    return {"plan": rows[0]["plan"]} if rows else None
+
+
+def forget_interest(user_id: str) -> None:
+    execute_write("DELETE FROM plan_interest WHERE user_id = %s", (user_id,))
+
+
+def interest_counts() -> dict:
+    """{'pro': n, 'professional': n} for the admin page."""
+    rows = execute_sql("SELECT plan, count(*) AS n FROM plan_interest GROUP BY plan")
+    counts = {name: 0 for name in INTEREST_PLANS}
+    counts.update({r["plan"]: int(r["n"]) for r in rows if r["plan"] in counts})
+    return counts
+
+
+# ---------- Founding price (first FOUNDING_LIMIT Professional subscribers) ----------
+
+def founding_claimed() -> int:
+    return int(execute_sql("SELECT count(*) AS n FROM founding_subscribers")[0]["n"])
+
+
+def founding_remaining() -> int:
+    return max(0, FOUNDING_LIMIT - founding_claimed())
+
+
+def is_founding(user_id: str) -> bool:
+    return bool(execute_sql("SELECT 1 AS ok FROM founding_subscribers WHERE user_id = %s", (user_id,)))
+
+
+def claim_founding(user_id: str, subscription_id: str | None) -> bool:
+    """Record a founding subscriber (a Professional subscription with the founding discount). Once per account."""
+    rows = execute_write(
+        "INSERT INTO founding_subscribers (user_id, subscription_id) VALUES (%s, %s) "
+        "ON CONFLICT (user_id) DO NOTHING RETURNING user_id",
+        (user_id, subscription_id),
+    )
+    return bool(rows)
 
 
 def execute_write(sql: str, params: tuple) -> list[dict]:

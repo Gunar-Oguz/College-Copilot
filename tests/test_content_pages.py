@@ -107,7 +107,7 @@ def test_consultant_page_is_honest():
     for claim in ("compliant", "compliance", "testimonial", "trusted by", "#1", "best "):
         assert claim not in lowered, claim
     assert "Review your own obligations (for example FERPA, COPPA" in text
-    assert '<span data-price="professional.month">$99</span>' in text and 'href="/workspace"' in text
+    assert '<span data-price="professional.month">$49</span>' in text and 'href="/workspace"' in text
 
 
 def test_consultant_page_numbers_and_screenshots(client):

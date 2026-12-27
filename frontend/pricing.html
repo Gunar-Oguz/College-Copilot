@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#f7f5f0" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0c151c" media="(prefers-color-scheme: dark)">
   <meta name="support-email" content="<!--support-email-->support@collegecopilot.com<!--/support-email-->">
-  <meta name="description" content="Free to start. Pro is $29.99 a month or $199 a year for 60 AI questions a day. Professional is $99 a month with a consultant workspace, 14 days free.">
+  <meta name="description" content="Free to start. Pro: $14.99 a month or a $79 season pass (12 months, one payment). Professional for consultants: $49 a month, 14 days free.">
   <meta property="og:image" content="/static/og-image.png">
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary_large_image">
@@ -48,12 +48,12 @@
           <span class="eyebrow">Pricing</span>
           <h1 class="title-1">Free to start. Pay only when it earns its place.</h1>
           <p class="lead">No card to begin. Pro for families going deep on a college search, Professional for consultants who advise many students.</p>
-          <p class="callout note soon-note" id="pro-soon-note" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span><b>Paid plans are coming soon.</b> Payments aren't switched on yet, so nobody can be charged. Everything on the Free plan works today.</span></p>
+          <p class="callout note soon-note" id="pro-soon-note" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span><b>Paid plans open soon.</b> Nobody can be charged yet. Tap "Notify me" and we'll tell you at your account email. Everything on Free works today, and the Professional trial starts right now.</span></p>
         </div>
 
-        <div class="billing-toggle" role="radiogroup" aria-label="Billing period" id="billing-toggle">
+        <div class="billing-toggle" role="radiogroup" aria-label="Professional billing period" id="billing-toggle" hidden>
           <button type="button" role="radio" aria-checked="true" data-interval="month">Monthly</button>
-          <button type="button" role="radio" aria-checked="false" data-interval="year">Yearly <span class="save-pill" id="save-pill">Save 45%</span></button>
+          <button type="button" role="radio" aria-checked="false" data-interval="year">Yearly <span class="save-pill" id="save-pill" hidden></span></button>
         </div>
 
         <div class="price-cards three">
@@ -69,7 +69,6 @@
               <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>School search and full school profiles</span></li>
               <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Reach, match and safety lists (<span data-plan-value="free.school_list_per_category">2</span> per group)</span></li>
               <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Save up to <span data-plan-value="free.saved_schools">3</span> schools, compare up to <span data-plan-value="free.compare_schools">3</span></span></li>
-              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Latest <span data-plan-value="free.visible_reviews">2</span> student reviews per school</span></li>
               <li class="locked"><span class="lock" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span><span class="sr-only">Not included: </span>Deadline calendar, checklists, fit analysis, CSV export</span></li>
             </ul>
             <div class="price-action">
@@ -81,28 +80,28 @@
             <span class="price-ribbon">Most popular with families</span>
             <div class="price-top">
               <h2 class="price-name" id="pro-title">Pro <span class="pro-badge big">PRO</span></h2>
-              <p class="price-desc">For students and parents building and tracking a serious college list.</p>
+              <p class="price-desc">For families building and tracking a serious college list. Bought by a parent or guardian.</p>
             </div>
-            <div class="price-amount"><b data-plan-amount="pro">$29.99</b><span data-plan-per="pro">/ month</span></div>
-            <p class="price-sub" data-plan-sub="pro">or $199 a year (save 45%)</p>
+            <div class="price-amount"><b data-plan-amount="pro">$14.99</b><span data-plan-per="pro">/ month</span></div>
+            <p class="price-sub" data-plan-sub="pro">or a <b data-price="pro.season">$79</b> season pass: 12 months, one payment, no renewal</p>
             <ul class="price-list">
               <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Up to <b><span data-plan-value="pro.daily_questions">60</span></b> AI questions a day (<span data-plan-value="pro.monthly_questions">800</span> a month)</span></li>
               <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Save unlimited schools</span></li>
               <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Compare up to <span data-plan-value="pro.compare_schools">10</span> schools side by side</span></li>
               <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>School lists with up to <span data-plan-value="pro.school_list_per_category">10</span> per group</span></li>
               <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Deadline calendar (.ics), checklists and CSV export</span></li>
-              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>"Why this school?" fit analysis and all student reviews</span></li>
-              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Priority answers when the service is busy</span></li>
+              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>"Why this school?" fit analysis</span></li>
             </ul>
             <div class="price-action">
               <p class="plan-status" data-plan-status="pro" hidden></p>
               <button type="button" class="btn btn-primary btn-lg price-btn" data-plan-cta="pro" disabled>Loading...</button>
+              <button type="button" class="btn btn-secondary btn-lg price-btn" data-plan-cta="pro-season" hidden>Get the season pass</button>
               <p class="minor-note" data-minor-note hidden>Paid plans are bought by an adult. Ask a parent or guardian to sign up with their own account and choose a plan. Everything on Free keeps working for you.</p>
               <div class="plan-links" data-plan-links="pro" hidden>
                 <button type="button" class="link-btn" data-manage>Manage billing</button>
                 <button type="button" class="link-btn danger" data-cancel>Cancel subscription</button>
               </div>
-              <p class="price-fine" data-plan-fine="pro">Cancel anytime. Secure payment by Stripe.</p>
+              <p class="price-fine" data-plan-fine="pro">Monthly: cancel anytime. Season pass: one payment, never renews. Secure payment by Stripe.</p>
             </div>
           </section>
 
@@ -111,8 +110,9 @@
               <h2 class="price-name" id="professional-title">Professional</h2>
               <p class="price-desc">For independent college consultants with a caseload of students. <a href="/for-consultants">See what's included</a>.</p>
             </div>
-            <div class="price-amount"><b data-plan-amount="professional">$99</b><span data-plan-per="professional">/ month</span></div>
+            <div class="price-amount"><b data-plan-amount="professional">$49</b><span data-plan-per="professional">/ month</span></div>
             <p class="price-sub" data-plan-sub="professional">14 days free, then billed monthly</p>
+            <p class="founding-note" id="founding-note"><span class="badge accent">Founding price</span> <span id="founding-text"><b>$39 a month</b> for 12 months. Founding price for the first 50 consultants.</span></p>
             <ul class="price-list">
               <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span><b>Everything in Pro</b></span></li>
               <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Up to <b><span data-plan-value="professional.daily_questions">200</span></b> AI questions a day (<span data-plan-value="professional.monthly_questions">2,000</span> a month)</span></li>
@@ -129,11 +129,12 @@
                 <button type="button" class="link-btn" data-manage>Manage billing</button>
                 <button type="button" class="link-btn danger" data-cancel>Cancel subscription</button>
               </div>
+              <button type="button" class="btn btn-ghost btn-lg price-btn" data-plan-cta="professional-notify" hidden>Notify me when paid plans open</button>
               <p class="price-fine" data-plan-fine="professional">Card required for the trial. Cancel before it ends and you pay nothing.</p>
             </div>
           </section>
         </div>
-        <p class="price-footnote">Prices in U.S. dollars. Sales tax may be added at checkout where it applies. Plans renew automatically until you cancel.</p>
+        <p class="price-footnote">Prices in U.S. dollars. Sales tax may be added at checkout where it applies. Monthly plans renew automatically until you cancel; the season pass never renews.</p>
 
         <section class="plans-compare" aria-labelledby="compare-title">
           <div class="section-head center">
@@ -150,14 +151,13 @@
                 <tr><th scope="row">Reach, match and safety lists</th><td><span data-plan-value="free.school_list_per_category">2</span> per group</td><td class="pro-col">Up to <span data-plan-value="pro.school_list_per_category">10</span> per group</td><td>Up to <span data-plan-value="professional.school_list_per_category">10</span> per group</td></tr>
                 <tr><th scope="row">Saved schools</th><td><span data-plan-value="free.saved_schools">3</span></td><td class="pro-col">Unlimited</td><td>Unlimited</td></tr>
                 <tr><th scope="row">Side-by-side compare</th><td><span data-plan-value="free.compare_schools">3</span> schools</td><td class="pro-col"><span data-plan-value="pro.compare_schools">10</span> schools</td><td><span data-plan-value="professional.compare_schools">10</span> schools</td></tr>
-                <tr><th scope="row">Student reviews</th><td>Latest <span data-plan-value="free.visible_reviews">2</span></td><td class="pro-col">All</td><td>All</td></tr>
                 <tr><th scope="row">Deadline calendar (.ics)</th><td><span class="mark no" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span class="sr-only">Not included</span></td><td class="pro-col"><span class="mark yes"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="sr-only">Included</span></td><td><span class="mark yes"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="sr-only">Included</span></td></tr>
                 <tr><th scope="row">"Why this school?" fit analysis</th><td><span class="mark no" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span class="sr-only">Not included</span></td><td class="pro-col"><span class="mark yes"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="sr-only">Included</span></td><td><span class="mark yes"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="sr-only">Included</span></td></tr>
                 <tr><th scope="row">Application checklists and CSV export</th><td><span class="mark no" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span class="sr-only">Not included</span></td><td class="pro-col"><span class="mark yes"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="sr-only">Included</span></td><td><span class="mark yes"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="sr-only">Included</span></td></tr>
-                <tr><th scope="row">Priority answers when busy</th><td><span class="mark no" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span class="sr-only">Not included</span></td><td class="pro-col"><span class="mark yes"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="sr-only">Included</span></td><td><span class="mark yes"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="sr-only">Included</span></td></tr>
                 <tr><th scope="row">Student workspace and caseload dashboard</th><td><span class="mark no" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span class="sr-only">Not included</span></td><td class="pro-col"><span class="mark no" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span class="sr-only">Not included</span></td><td><span class="mark yes"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="sr-only">Included</span></td></tr>
                 <tr><th scope="row">Family report per student</th><td><span class="mark no" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span class="sr-only">Not included</span></td><td class="pro-col"><span class="mark no" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span class="sr-only">Not included</span></td><td><span class="mark yes"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="sr-only">Included</span></td></tr>
-                <tr><th scope="row">Free trial</th><td><span aria-hidden="true">–</span><span class="sr-only">None</span></td><td class="pro-col"><span aria-hidden="true">–</span><span class="sr-only">None</span></td><td>14 days</td></tr>
+                <tr><th scope="row">Price</th><td>$0</td><td class="pro-col"><span data-price="pro.month">$14.99</span>/month or <span data-price="pro.season">$79</span> season pass</td><td><span data-price="professional.month">$49</span>/month</td></tr>
+                <tr><th scope="row">Free trial</th><td><span aria-hidden="true">–</span><span class="sr-only">None</span></td><td class="pro-col"><span aria-hidden="true">–</span><span class="sr-only">None</span></td><td>14 days, no card</td></tr>
               </tbody>
             </table>
           </div>
@@ -173,19 +173,27 @@
             <div class="faq-list">
               <details id="soon-faq" hidden>
                 <summary>When can I get a paid plan?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
-                <p>Payments aren't switched on yet. Until they are, nobody can be charged, and everything on the Free plan keeps working. The buttons on this page turn on as soon as paid plans open.</p>
+                <p>Payments aren't switched on yet, so nobody can be charged. Tap "Notify me when paid plans open" and we'll tell you at the email on your account; we don't ask for anything else. Everything on Free keeps working, and consultants can start the 14-day Professional trial today.</p>
               </details>
               <details>
                 <summary>Can I cancel anytime?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
-                <p>Yes, in a few clicks under Manage billing (in your account menu or on this page). You keep your plan until the end of the period you paid for, then move back to Free. Your saved schools stay; you can add more again once you have fewer than 3.</p>
+                <p>Yes, in a few clicks under Manage billing (in your account menu or on this page). You keep your plan until the end of the period you paid for, then move back to Free. Your saved schools stay; you can add more again once you have fewer than 3. The season pass is one payment and never renews, so there is nothing to cancel.</p>
+              </details>
+              <details>
+                <summary>What is the season pass?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+                <p>Pro for 12 months from the day you buy it, for one payment of $79. It doesn't renew and we never charge your card again. When the 12 months are over you move back to Free and keep your saved schools.</p>
               </details>
               <details>
                 <summary>How does the Professional trial work?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
-                <p>You get 14 days of Professional free. Checkout asks for a card but charges nothing until the trial ends, and Stripe emails you a reminder before it does. Cancel before then and you pay nothing. Each account gets one free trial: if you already used the workspace trial, a trial that is still running carries over to its end date.</p>
+                <p>You get 14 days of Professional free, with every Professional limit: 200 AI questions a day, unlimited saved schools, compare up to 10 and the student workspace. Start it here or on the workspace page, with no card. When paid plans are open you can subscribe during the trial and the days you have left carry over. Each account gets one free trial.</p>
               </details>
               <details>
-                <summary>Can I switch between monthly and yearly, or between Pro and Professional?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
-                <p>Yes. Open Manage billing and pick the new plan. Stripe works out the difference for the days left, so you only pay for what you use.</p>
+                <summary>What is the founding price?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+                <p>The first 50 consultants who subscribe to Professional monthly pay $39 a month instead of $49 for their first 12 months. After that the regular price applies. We count founding places on our server and only show how many are left when the number is exact.</p>
+              </details>
+              <details>
+                <summary>Can I switch between Pro and Professional?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+                <p>Yes. On a monthly plan, open Manage billing and pick the new plan; Stripe works out the difference for the days left. With a season pass you can still subscribe to Professional.</p>
               </details>
               <details>
                 <summary>When do daily questions reset?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>

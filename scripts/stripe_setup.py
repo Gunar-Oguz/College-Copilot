@@ -10,10 +10,14 @@ Run it in TEST mode first (docs/PAYMENTS.md, step 3):
 - Refuses live keys (sk_live_ / rk_live_) unless --live is given. Never prints the key.
 - Idempotent: products have fixed ids, prices are found by lookup key. Running it twice creates nothing new.
   If a price amount changed, a new price takes over the lookup key (the old one stays for existing subscribers).
-- Prints the price ids to paste into Render (price ids are not secrets).
+- Prints the price and coupon ids to paste into Render (they are not secrets).
 
-Prices (owner, 2026-12-26): Pro 29.99 USD/month and 199 USD/year; Professional 99 USD/month (the 14-day trial is set
-by the app at checkout). Professional yearly is only created with --professional-yearly-cents (suggested 99000).
+Prices (owner, 2026-12-27): Pro 14.99 USD/month, or the Pro season pass 79 USD one-time (12 months of Pro, no
+renewal; the app sets the period); Professional 49 USD/month (the 14-day trial is set by the app at checkout). Founding
+coupon collegecopilot_founding: 10 USD off Professional for 12 months (39 USD/month), at most 50 redemptions, so Stripe
+itself never gives more than 50 founding places. Professional yearly is only created with --professional-yearly-cents
+(suggested 49000). Old prices (29.99/199/99) are not deleted: a new price takes over each lookup key and existing
+subscribers, if any, keep theirs.
 """
 
 import argparse
@@ -24,8 +28,9 @@ from pathlib import Path
 PRODUCTS = {
     "collegecopilot_pro": {
         "name": "CollegeCopilot Pro",
-        "description": "Up to 60 AI questions a day (800 a month), unlimited saved schools, 10-school compare, "
-                       "deadline calendar, CSV export, checklists and fit analysis.",
+        "description": "For families: up to 60 AI questions a day (800 a month), unlimited saved schools, 10-school "
+                       "compare, deadline calendar, CSV export, checklists and fit analysis. Monthly, or a 12-month "
+                       "season pass paid once.",
         "tax_code": "txcd_10103000",  # SaaS, personal use (confirm in the Stripe Dashboard tax code picker)
     },
     "collegecopilot_professional": {
@@ -35,13 +40,18 @@ PRODUCTS = {
         "tax_code": "txcd_10103001",  # SaaS, business use (confirm in the Stripe Dashboard tax code picker)
     },
 }
-# (product, interval, cents, lookup key, Render env var)
+# (product, interval, cents, lookup key, Render env var); interval None = a one-time price (the season pass)
 PRICES = [
-    ("collegecopilot_pro", "month", 2999, "collegecopilot_pro_monthly", "STRIPE_PRO_MONTHLY_PRICE_ID"),
-    ("collegecopilot_pro", "year", 19900, "collegecopilot_pro_yearly", "STRIPE_PRO_YEARLY_PRICE_ID"),
-    ("collegecopilot_professional", "month", 9900, "collegecopilot_professional_monthly",
+    ("collegecopilot_pro", "month", 1499, "collegecopilot_pro_monthly", "STRIPE_PRO_MONTHLY_PRICE_ID"),
+    ("collegecopilot_pro", None, 7900, "collegecopilot_pro_season", "STRIPE_PRO_SEASON_PRICE_ID"),
+    ("collegecopilot_professional", "month", 4900, "collegecopilot_professional_monthly",
      "STRIPE_PROFESSIONAL_MONTHLY_PRICE_ID"),
 ]
+# The founding price: 10 USD off Professional monthly for 12 months, for the first 50 subscribers.
+FOUNDING_COUPON = {"id": "collegecopilot_founding", "name": "Founding consultant price", "amount_off": 1000,
+                   "currency": "usd", "duration": "repeating", "duration_in_months": 12, "max_redemptions": 50,
+                   "applies_to": {"products": ["collegecopilot_professional"]}}
+FOUNDING_ENV = "STRIPE_FOUNDING_COUPON_ID"
 PROFESSIONAL_YEARLY = ("collegecopilot_professional", "year", None, "collegecopilot_professional_yearly",
                        "STRIPE_PROFESSIONAL_YEARLY_PRICE_ID")
 PORTAL_MARKER = {"app": "collegecopilot"}
@@ -52,8 +62,8 @@ class SetupError(Exception):
     pass
 
 
-def money(cents: int, interval: str) -> str:
-    return "$" + f"{cents / 100:,.2f}/{interval}"
+def money(cents: int, interval: str | None) -> str:
+    return "$" + f"{cents / 100:,.2f}" + (f"/{interval}" if interval else " one-time")
 
 
 def read_env_file(path: Path) -> dict:
@@ -107,34 +117,61 @@ def ensure_product(client, product_id: str, spec: dict, dry_run: bool, log) -> N
     log(f"Product {spec['name']}: created")
 
 
-def ensure_price(client, product_id: str, interval: str, cents: int, lookup_key: str, dry_run: bool, log) -> str | None:
+def ensure_price(client, product_id: str, interval: str | None, cents: int, lookup_key: str, dry_run: bool,
+                 log) -> str | None:
     found = client.v1.prices.list(params={"lookup_keys": [lookup_key], "active": True, "limit": 1}).data
     label = money(cents, interval)
     if found:
         price = found[0]
         recurring = _get(price, "recurring")
-        if (_get(price, "unit_amount") == cents and _get(recurring, "interval") == interval
-                and _get(price, "currency") == "usd"):
+        found_interval = _get(recurring, "interval") if recurring else None
+        if _get(price, "unit_amount") == cents and found_interval == interval and _get(price, "currency") == "usd":
             log(f"Price {lookup_key} ({label}): already there")
             return _get(price, "id")
     if dry_run:
         log(f"Price {lookup_key} ({label}): would {'replace' if found else 'create'}")
         return None
-    price = client.v1.prices.create(params={
-        "product": product_id, "currency": "usd", "unit_amount": cents, "recurring": {"interval": interval},
+    params = {
+        "product": product_id, "currency": "usd", "unit_amount": cents,
         "lookup_key": lookup_key, "transfer_lookup_key": True, "tax_behavior": "exclusive",
         "nickname": lookup_key.replace("collegecopilot_", "").replace("_", " ").title(),
-    }, options={"idempotency_key": f"setup-price-{lookup_key}-{cents}-{interval}"})
+    }
+    if interval:
+        params["recurring"] = {"interval": interval}
+    key = f"setup-price-{lookup_key}-{cents}-{interval or 'once'}"
+    price = client.v1.prices.create(params=params, options={"idempotency_key": key})
     log(f"Price {lookup_key} ({label}): {'replaced (old price kept for current subscribers)' if found else 'created'}")
     return _get(price, "id")
+
+
+def ensure_coupon(client, dry_run: bool, log) -> str | None:
+    """The founding coupon (fixed id). An existing coupon is kept as it is: Stripe coupons can't be edited, and its
+    redemption count is the hard cap of 50 founding places."""
+    import stripe
+
+    coupon_id = FOUNDING_COUPON["id"]
+    try:
+        client.v1.coupons.retrieve(coupon_id)
+        log(f"Coupon {coupon_id} ($10 off for 12 months, 50 places): already there")
+        return coupon_id
+    except stripe.InvalidRequestError as e:
+        if getattr(e, "code", None) != "resource_missing":
+            raise
+    if dry_run:
+        log(f"Coupon {coupon_id}: would create")
+        return None
+    client.v1.coupons.create(params={**FOUNDING_COUPON, "metadata": PORTAL_MARKER},
+                             options={"idempotency_key": f"setup-coupon-{coupon_id}"})
+    log(f"Coupon {coupon_id} ($10 off for 12 months, 50 places): created")
+    return coupon_id
 
 
 def ensure_portal(client, price_ids: dict, app_url: str, dry_run: bool, log) -> str | None:
     """Customer Portal: update card and email/address, see invoices, cancel at period end, switch between every
     price (monthly/yearly, Pro/Professional) with proration. No pausing."""
     products = {}
-    for (product_id, _interval), pid in price_ids.items():
-        if pid:
+    for (product_id, interval), pid in price_ids.items():
+        if pid and interval:  # subscriptions only: the one-time season pass can't be switched to in the portal
             products.setdefault(product_id, []).append(pid)
     params = {
         "business_profile": {"headline": "CollegeCopilot: manage your plan",
@@ -172,7 +209,7 @@ def main(argv=None, client_factory=None, env=None, log=print) -> int:
     parser.add_argument("--dry-run", action="store_true", help="show what would be created, change nothing")
     parser.add_argument("--portal", action="store_true", help="also create/update the Customer Portal settings")
     parser.add_argument("--professional-yearly-cents", type=int, default=None,
-                        help="also create a yearly Professional price, e.g. 99000 for 990 USD/year")
+                        help="also create a yearly Professional price, e.g. 49000 for 490 USD/year")
     args = parser.parse_args(argv)
     env = dict(env if env is not None else {**read_env_file(ROOT / ".env"), **os.environ})
     try:
@@ -192,7 +229,7 @@ def main(argv=None, client_factory=None, env=None, log=print) -> int:
     prices = list(PRICES)
     if args.professional_yearly_cents:
         if args.professional_yearly_cents < 100:
-            log("Stopped: --professional-yearly-cents is in cents (99000 = 990 USD)")
+            log("Stopped: --professional-yearly-cents is in cents (49000 = 490 USD)")
             return 2
         prices.append((*PROFESSIONAL_YEARLY[:2], args.professional_yearly_cents, *PROFESSIONAL_YEARLY[3:]))
     ids, env_lines = {}, []
@@ -201,6 +238,9 @@ def main(argv=None, client_factory=None, env=None, log=print) -> int:
         ids[(product_id, interval)] = pid
         if pid:
             env_lines.append(f"{env_name}={pid}")
+    coupon_id = ensure_coupon(client, args.dry_run, log)
+    if coupon_id:
+        env_lines.append(f"{FOUNDING_ENV}={coupon_id}")
     if args.portal:
         app_url = (env.get("APP_URL") or "https://collegecopilot.onrender.com").rstrip("/")
         config_id = ensure_portal(client, ids, app_url, args.dry_run, log)
