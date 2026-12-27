@@ -154,7 +154,8 @@ GRADUATES_RE = re.compile(
 GRADUATES_HINT = (
     "This question is about how many students earn degrees in a field: use program_awards (degrees awarded to all "
     "students, IPEDS Completions) joined ON program_awards.school_id = schools.id with schools.year = the latest "
-    "year. Filter the major's 4-digit cip_code(s) (computer science: cip_code IN ('11.01', '11.07')) and "
+    "year. Filter the major's 4-digit cip_code(s) (for these degree counts, computer science is cip_code IN "
+    "('11.01', '11.07'): colleges report it under either code) and "
     "credential_level = 3 unless another level is asked; SUM(program_awards.awards_latest) AS degrees_awarded and "
     "MAX(program_awards.award_year) AS award_year, GROUP BY the school, HAVING SUM(program_awards.awards_latest) > 0, "
     "ORDER BY degrees_awarded DESC. Do not use "

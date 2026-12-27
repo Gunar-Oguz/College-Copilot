@@ -40,9 +40,11 @@ def test_graduates_questions_get_the_degrees_awarded_hint():
 
 def test_planner_knows_programs_has_no_counts_and_where_they_are():
     prompt = planner.build_prompt("schema", "2024-25")
-    assert "programs has NO graduate counts" in prompt and "program_awards" in prompt
+    assert "programs has no graduate counts" in prompt and "program_awards" in prompt
     assert "SUM(program_awards.awards_latest) AS degrees_awarded" in prompt
-    assert "'11.01' and '11.07'" in prompt  # colleges file computer science under either code
+    assert "'11.01'" not in prompt  # programs questions keep '11.07' only (evals); degree counts get it as a hint
+    assert "('11.01', '11.07')" in guardrails.question_hints(MA_CS)
+    assert "Use it ONLY for how many students earn degrees" in prompt  # program questions keep using programs
 
 
 def test_award_rows_come_straight_from_the_scorecard_counts():

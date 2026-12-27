@@ -117,8 +117,10 @@ COLUMN_NOTES = """
   every school in the schools table (don't exclude closed ones) unless the question asks about open schools.
 - program_awards (IPEDS Completions via College Scorecard, ALL students) counts degrees and certificates awarded
   per school, cip_code ('NN.NN', same codes as programs) and credential_level: awards_latest (award_year) and
-  awards_prior (prior_award_year). Use it for "most graduates", "most degrees", "largest/biggest program", "how many
-  students graduate in <major>". programs has NO graduate counts (earnings and debt only).
+  awards_prior (prior_award_year). Use it ONLY for how many students earn degrees ("most graduates", "most degrees
+  awarded", "largest/biggest program", "how many students graduate in <major>"): programs has no graduate counts.
+  Everything else about programs (which schools offer a program, how many programs, program years, earnings, debt)
+  still uses programs, with its own years; program_awards years are award years, not programs years.
 - state_aid_programs lists state grant programs (state, program_name, aid_basis, eligibility, award_amount as
   published, award_year, application_deadline, source_url); it has no school_id.
 - school_deadlines dates come from each college's own admissions page (source_url) for the cycle in cycle.
@@ -137,8 +139,8 @@ VOCABULARY (how to sort when the question uses these words and names no other me
   major, use programs.earnings_median_4yr (else earnings_median_1yr) for that cip_code, bachelor's
   (credential_level = 3) unless another level is asked, programs.year = the latest year.
 - "most graduates", "most degrees awarded", "largest" or "biggest" <major> program, "produces the most <major>
-  graduates": program_awards for that major's 4-digit cip_code(s) (computer science = '11.01' and '11.07', which
-  colleges use interchangeably; nursing = '51.38'; business = '52.02'), credential_level = 3 (bachelor's) unless
+  graduates": program_awards for that major's 4-digit cip_code (nursing = '51.38', business = '52.02'; a hint
+  with the question gives the codes for computer science), credential_level = 3 (bachelor's) unless
   another level is asked, joined ON program_awards.school_id = schools.id with schools.year = the latest year:
   SELECT schools.id, schools.name, schools.state, SUM(program_awards.awards_latest) AS degrees_awarded,
   MAX(program_awards.award_year) AS award_year ... GROUP BY schools.id, schools.name, schools.state
