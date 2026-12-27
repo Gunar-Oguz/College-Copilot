@@ -212,7 +212,7 @@ def test_workspace_files_use_tokens_and_no_new_external_resources():
     for text in (css, js):
         assert "//cdn" not in text and "googleapis" not in text and "http://" not in text and "https://" not in text
     external = set(re.findall(r'(?:src|href)="(https?://[^"]+)"', html))
-    assert external == {"https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"}
+    assert external == {"https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"}
     assert "@media (min-width: 641px)" in css and "@media (max-width: 640px)" in css
     assert "anthropic" not in js.lower() and "/ask" not in js
 

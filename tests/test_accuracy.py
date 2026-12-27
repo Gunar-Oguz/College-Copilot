@@ -8,7 +8,6 @@ Run from the repo root:
 """
 
 from datetime import date, timedelta
-from pathlib import Path
 from types import SimpleNamespace
 
 import psycopg2
@@ -21,6 +20,7 @@ import pro_features
 import school_profile
 from planner import Answer, build_prompt
 from presentation import build_blocks, column_meta, format_value, mark_deadlines, unsupported_numbers
+from pages import page_source  # noqa: E402
 
 TODAY = date(2026, 12, 25)
 UCLA = {"id": 110662, "name": "University of California-Los Angeles", "admission_rate": 0.0897,
@@ -186,7 +186,9 @@ def ask(monkeypatch, summary):
 def test_answer_does_not_take_numbers_from_the_sql(monkeypatch):
     response, client = ask(monkeypatch, "UCLA is in the top 10, with a 92.6% graduation rate.")
     assert client.calls == 2  # rejected, retried, then the plain fallback
-    assert response.response == "Here is the data for University of California-Los Angeles."
+    # The plain fallback gives the school's own numbers from the data (never the SQL's "top 10").
+    assert response.response.startswith("University of California-Los Angeles: acceptance rate 9.0%;")
+    assert "10" not in response.response
 
 
 def test_answer_keeps_a_correct_summary(monkeypatch):
@@ -274,7 +276,7 @@ def test_best_value_requires_a_real_net_price():
 # ---------- 5, 8. Page text ----------
 
 def page(name):
-    return (Path(__file__).resolve().parents[1] / "frontend" / name).read_text(encoding="utf-8")
+    return page_source(name)
 
 
 def test_score_explanation_and_landing_wording():

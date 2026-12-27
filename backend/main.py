@@ -10,7 +10,7 @@ import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Literal
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlsplit
 
 import anthropic
 import psycopg2
@@ -35,6 +35,7 @@ import billing
 import bot_check
 import counters
 import family_report
+import help_page
 import federal_oversight  # noqa: F401 (used by school_profile; imported here so tests can patch it)
 import field_crypto
 import list_health
@@ -43,8 +44,10 @@ import monitoring
 import personal_details
 import photos
 import plans
+import school_seo
 import pro_features
 import school_list
+import school_lookup
 import site_feedback
 import stripe
 import user_data
@@ -96,6 +99,8 @@ async def lifespan(_app: FastAPI):
             answer_cache.ensure_tables()
             workspace.ensure_tables()
             restrict_public_api()
+            if not school_lookup.ensure_search_index():
+                logger.warning("School name search index is missing (see docs/LAUNCH.md): search works, slower")
         except psycopg2.Error as e:
             logger.error("Could not create user or log tables: %s", e)
         ensure_planner_role()  # after the tables exist, so the app tables are left out of its grants
@@ -134,14 +139,19 @@ def _supabase_origin() -> str:
     return match.group(0) if match else "https://*.supabase.co"
 
 
-# The pages use inline scripts and styles, and load supabase-js from jsDelivr (see docs/LAUNCH.md).
+# Scripts come only from this site (frontend/static, page scripts in static/pages/) and the pinned supabase-js file
+# on jsDelivr, which every page loads with a Subresource Integrity hash. No inline scripts, so no 'unsafe-inline' for
+# scripts (an injected <script> or onclick= can't run). Styles still allow inline style attributes.
 # Stripe Checkout and Google sign-in are full-page redirects, so they need no entries here.
 # Cloudflare Turnstile (bot check) needs its one origin in script-src and frame-src, only when it is configured.
+SUPABASE_JS_SOURCE = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/"  # the pinned version's folder only
+
+
 def content_security_policy(turnstile: bool = False) -> str:
     extra = f" {bot_check.TURNSTILE_ORIGIN}" if turnstile else ""
     return "; ".join([
         "default-src 'self'",
-        f"script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net{extra}",
+        f"script-src 'self' {SUPABASE_JS_SOURCE}{extra}",
         "style-src 'self' 'unsafe-inline'",
         "img-src 'self' data: https://upload.wikimedia.org https://thumb.wikimedia.org https://*.googleusercontent.com",
         f"connect-src 'self' {_supabase_origin()}",
@@ -166,6 +176,12 @@ SECURITY_HEADERS = {
 # Personal data and admin pages are never kept by the browser cache or a shared proxy.
 NO_STORE_PREFIXES = ("/me/", "/admin", "/api/subscription", "/api/create-checkout-session", "/api/billing-portal",
                      "/report/", "/api/feedback")
+# Never in search results: personal pages, the admin, shared family reports, the workspace app and raw API data.
+NOINDEX_PREFIXES = ("/me/", "/admin", "/report/", "/workspace", "/api/", "/config")
+# /static files: a URL with ?v=<content hash> (added by _page_html) never changes, so browsers keep it for a year;
+# a bare URL (from a script or stylesheet) is re-checked after 10 minutes.
+STATIC_CACHE_VERSIONED = "public, max-age=31536000, immutable"
+STATIC_CACHE_BARE = "public, max-age=600"
 
 
 @app.middleware("http")
@@ -173,11 +189,39 @@ async def security_headers(request: Request, call_next):
     response = await call_next(request)
     for name, value in SECURITY_HEADERS.items():
         response.headers.setdefault(name, value)
-    if request.url.path.startswith(NO_STORE_PREFIXES):
+    path = request.url.path
+    if path.startswith(NO_STORE_PREFIXES):
         response.headers["Cache-Control"] = "no-store"
+    if path.startswith(NOINDEX_PREFIXES):
+        response.headers.setdefault("X-Robots-Tag", "noindex, nofollow")
+    if path.startswith("/static/") and response.status_code in (200, 304):
+        versioned = "v" in parse_qs(request.url.query)
+        response.headers["Cache-Control"] = STATIC_CACHE_VERSIONED if versioned else STATIC_CACHE_BARE
     if request.headers.get("x-forwarded-proto") == "https":
         response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
     return response
+
+
+# One copy of the site for search engines: with CANONICAL_HOST_REDIRECT=1 and APP_URL on the custom domain, a GET
+# to any other host (e.g. collegecopilot.onrender.com) gets a 301 to the same path on APP_URL. Health checks and
+# Stripe webhooks are left alone so monitors and Stripe keep working. Off by default (turn on once the domain is live).
+REDIRECT_SKIP_PREFIXES = ("/health", "/api/webhook", "/stripe/webhook")
+
+
+def canonical_host() -> str | None:
+    if os.getenv("CANONICAL_HOST_REDIRECT", "").strip().lower() not in ("1", "true", "yes", "on") or not _app_url:
+        return None
+    return urlsplit(_app_url).hostname
+
+
+@app.middleware("http")
+async def redirect_to_canonical_host(request: Request, call_next):
+    host = canonical_host()
+    if (host and request.method in ("GET", "HEAD") and not request.url.path.startswith(REDIRECT_SKIP_PREFIXES)
+            and request.headers.get("host", "").split(":")[0].lower() != host.lower()):
+        query = f"?{request.url.query}" if request.url.query else ""
+        return RedirectResponse(_app_url + request.url.path + query, status_code=301)
+    return await call_next(request)
 
 
 class RateLimiter:
@@ -423,7 +467,7 @@ def ask(request: AskRequest, http: Request, authorization: str | None = Header(d
     _rate_limit(http, "ask")
     question = request.question.strip()
     if not question:
-        raise HTTPException(status_code=400, detail="Question cannot be empty")
+        raise HTTPException(status_code=400, detail="Type a question first.")
 
     # Questions are not written to the server log (they go to query_logs, scrubbed, kept 90 days).
     started = time.monotonic()
@@ -520,7 +564,7 @@ def ask(request: AskRequest, http: Request, authorization: str | None = Header(d
         logger.error("Claude API error: %s", type(e).__name__)
         give_back()
         _log(asked, None, f"Claude API error: {type(e).__name__}", started, "error")
-        raise HTTPException(status_code=502, detail="AI service error, please try again")
+        raise HTTPException(status_code=502, detail="We couldn't get an answer just now. Please try again in a moment.")
 
     tokens = ai_costs.merge_usage(stats.get("plan_usage"), stats.get("usage"))
     model = stats.get("model") or default_model()
@@ -847,9 +891,9 @@ def _user_id(authorization: str | None, check_age: bool = True) -> str:
 def _note_text(request: NoteRequest) -> str:
     text = request.note_text.strip()
     if not text:
-        raise HTTPException(status_code=400, detail="Note cannot be empty")
+        raise HTTPException(status_code=400, detail="Write something before saving the note.")
     if len(text) > 5000:
-        raise HTTPException(status_code=400, detail="Note is too long (5,000 characters max)")
+        raise HTTPException(status_code=400, detail="Notes can be up to 5,000 characters.")
     return text
 
 
@@ -927,6 +971,9 @@ def school_api(unitid: int, http: Request, authorization: str | None = Header(de
     if not profile:
         raise HTTPException(status_code=404, detail="School not found")
     profile["reviews"]["locked"] = 0 if pro else max(0, profile["reviews"]["count"] - plans.FREE_VISIBLE_REVIEWS)
+    scorecard = next((d["year"] for d in profile.get("data_years") or []
+                      if d.get("source") == "College Scorecard"), None)
+    profile["summary"] = school_seo.summary({**profile, "scorecard_year": scorecard})
     return profile
 
 
@@ -982,10 +1029,10 @@ def put_my_review(unitid: int, request: ReviewRequest, http: Request,
     _rate_limit(http, "reviews")
     user_id = _user_id(authorization)
     if not 1 <= request.rating <= 5:
-        raise HTTPException(status_code=400, detail="Rating must be 1 to 5 stars")
+        raise HTTPException(status_code=400, detail="Choose 1 to 5 stars.")
     text = request.review_text.strip()
     if len(text) > user_data.REVIEW_TEXT_MAX:
-        raise HTTPException(status_code=400, detail="Review is too long (2,000 characters max)")
+        raise HTTPException(status_code=400, detail="Reviews can be up to 2,000 characters.")
     error, status = moderation.check_review(text)
     if error:
         raise HTTPException(status_code=400, detail=error)
@@ -1047,7 +1094,8 @@ def _billing_call(fn, *args):
         raise HTTPException(status_code=400, detail=str(e))
     except stripe.StripeError as e:
         logger.error("Stripe error: %s", e)
-        raise HTTPException(status_code=502, detail="Payment service error, please try again")
+        raise HTTPException(status_code=502,
+                            detail="We couldn't reach our payment provider. Please try again in a moment.")
 
 
 @app.get("/api/subscription")
@@ -1211,11 +1259,11 @@ class ChecklistItemRequest(BaseModel):
 
 def _check_profile(p: ProfileRequest) -> dict:
     data = p.model_dump()
-    checks = [("gpa", 0, 5), ("sat", 400, 1600), ("act", 1, 36), ("family_income", 0, 10_000_000),
-              ("budget", 0, 1_000_000)]
-    for field, lo, hi in checks:
+    checks = [("gpa", "GPA", 0, 5), ("sat", "SAT score", 400, 1600), ("act", "ACT score", 1, 36),
+              ("family_income", "Family income", 0, 10_000_000), ("budget", "Budget", 0, 1_000_000)]
+    for field, label, lo, hi in checks:
         if data[field] is not None and not lo <= data[field] <= hi:
-            raise HTTPException(status_code=400, detail=f"{field.replace('_', ' ')} must be between {lo:,} and {hi:,}")
+            raise HTTPException(status_code=400, detail=f"{label} must be between {lo:,} and {hi:,}.")
     if data["home_state"]:
         data["home_state"] = data["home_state"].strip().upper()[:2]
     if data["preferred_size"] not in (None, "small", "medium", "large", "any"):
@@ -1251,8 +1299,12 @@ def my_fit(unitid: int, authorization: str | None = Header(default=None)):
                 stats: dict = {}
                 try:
                     facts["summary"] = pro_features.fit_summary(facts, _get_client(), stats)
-                except anthropic.APIError as e:
+                except Exception as e:  # noqa: BLE001 - the checks below are still worth showing
+                    # Any AI failure (API error, timeout, missing key, an unexpected reply) gets a kind note,
+                    # never an error page: the checks come from data, not from the AI.
                     logger.error("Fit summary failed: %s", type(e).__name__)
+                    facts["summary"] = pro_features.FIT_SUMMARY_FALLBACK
+                    facts["summary_fallback"] = True
                 ai_costs.record(user_id, plans.plan_name(user_id),
                                 ai_costs.cost_usd(stats.get("usage"), stats.get("model")), question=False)
     facts["profile_complete"] = any(profile.get(k) for k in ("sat", "act", "family_income", "intended_major"))
@@ -1662,7 +1714,7 @@ def add_checklist_item(unitid: int, request: ChecklistItemRequest, authorization
     user_id = _require_pro(authorization)
     text = (request.item_text or "").strip()
     if not text or len(text) > 300:
-        raise HTTPException(status_code=400, detail="Item must be 1 to 300 characters")
+        raise HTTPException(status_code=400, detail="Checklist items can be 1 to 300 characters.")
     return pro_features.add_checklist_item(user_id, unitid, text)
 
 
@@ -1671,7 +1723,7 @@ def update_checklist_item(item_id: int, request: ChecklistItemRequest, authoriza
     user_id = _require_pro(authorization)
     text = request.item_text.strip() if request.item_text is not None else None
     if text is not None and not 1 <= len(text) <= 300:
-        raise HTTPException(status_code=400, detail="Item must be 1 to 300 characters")
+        raise HTTPException(status_code=400, detail="Checklist items can be 1 to 300 characters.")
     item = pro_features.update_checklist_item(user_id, item_id, text, request.done)
     if not item:
         raise HTTPException(status_code=404, detail="Item not found")
@@ -1717,6 +1769,27 @@ def _include(match: re.Match) -> str:
     return part.read_text(encoding="utf-8") if part.exists() else ""
 
 
+STATIC_REF_PATTERN = re.compile(r'\b((?:href|src)=")(/static/[^"?#]+)(")')
+_static_versions: dict[tuple[str, int], str] = {}
+
+
+def _static_version(url_path: str) -> str:
+    """A short hash of a /static file's content (recomputed when the file changes), for cache-busting URLs."""
+    path = FRONTEND_DIR / url_path.lstrip("/")
+    try:
+        key = (url_path, path.stat().st_mtime_ns)
+    except OSError:
+        return ""
+    if key not in _static_versions:
+        _static_versions[key] = hashlib.sha256(path.read_bytes()).hexdigest()[:10]
+    return _static_versions[key]
+
+
+def _versioned(match: re.Match) -> str:
+    version = _static_version(match.group(2))
+    return match.group(1) + match.group(2) + (f"?v={version}" if version else "") + match.group(3)
+
+
 def _page_html(name: str) -> str:
     path = FRONTEND_DIR / name
     if not path.exists():
@@ -1728,11 +1801,32 @@ def _page_html(name: str) -> str:
         text = text.replace(DEFAULT_SUPPORT_EMAIL, html.escape(support))
     if _app_url:  # link previews (iMessage, social sites) need an absolute image URL
         text = text.replace('content="/static/og-image.png"', f'content="{html.escape(_app_url)}/static/og-image.png"')
-    return text
+    return STATIC_REF_PATTERN.sub(_versioned, text)
 
 
-def _page(name: str) -> HTMLResponse:
-    return HTMLResponse(_page_html(name))
+SOCIAL_PROPERTIES = ("og:title", "og:description", "twitter:title", "twitter:description")
+
+
+def _seo_head(text: str, http: Request, path: str, extra: str = "") -> str:
+    """Canonical URL, og:url, absolute og:image and title/description copies for link previews, for an indexable
+    page. Tags the page already has are kept as written."""
+    base = _base_url(http)
+    title = re.search(r"<title>(.*?)</title>", text, re.S)
+    description = re.search(r'<meta name="description" content="([^"]*)"', text)
+    tags = school_seo.head_tags(base + path, html.unescape(title.group(1)) if title else school_seo.SITE_NAME,
+                                html.unescape(description.group(1)) if description else None)
+    tags = "".join(line.strip() + "\n  " for line in tags.splitlines()
+                   if not any(f'"{p}"' in line and f'"{p}"' in text for p in SOCIAL_PROPERTIES))
+    text = text.replace('content="/static/og-image.png"', f'content="{html.escape(base)}/static/og-image.png"')
+    return text.replace("</head>", f"  {tags}{extra}\n</head>", 1)
+
+
+def _page(name: str, http: Request | None = None, path: str | None = None, extra_head: str = "") -> HTMLResponse:
+    """A page from frontend/; indexable pages pass their path to get a canonical URL and link-preview tags."""
+    text = _page_html(name)
+    if http is not None and path is not None:
+        text = _seo_head(text, http, path, extra_head)
+    return HTMLResponse(text)
 
 
 def _pct(rate) -> str | None:
@@ -1756,31 +1850,86 @@ def school_meta(school: dict) -> tuple[str, str]:
     return title, description
 
 
-@app.get("/school/{unitid}")
-def school_page(unitid: int):
-    found = school_basics([unitid])
-    if not found:
+# School pages are the same for every visitor (sign-in state is drawn by the browser), so browsers and a CDN may
+# keep them as long as the in-process cache does.
+SCHOOL_PAGE_CACHE_CONTROL = f"public, max-age={school_seo.CACHE_SECONDS}"
+SCHOOL_PROFILE_PATTERN = re.compile(r"<!--school-profile-->.*?<!--/school-profile-->", re.S)
+school_page_cache = school_seo.TTLCache(max_items=school_seo.facts_cache.max_items, ttl=school_seo.CACHE_SECONDS)
+
+
+def _school_page_html(facts: dict, base: str) -> str:
+    path = school_seo.school_path(facts["id"], facts["name"])
+    url = base + path
+    title, description = school_seo.meta(facts)
+    head = (f"<title>{html.escape(title)}</title>\n"
+            f'  <meta name="description" content="{html.escape(description)}">\n  '
+            + school_seo.head_tags(url, title, description)
+            + "  " + school_seo.school_json_ld(facts, url, base, title, description))
+    photo = (facts.get("photo") or {}).get("image_url")
+    if photo:  # the campus photo is the largest paint: start fetching it with the HTML
+        head += f'\n  <link rel="preload" as="image" href="{html.escape(photo)}" fetchpriority="high">'
+    page = _page_html("school.html").replace("<title>School profile · CollegeCopilot</title>", head, 1)
+    page = page.replace('content="/static/og-image.png"', f'content="{html.escape(base)}/static/og-image.png"')
+    page = page.replace('<main class="profile-page" id="profile" tabindex="-1">',
+                        '<main class="profile-page" id="profile" tabindex="-1" data-ssr="1">', 1)
+    return SCHOOL_PROFILE_PATTERN.sub(lambda _: school_seo.render_profile(facts), page, count=1)
+
+
+def _school_response(unitid: int, slug: str | None, http: Request) -> Response:
+    """The school page at its one canonical URL (/school/{id}/{slug}); any other spelling gets a 301 there."""
+    facts = school_seo.public_facts(unitid)
+    if not facts:
         raise HTTPException(status_code=404, detail="School not found")
-    title, description = school_meta(found[0])
-    page = _page_html("school.html").replace(
-        "<title>School profile · CollegeCopilot</title>",
-        f"<title>{html.escape(title)}</title>\n"
-        f'  <meta name="description" content="{html.escape(description)}">\n'
-        f'  <meta property="og:title" content="{html.escape(title)}">\n'
-        f'  <meta property="og:description" content="{html.escape(description)}">',
-        1,
-    )
-    return HTMLResponse(page)
+    path = school_seo.school_path(unitid, facts["name"])
+    if slug != path.rsplit("/", 1)[1]:
+        query = f"?{http.url.query}" if http.url.query else ""
+        return RedirectResponse(path + query, status_code=301, headers={"Cache-Control": SCHOOL_PAGE_CACHE_CONTROL})
+    base = _base_url(http)
+    # Whole pages are cached only when APP_URL fixes the base URL (a request's Host header can't add entries).
+    page = school_page_cache.get(unitid) if _app_url else None
+    if page is None:
+        page = _school_page_html(facts, base)
+        if _app_url:
+            school_page_cache.set(unitid, page)
+    return HTMLResponse(page, headers={"Cache-Control": SCHOOL_PAGE_CACHE_CONTROL})
+
+
+@app.api_route("/school/{unitid}", methods=["GET", "HEAD"])
+def school_page_by_id(unitid: int, http: Request):
+    return _school_response(unitid, None, http)
+
+
+@app.api_route("/school/{unitid}/{slug}", methods=["GET", "HEAD"])
+def school_page(unitid: int, slug: str, http: Request):
+    return _school_response(unitid, slug, http)
 
 
 @app.get("/compare")
-def compare_page():
-    return _page("compare.html")
+def compare_page(http: Request):
+    return _page("compare.html", http, "/compare")
 
 
 @app.get("/lists")
-def lists_page():
-    return _page("lists.html")
+def lists_page(http: Request):
+    return _page("lists.html", http, "/lists")
+
+
+HELP_SOURCES_PATTERN = re.compile(r"<!--help-sources-->.*?<!--/help-sources-->", re.S)
+
+
+@app.get("/help")
+def help_center(http: Request):
+    """Help and FAQ: data sources with their years (data_sources), plan limits (plans.py), privacy and support."""
+    response = _page("help.html", http, "/help")
+    text = HELP_SOURCES_PATTERN.sub(lambda _: help_page.sources_table(), response.body.decode("utf-8"), count=1)
+    return HTMLResponse(help_page.fill_numbers(text))
+
+
+@app.get("/for-consultants")
+def consultants_page(http: Request):
+    """Marketing page for the Professional workspace (independent educational consultants)."""
+    response = _page("for-consultants.html", http, "/for-consultants")
+    return HTMLResponse(help_page.fill_numbers(response.body.decode("utf-8")))
 
 
 @app.get("/workspace")
@@ -1789,54 +1938,125 @@ def workspace_page():
 
 
 @app.get("/pricing")
-def pricing_page():
-    return _page("pricing.html")
+def pricing_page(http: Request):
+    return _page("pricing.html", http, "/pricing")
 
 
 @app.get("/terms")
-def terms_page():
-    return _page("terms.html")
+def terms_page(http: Request):
+    return _page("terms.html", http, "/terms")
 
 
 @app.get("/privacy")
-def privacy_page():
-    return _page("privacy.html")
+def privacy_page(http: Request):
+    return _page("privacy.html", http, "/privacy")
 
 
 @app.api_route("/", methods=["GET", "HEAD"])
-def home():
+def home(http: Request):
     """Landing page; it forwards signed-in visitors to /chat in the browser."""
-    return _page("landing.html")
+    return _page("landing.html", http, "/", school_seo.site_json_ld(_base_url(http), os.getenv("SUPPORT_EMAIL")))
 
 
 @app.get("/chat")
-def chat_page():
-    return _page("chat.html")
+def chat_page(http: Request):
+    return _page("chat.html", http, "/chat")
 
 
 def _base_url(http: Request) -> str:
     return _app_url or _origin(http)
 
 
+ROBOTS_TXT = """User-agent: *
+Allow: /api/school/
+Allow: /api/stats
+Disallow: /api/
+Disallow: /admin
+Disallow: /me/
+Disallow: /workspace
+Disallow: /report/
+Disallow: /config
+Disallow: /chat?
+Disallow: /compare?
+Sitemap: {base}/sitemap.xml
+"""
+
+
 @app.get("/robots.txt", response_class=PlainTextResponse)
 def robots(http: Request):
-    return (f"User-agent: *\nDisallow: /admin\nDisallow: /me/\nDisallow: /api/\nDisallow: /report/\n"
-            f"Sitemap: {_base_url(http)}/sitemap.xml\n")
+    """School pages and their read-only data are open to crawlers (the renderer needs /api/school/ to draw the
+    page); personal pages, the admin, the workspace app, family report links and the rest of the API are not."""
+    return ROBOTS_TXT.format(base=_base_url(http))
+
+
+SITEMAP_PAGES = ["/", "/chat", "/compare", "/lists", "/pricing", "/for-consultants", "/help", "/privacy", "/terms"]
+SITEMAP_SCHOOLS_PER_FILE = 45000  # under the 50,000-URL limit
+SITEMAP_HEADERS = {"Cache-Control": "public, max-age=86400"}
+SITEMAP_NS = "http://www.sitemaps.org/schemas/sitemap/0.9"
+
+
+def _xml(body: str) -> Response:
+    return Response('<?xml version="1.0" encoding="UTF-8"?>' + body, media_type="application/xml",
+                    headers=SITEMAP_HEADERS)
+
+
+def _data_refreshed() -> str | None:
+    """The date of the newest data load (data_sources), for <lastmod>."""
+    try:
+        rows = execute_sql("SELECT MAX(loaded_at) AS loaded FROM data_sources")
+    except Exception as e:  # noqa: BLE001 - no table or no database: leave lastmod out
+        logger.warning("Sitemap lastmod unavailable: %s", type(e).__name__)
+        return None
+    loaded = rows[0]["loaded"] if rows else None
+    return loaded.date().isoformat() if hasattr(loaded, "date") else None
+
+
+def _scored_school_count() -> int:
+    try:
+        return int(execute_sql("SELECT count(*) AS n FROM copilot_scores")[0]["n"])
+    except Exception as e:  # noqa: BLE001
+        logger.error("Sitemap school count unavailable: %s", type(e).__name__)
+        return 0
 
 
 @app.get("/sitemap.xml")
 def sitemap(http: Request):
-    """The public pages plus one page per ranked (degree-granting) college, for search engines."""
+    """Sitemap index: the public pages plus the school sitemaps (ranked, degree-granting, open colleges)."""
     base = _base_url(http)
-    paths = ["/", "/chat", "/compare", "/pricing", "/terms", "/privacy"]
+    school_files = max(1, -(-_scored_school_count() // SITEMAP_SCHOOLS_PER_FILE))
+    files = ["/sitemaps/pages.xml"] + [f"/sitemaps/schools-{n + 1}.xml" for n in range(school_files)]
+    items = "".join(f"<sitemap><loc>{html.escape(base + f)}</loc></sitemap>" for f in files)
+    return _xml(f'<sitemapindex xmlns="{SITEMAP_NS}">{items}</sitemapindex>')
+
+
+@app.get("/sitemaps/pages.xml")
+def sitemap_pages(http: Request):
+    base = _base_url(http)
+    urls = "".join(f"<url><loc>{html.escape(base + p)}</loc></url>" for p in SITEMAP_PAGES)
+    return _xml(f'<urlset xmlns="{SITEMAP_NS}">{urls}</urlset>')
+
+
+@app.get("/sitemaps/schools-{number}.xml")
+def sitemap_schools(number: int, http: Request):
+    """One school page per ranked college, at its canonical URL, with the date of the last data refresh."""
+    if number < 1:
+        raise HTTPException(status_code=404, detail="Sitemap not found")
+    base = _base_url(http)
     try:
-        paths += [f"/school/{r['school_id']}" for r in
-                  execute_sql("SELECT school_id FROM copilot_scores ORDER BY copilot_rank LIMIT 45000")]
+        rows = execute_sql(
+            "SELECT cs.school_id, s.name FROM copilot_scores cs JOIN schools s ON s.id = cs.school_id "
+            "AND s.year = (SELECT max(year) FROM schools) ORDER BY cs.copilot_rank, cs.school_id LIMIT %s OFFSET %s",
+            (SITEMAP_SCHOOLS_PER_FILE, (number - 1) * SITEMAP_SCHOOLS_PER_FILE))
     except psycopg2.Error as e:
         logger.error("Sitemap school list unavailable: %s", e)
-    urls = "".join(f"<url><loc>{html.escape(base + p)}</loc></url>" for p in paths)
-    body = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>'
-    return Response(body, media_type="application/xml", headers={"Cache-Control": "public, max-age=86400"})
+        rows = []
+    if not rows and number > 1:
+        raise HTTPException(status_code=404, detail="Sitemap not found")
+    lastmod = _data_refreshed()
+    mod = f"<lastmod>{lastmod}</lastmod>" if lastmod else ""
+    urls = "".join(f"<url><loc>{html.escape(base + school_seo.school_path(r['school_id'], r['name']))}</loc>{mod}"
+                   "</url>" for r in rows)
+    return _xml(f'<urlset xmlns="{SITEMAP_NS}">{urls}</urlset>')
 
 
 @app.get("/favicon.ico", include_in_schema=False)

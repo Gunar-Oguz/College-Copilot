@@ -115,6 +115,12 @@ COLUMN_NOTES = """
   leave them out of school lists and rankings with NOT EXISTS (SELECT 1 FROM closed_schools cl WHERE cl.school_id =
   schools.id), but answer questions about a named closed school normally. "How many schools" counts still count
   every school in the schools table (don't exclude closed ones) unless the question asks about open schools.
+- program_awards (IPEDS Completions via College Scorecard, ALL students) counts degrees and certificates awarded
+  per school, cip_code ('NN.NN', same codes as programs) and credential_level: awards_latest (award_year) and
+  awards_prior (prior_award_year). Use it ONLY for how many students earn degrees ("most graduates", "most degrees
+  awarded", "largest/biggest program", "how many students graduate in <major>"): programs has no graduate counts.
+  Everything else about programs (which schools offer a program, how many programs, program years, earnings, debt)
+  still uses programs, with its own years; program_awards years are award years, not programs years.
 - state_aid_programs lists state grant programs (state, program_name, aid_basis, eligibility, award_amount as
   published, award_year, application_deadline, source_url); it has no school_id.
 - school_deadlines dates come from each college's own admissions page (source_url) for the cycle in cycle.
@@ -132,6 +138,13 @@ VOCABULARY (how to sort when the question uses these words and names no other me
 - "highest paying", "best salary", "most money": ORDER BY schools.earnings_median_10yr DESC. For a
   major, use programs.earnings_median_4yr (else earnings_median_1yr) for that cip_code, bachelor's
   (credential_level = 3) unless another level is asked, programs.year = the latest year.
+- "most graduates", "most degrees awarded", "largest" or "biggest" <major> program, "produces the most <major>
+  graduates": program_awards for that major's 4-digit cip_code (nursing = '51.38', business = '52.02'; a hint
+  with the question gives the codes for computer science), credential_level = 3 (bachelor's) unless
+  another level is asked, joined ON program_awards.school_id = schools.id with schools.year = the latest year:
+  SELECT schools.id, schools.name, schools.state, SUM(program_awards.awards_latest) AS degrees_awarded,
+  MAX(program_awards.award_year) AS award_year ... GROUP BY schools.id, schools.name, schools.state
+  HAVING SUM(program_awards.awards_latest) > 0 ORDER BY degrees_awarded DESC. Answer these, never cannot_answer.
 - "safest", "lowest crime": join campus_crime, ORDER BY criminal_offenses_per_1000_students ASC and
   only include schools with at least 1,000 students (schools.student_size >= 1000).
 - "meets full need", "percent of need met", "merit aid", "merit scholarships", "average aid package": cds_aid

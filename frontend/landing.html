@@ -11,21 +11,11 @@
   <meta property="og:image" content="/static/og-image.png">
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="description" content="College answers you can check. Ask about 6,273 U.S. colleges in plain English: cost at your income, admissions, outcomes, deadlines and financial health, with the official source and year on every number. No ads. No college pays us.">
+  <meta name="description" content="Ask about 6,273 U.S. colleges in plain English: cost at your income, admissions, outcomes and deadlines, with the official source on every number.">
   <meta property="og:title" content="CollegeCopilot · College answers you can check">
   <meta property="og:description" content="Every college number with its official source and year attached. No ads. No college pays us. We never sell student data.">
-  <script>
-    // Signed-in visitors (or ones just back from Google / an email link) go straight to the chat.
-    (function () {
-      try {
-        var params = new URLSearchParams(location.search);
-        var signedIn = Object.keys(localStorage).some(function (key) {
-          return /^sb-.+-auth-token$/.test(key) && localStorage.getItem(key);
-        });
-        if (signedIn || params.has("code")) location.replace("/chat" + location.search + location.hash);
-      } catch (e) { /* storage blocked: show the landing page */ }
-    })();
-  </script>
+  <script src="/static/pages/landing-1.js"></script>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="/static/common.css">
   <link rel="stylesheet" href="/static/landing.css">
 </head>
@@ -343,6 +333,7 @@
               </div>
             </li>
             </ul>
+            <a class="cap-link" href="/for-consultants">See the consultant workspace <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
           </article>
         </div>
         <figure class="health" aria-labelledby="health-title">
@@ -401,7 +392,7 @@
               <tr role="row"><th scope="row" role="rowheader">Where numbers come from</th><td class="us" role="cell" data-label="CollegeCopilot">Official data, formatted by code</td><td role="cell" data-label="General AI chatbots">Written by a language model</td><td role="cell" data-label="College sites funded by colleges">Varies: official data, surveys, estimates</td></tr>
               <tr role="row"><th scope="row" role="rowheader">Source and year next to each number</th><td class="us" role="cell" data-label="CollegeCopilot">Yes</td><td role="cell" data-label="General AI chatbots">Sometimes</td><td role="cell" data-label="College sites funded by colleges">Sometimes</td></tr>
               <tr role="row"><th scope="row" role="rowheader">When the data is missing</th><td class="us" role="cell" data-label="CollegeCopilot">Says "Not reported"</td><td role="cell" data-label="General AI chatbots">May fill the gap with a guess</td><td role="cell" data-label="College sites funded by colleges">Varies</td></tr>
-              <tr role="row"><th scope="row" role="rowheader">How it is paid for</th><td class="us" role="cell" data-label="CollegeCopilot">Free plan and optional Pro. No ads, no college pays us.</td><td role="cell" data-label="General AI chatbots">Varies by provider</td><td role="cell" data-label="College sites funded by colleges">Often colleges, through ads, leads or featured listings</td></tr>
+              <tr role="row"><th scope="row" role="rowheader">How it is paid for</th><td class="us" role="cell" data-label="CollegeCopilot">Free plan and optional paid plans. No ads, no college pays us.</td><td role="cell" data-label="General AI chatbots">Varies by provider</td><td role="cell" data-label="College sites funded by colleges">Often colleges, through ads, leads or featured listings</td></tr>
               <tr role="row"><th scope="row" role="rowheader">Student data</th><td class="us" role="cell" data-label="CollegeCopilot">Never sold or used for ads</td><td role="cell" data-label="General AI chatbots">Depends on the provider's policy</td><td role="cell" data-label="College sites funded by colleges">May be shared with colleges, often when you opt in</td></tr>
               <tr role="row"><th scope="row" role="rowheader">College financial-risk warnings</th><td class="us" role="cell" data-label="CollegeCopilot">Shown, from Federal Student Aid</td><td role="cell" data-label="General AI chatbots">Varies</td><td role="cell" data-label="College sites funded by colleges">Varies</td></tr>
             </tbody>
@@ -453,7 +444,7 @@
             <span class="price-ribbon">For advisors and serious searchers</span>
             <div class="price-name">Pro <span class="pro-badge big">PRO</span></div>
             <div class="price-amount"><b data-pro-price>$29.99</b><span>/ month</span></div>
-            <p class="price-sub">or <span data-price="pro.year">$199</span> a year. Consultants: <a href="/pricing#professional">Professional</a>, 14 days free.</p>
+            <p class="price-sub">or <span data-price="pro.year">$199</span> a year. Consultants: <a href="/for-consultants">Professional</a>, 14 days free.</p>
             <ul class="price-list">
               <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Up to <b><span data-plan-value="pro.daily_questions">60</span></b> AI questions a day</span></li>
               <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Save unlimited schools</span></li>
@@ -477,6 +468,7 @@
           <span class="eyebrow">Questions</span>
           <h2 class="title-1" id="faq-title">Good questions to ask before you trust us.</h2>
           <!--support-email--><p class="lead">Something else? Email <a href="mailto:support@collegecopilot.com">support@collegecopilot.com</a>.</p><!--/support-email-->
+          <a class="cap-link" href="/help">All help topics <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
         </div>
         <div class="faq-list">
           <details>
@@ -497,7 +489,7 @@
           </details>
           <details>
             <summary>Do colleges pay you?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
-            <p>No. We show no ads, sell no placements and never sell student data. The only money we make is from people who choose the optional Pro plan.</p>
+            <p>No. We show no ads, sell no placements and never sell student data. The only money we make is from people who choose a paid plan.</p>
           </details>
           <details>
             <summary>What do the financial-risk warnings mean?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
@@ -537,43 +529,9 @@
 
   <!--#include site-footer-->
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js" integrity="sha384-rwykjmWNwVxboyFmvK9OXN0wj9hnMHA2aAHtits54DuACyCq0M2PrSNxhRb+hvXT" crossorigin="anonymous"></script>
   <script src="/static/human-check.js"></script>
   <script src="/static/auth.js"></script>
-  <script>
-    // Sign-up buttons open the sign-up form; without sign-in configured, go straight to the chat.
-    const authLoaded = initAuth();
-    document.querySelectorAll("[data-signup]").forEach(button => button.addEventListener("click", async () => {
-      await authLoaded;
-      if (authReady) openAuth("signup", "Create a free account to save schools, keep notes and build school lists.");
-      else location.href = "/chat";
-    }));
-
-    // An empty question box opens the chat instead of sending nothing.
-    document.querySelector(".hero-ask").addEventListener("submit", event => {
-      const box = document.getElementById("hero-q");
-      if (!box.value.trim()) { event.preventDefault(); location.href = "/chat"; }
-    });
-
-    // Payments turned off: the Pro card says "coming soon" instead of linking to checkout.
-    window.onPlanChanged = () => {
-      setUpgradeCta(document.getElementById("pro-cta"), proPriceText() ? `Upgrade to Pro - ${proPriceText()}` : "Upgrade to Pro");
-      document.getElementById("pro-fine").textContent = proComingSoon()
-        ? "Paid plans open soon. Everything on Free works today."
-        : "Cancel anytime. Secure payment by Stripe.";
-    };
-
-    // Anyone who signs in here continues to the chat.
-    window.onAuthChanged = () => { if (session) location.replace("/chat"); };
-
-    // Live counts from the database (the page ships with the latest known values).
-    fetch("/api/stats").then(r => (r.ok ? r.json() : null)).then(stats => {
-      if (!stats) return;
-      const set = (el, value) => { if (value) el.textContent = Number(value).toLocaleString("en-US"); };
-      document.querySelectorAll("[data-stat]").forEach(el => set(el, stats[el.dataset.stat]));
-      set(document.getElementById("stat-ranked"), stats.ranked);
-      set(document.getElementById("stat-deadlines"), stats.deadlines);
-    }).catch(() => {});
-  </script>
+  <script src="/static/pages/landing-2.js"></script>
 </body>
 </html>

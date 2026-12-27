@@ -15,6 +15,7 @@ import main
 import monitoring
 import plans
 import user_data
+from pages import page_source  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 ADULT = {"age_confirmed_at": "2026-12-01T00:00:00Z", "age_group": "18_plus"}
@@ -222,8 +223,8 @@ def test_html_escapers_also_escape_single_quotes():
 
 
 def test_links_from_data_are_checked():
-    chat = (ROOT / "frontend" / "chat.html").read_text()
+    chat = page_source("chat.html")
     assert 'data.link?.url?.startsWith("/")' not in chat  # "//evil.example" also starts with "/"
     assert "/^\\/(?!\\/)/.test(data.link?.url" in chat
-    school = (ROOT / "frontend" / "school.html").read_text()
+    school = page_source("school.html")
     assert "/^https?:\\/\\//i.test(d.source_url" in school

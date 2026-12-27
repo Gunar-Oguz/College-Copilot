@@ -17,6 +17,8 @@ Levels: "warning" (worth acting on), "caution" (worth a look) and "info".
 
 from datetime import date
 
+from clock import eastern_today
+
 import federal_oversight
 from database import execute_sql, get_data_sources, get_latest_year, table_exists
 
@@ -191,7 +193,7 @@ def shared_context(ids: list[int], today: date | None = None) -> dict:
     The Professional workspace checks up to hundreds of students' lists at once: with this, that is a handful
     of queries instead of several per student. Pass the result to check(..., context=...) for each list.
     """
-    today = today or date.today()
+    today = today or eastern_today()
     try:
         deadlines_ok = table_exists("school_deadlines")
     except Exception:  # noqa: BLE001
@@ -211,7 +213,7 @@ def check(schools: list[dict], profile: dict | None = None, today: date | None =
     """
     profile = profile or {}
     ctx = context or {}
-    today = today or ctx.get("today") or date.today()
+    today = today or ctx.get("today") or eastern_today()
     schools = [s for s in schools if s.get("id") is not None]
     have = ctx["available"] if "available" in ctx else federal_oversight.available()
     checked = ["balance of reach, match and safety"]

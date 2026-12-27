@@ -10,7 +10,7 @@ import struct
 from decimal import ROUND_HALF_UP, Decimal
 from functools import lru_cache
 
-from database import backend, database_token, execute_sql, get_latest_year
+from database import DB_ERRORS, backend, database_token, execute_sql, get_db_connection, get_latest_year
 
 MIN_SIMILARITY = 0.35
 TRGM_THRESHOLD = 0.3  # pg_trgm.similarity_threshold default, used by the % operator
@@ -34,7 +34,9 @@ scored AS (
     SELECT school_id, matched, match_type,
            CASE WHEN trim(norm) = %(q)s THEN 1.0 ELSE similarity(norm, %(q)s) END AS score
     FROM names
-    WHERE trim(norm) = %(q)s OR norm %% %(q)s
+    -- An exact match always passes %% too (similarity 1.0), so one indexable condition is enough: the trigram
+    -- indexes (idx_schools_name_norm_trgm, idx_school_aliases_trgm) serve it instead of scanning every name.
+    WHERE norm %% %(q)s
 ),
 best AS (
     SELECT DISTINCT ON (school_id) school_id, matched, match_type, score
@@ -48,6 +50,29 @@ WHERE b.score >= %(min_score)s
 ORDER BY b.score DESC, s.student_size DESC NULLS LAST
 LIMIT %(limit)s
 """
+
+
+# The trigram index that serves RESOLVE_SQL's "norm % q" on schools (school_aliases has idx_school_aliases_trgm). The
+# expression must match RESOLVE_SQL's norm exactly or Postgres can't use it. Created at startup when missing
+# (main.lifespan); the production SQL is in docs/LAUNCH.md. Measured locally: name search p50 27 ms -> 15 ms.
+SEARCH_INDEX_SQL = ("CREATE INDEX IF NOT EXISTS idx_schools_name_norm_trgm ON schools USING gin "
+                    "((regexp_replace(lower(name), '[^a-z0-9]+', ' ', 'g')) gin_trgm_ops)")
+
+
+def ensure_search_index() -> bool:
+    """Create the name-search index if it is missing (needs pg_trgm, already used by RESOLVE_SQL). False if it
+    could not be created (e.g. the app's database user doesn't own schools): search still works, just slower."""
+    if backend() == "duckdb":
+        return False
+    try:
+        with get_db_connection() as conn, conn.cursor() as cursor:
+            cursor.execute("SELECT 1 FROM pg_indexes WHERE indexname = 'idx_schools_name_norm_trgm'")
+            if cursor.fetchone():
+                return True
+            cursor.execute(SEARCH_INDEX_SQL)
+        return True
+    except DB_ERRORS:
+        return False
 
 
 # ---------- pg_trgm in Python (DuckDB backend) ----------

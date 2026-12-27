@@ -9,6 +9,7 @@ import app_logs
 import presentation
 import school_list
 import site_feedback
+from pages import page_source  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -107,5 +108,5 @@ def test_school_list_carries_cds_gpa_and_honest_gpa_wording(monkeypatch):
     notes = school_list.list_notes({"gpa": 3.8, "sat": 1400}, {"reach": 9, "match": 9, "safety": 9},
                                    {"no_admission_rate": 0, "no_price": 0, "over_budget": 0, "no_program": 0}, 2)
     assert any("Common Data Set" in n and "federal data" in n for n in notes)
-    page = (ROOT / "frontend" / "lists.html").read_text()
+    page = page_source("lists.html")
     assert "no national public data reports" not in page and "cds_gpa" in page

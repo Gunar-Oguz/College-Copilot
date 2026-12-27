@@ -22,12 +22,12 @@ startup and then every 24 hours. Besides old logs and counts, it deletes:
 import logging
 import os
 import threading
-from datetime import date
 
 import psycopg2
 import requests
 
 import ai_costs
+from clock import eastern_today
 import analytics
 import answer_cache
 import family_report
@@ -122,7 +122,7 @@ _seen_lock = threading.Lock()
 
 def record_activity(user_id: str) -> None:
     """Remember that this user used the app today (one small write per user per day per process)."""
-    today = date.today()
+    today = eastern_today()
     with _seen_lock:
         if _seen_day["day"] != today:
             _seen.clear()

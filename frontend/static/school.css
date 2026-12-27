@@ -87,6 +87,7 @@ body.page > main { flex: 1 0 auto; }
 .sec-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-4); flex-wrap: wrap; }
 .sec-head h2 { font-family: var(--font-serif); font-weight: 600; letter-spacing: -0.012em; }
 .sec-sub { margin-top: 2px; font-size: var(--fs-sm); color: var(--text-muted); }
+.profile-summary { max-width: 68ch; margin-bottom: var(--sp-4); font-size: var(--fs-md); line-height: 1.55; color: var(--text-body); }
 .block-title { font-size: var(--fs-sm); font-weight: 650; color: var(--text-strong); margin-bottom: var(--sp-3); }
 .not-reported { color: var(--text-muted); font-size: var(--fs-sm); }
 .profile-sec .stat-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }

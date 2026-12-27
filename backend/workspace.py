@@ -49,6 +49,7 @@ from datetime import UTC, date, datetime, timedelta
 from psycopg2.extras import RealDictCursor
 
 import family_report
+from clock import eastern_today
 import federal_oversight
 import field_crypto
 import list_health
@@ -232,7 +233,7 @@ _touched_lock = threading.Lock()
 
 def _touch(user_id: str) -> None:
     """Remember the last day the workspace was used (for the grace-period retention), once a day per process."""
-    key = (user_id, date.today())
+    key = (user_id, eastern_today())
     with _touched_lock:
         if key in _touched:
             return
@@ -268,7 +269,7 @@ def access(user_id: str, now: datetime | None = None, touch: bool = True) -> dic
     count = _run(user_id, "SELECT count(*) AS n FROM user_students WHERE user_id = %s", (user_id,))[0]["n"]
     kept_until = None
     if not allowed and count:
-        last = (row or {}).get("last_access_on") or (trial["ends_at"].date() if trial else date.today())
+        last = (row or {}).get("last_access_on") or (trial["ends_at"].date() if trial else eastern_today())
         kept_until = last + timedelta(days=WORKSPACE_GRACE_DAYS)
     return {"allowed": allowed, "reason": reason, "trial": trial, "trial_available": trial is None and not allowed,
             "trial_days": TRIAL_DAYS, "student_count": int(count), "kept_until": kept_until,
@@ -367,7 +368,7 @@ def _int_in(data: dict, field: str, lo: int, hi: int, label: str) -> int | None:
 
 def clean_student(data: dict, today: date | None = None) -> dict:
     """The stored folder fields, checked. Unknown keys (email, phone, birthdate...) are dropped, never stored."""
-    year = (today or date.today()).year
+    year = (today or eastern_today()).year
     major = " ".join(str(data.get("intended_major") or "").split())[:100] or None
     if major and contact_details(major):
         raise WorkspaceError(CONTACT_MESSAGE, "intended_major")
@@ -696,7 +697,7 @@ def _deadline_view(row: dict) -> dict:
 
 
 def student_detail(user_id: str, student: dict, today: date | None = None) -> dict:
-    today = today or date.today()
+    today = today or eastern_today()
     ids = school_ids(user_id, student)
     profile = list_profile(student)
     schools = school_list.schools_for_ids(ids, profile) if ids else []
@@ -723,7 +724,7 @@ def dashboard(user_id: str, include_archived: bool = False, today: date | None =
     Built with a fixed number of queries whatever the number of students (one per income bracket for the
     schools, one for deadlines, one for federal oversight, a few for the health check's shared lookups).
     """
-    today = today or date.today()
+    today = today or eastern_today()
     students = list_students(user_id, include_archived=True)
     ids_by_pk: dict[int, list[int]] = {}
     for row in _run(user_id, "SELECT student_id, unitid FROM user_student_schools WHERE user_id = %s "

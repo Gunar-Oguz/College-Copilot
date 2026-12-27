@@ -16,13 +16,14 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 
 import main  # noqa: E402
+from pages import page_source  # noqa: E402
 
 FRONTEND = ROOT / "frontend"
 PAGES = sorted(p.name for p in FRONTEND.glob("*.html"))
 
 
 def read(name: str) -> str:
-    return (FRONTEND / name).read_text(encoding="utf-8")
+    return page_source(name)
 
 
 def test_list_builder_page_is_served_with_security_headers():

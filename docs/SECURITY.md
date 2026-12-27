@@ -48,7 +48,7 @@ limits, answer cache, Turnstile, Sentry, the Professional workspace and Stripe).
 
 ### What remains (accepted or needs a person)
 
-- **Medium:** CSP allows `'unsafe-inline'` scripts, because the pages use inline scripts. Escaping is the only defence against XSS until those move into files with a nonce or hash. Subresource Integrity for supabase-js is still a TODO.
+- **Fixed (polish v4):** CSP no longer allows `'unsafe-inline'` scripts: page scripts moved to `frontend/static/pages/`, and supabase-js is loaded only from its pinned version folder with Subresource Integrity (sha384). Inline styles are still allowed (style attributes). Headless Chrome found no CSP violations on any page (visitor, teen and adult).
 - **Medium (cloud check):** rate limits trust `CF-Connecting-IP` (`CLIENT_IP_HEADER`). This is safe only if every request reaches Render through Cloudflare, which overwrites that header.
 - **Low:** age is self-attested. A teen who answers "18 or older" from the start isn't caught (lawyer review item).
 - **Low:** one person can make several free accounts, each with its own 14-day workspace trial. Supabase CAPTCHA and a card-required Stripe trial would close this.
@@ -83,7 +83,7 @@ limits, answer cache, Turnstile, Sentry, the Professional workspace and Stripe).
 | Logs / error reports | Leaking personal data | Uvicorn access logs off; questions only in `query_logs` without user id (90 days), with AI tokens and cost; Sentry (`monitoring.py`) drops body, cookies, query string, user, breadcrumbs, extra data and local variables, keeps only harmless headers, and scrubs emails/phones/addresses/SSNs from messages |
 | Personal details typed in chat | A student's name, email, phone, address or birth date reaching the AI or logs | Removed in code before the AI call and before logging (`personal_details.py`); chances questions get a list-builder pointer without calling the AI |
 | Answer cache | One person's answer shown to another | Only stand-alone questions with no first-person/family words or identifiers; `/ask` never uses profiles; key is a hash (no question text stored) |
-| Browser | XSS, clickjacking | CSP (`default-src 'self'`, scripts from self + jsDelivr), `frame-ancestors 'none'`, nosniff, COOP same-origin, HSTS on https; CORS limited to `APP_URL`, methods GET/POST/PUT/DELETE, headers Authorization/Content-Type |
+| Browser | XSS, clickjacking | CSP (`default-src 'self'`, scripts from self + the pinned supabase-js folder with SRI, no inline scripts), `frame-ancestors 'none'`, nosniff, COOP same-origin, HSTS on https; CORS limited to `APP_URL`, methods GET/POST/PUT/DELETE, headers Authorization/Content-Type |
 
 ## Which code needs the Supabase service-role key
 

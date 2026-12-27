@@ -444,6 +444,10 @@ honest; mention the biggest strength and the biggest concern. Don't use numbers.
 outside knowledge."""
 
 
+FIT_SUMMARY_FALLBACK = ("We couldn't write the short overview just now. Every check below comes straight from "
+                        "your profile and public data, so it's complete without it.")
+
+
 def fit_summary(facts: dict, client, stats: dict | None = None) -> str | None:
     """A short AI summary of the fit checks, or None if it cites numbers.
 

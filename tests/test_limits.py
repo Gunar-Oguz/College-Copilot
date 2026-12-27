@@ -491,7 +491,9 @@ def test_turnstile_is_off_without_keys_and_csp_only_adds_its_origin(monkeypatch)
     assert not bot_check.enabled() and bot_check.public_config() == {"enabled": False}
     assert "challenges.cloudflare.com" not in main.content_security_policy(False)
     csp = main.content_security_policy(True)
-    assert "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://challenges.cloudflare.com" in csp
+    assert ("script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/ "
+            "https://challenges.cloudflare.com") in csp
+    assert "unsafe-inline" not in csp.split("script-src")[1].split(";")[0]  # no inline scripts allowed
     assert "frame-src https://challenges.cloudflare.com" in csp and "frame-ancestors 'none'" in csp
 
 

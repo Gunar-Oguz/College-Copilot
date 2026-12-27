@@ -31,6 +31,7 @@ import user_data  # noqa: E402
 from database import get_db_connection, validate_select  # noqa: E402
 from guardrails import is_crisis  # noqa: E402
 from planner import build_prompt  # noqa: E402
+from pages import page_source  # noqa: E402
 
 HARVARD = 166027
 USERS = {f"safety-token-{k}": {"id": f"safety-user-{k}"} for k in "abcd"}
@@ -131,9 +132,8 @@ def test_crisis_message_gets_support_without_ai_or_limit(ask_client, caplog):
 
 
 def test_crisis_card_offers_call_and_text_988():
-    from pathlib import Path
 
-    chat = (Path(__file__).resolve().parents[1] / "frontend" / "chat.html").read_text(encoding="utf-8")
+    chat = page_source("chat.html")
     assert 'href="tel:988"' in chat and 'href="sms:988"' in chat
     assert 'href="sms:741741?&body=HOME"' in chat and 'href="tel:911"' in chat
 
@@ -144,7 +144,7 @@ def test_planner_prompt_refuses_crisis_questions():
 
 
 def test_chat_page_renders_support_cards():
-    page = (BACKEND_DIR.parent / "frontend" / "chat.html").read_text()
+    page = page_source("chat.html")
     assert 'data.kind === "support"' in page and "function renderSupport" in page
 
 
@@ -479,12 +479,12 @@ def test_pages_have_consent_deletion_and_review_safety():
     assert "A parent or guardian knows I'm using CollegeCopilot" in auth_js
     assert "age_confirmed_at" in auth_js and "age_group" in auth_js and "updateUser" in auth_js
     assert "Delete my account" in auth_js and '"/me/account", { method: "DELETE" }' in auth_js
-    pricing = (frontend / "pricing.html").read_text()
+    pricing = page_source("pricing.html")
     # Paid plans are adults-only (checked on the server from the sign-up age answer); minors are told to ask a parent.
     assert "Ask a parent or guardian" in pricing and "data-minor-note" in pricing
-    school = (frontend / "school.html").read_text()
+    school = page_source("school.html")
     assert "Reviews are public. Don't include names, contact details or anything personal." in school
     assert "/report" in school and "Thanks, we'll review it" in school
-    privacy = (frontend / "privacy.html").read_text()
+    privacy = page_source("privacy.html")
     for needed in ("90 days", "2 days", "Delete my account", "Stripe", "Last updated: December 2026"):
         assert needed in privacy

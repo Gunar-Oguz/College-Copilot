@@ -1239,3 +1239,6 @@ h2[tabindex="-1"]:focus, h1[tabindex="-1"]:focus { outline: none; }
     scroll-behavior: auto !important;
   }
 }
+
+/* Teens: "Ask a parent or guardian" in place of an Upgrade button (auth.js guardUpgrades). */
+.guardian-note { display: inline-block; font-size: var(--fs-sm); color: var(--text-muted); font-style: italic; }

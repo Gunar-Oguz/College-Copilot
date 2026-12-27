@@ -12,6 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 import answering
+import presentation
 from presentation import attribution_problems
 
 
@@ -134,8 +135,9 @@ def test_write_summary_retries_once_then_accepts(fake_claude):
 def test_write_summary_falls_back_to_plain_text(fake_claude):
     fake_claude(MISATTRIBUTED[0][1], MISATTRIBUTED[0][1])
     summary = answering.write_summary("Compare UCLA, Berkeley and Michigan", [UCLA, BERKELEY, MICHIGAN], "")
-    assert summary == ("Here is how University of California-Los Angeles, University of California-Berkeley "
-                       "and University of Michigan-Ann Arbor compare.")
+    assert summary.startswith("Average net price (after grants): University of California-Los Angeles ($12,548), "
+                              "University of California-Berkeley ($13,481) and University of Michigan-Ann Arbor")
+    assert presentation.unsupported_numbers(summary, [UCLA, BERKELEY, MICHIGAN], "") == []
 
 
 def test_write_summary_accepts_a_good_first_answer(fake_claude):
@@ -173,4 +175,5 @@ def test_asked_for_count_and_plain_fallback_for_capped_lists(fake_claude):
         "The top 10 are College 0 through College 9."  # 10 was asked for
     rows = [{"id": i, "name": f"College {i}"} for i in range(50)]
     fake_claude("There are 50 colleges.", "All 50 colleges are listed.")
-    assert answering.write_summary("Colleges in Ohio", rows, "", capped=50) == "Here are the first 50 results."
+    plain = answering.write_summary("Colleges in Ohio", rows, "", capped=50)
+    assert plain == "College 0, College 1 and College 2. These are examples, not every match." and "50" not in plain
