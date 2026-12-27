@@ -402,6 +402,7 @@
     for (const button of document.querySelectorAll("#billing-toggle [data-interval]")) {
       button.addEventListener("click", () => {
         interval = button.dataset.interval;
+        intervalPicked = true;
         history.replaceState(null, "", interval === "year" ? "/pricing?interval=year" : "/pricing");
         render();
       });
@@ -469,8 +470,11 @@
       render();
     }
 
+    let intervalPicked = params.has("interval");
     window.onPlanChanged = () => {
       planReady = true;
+      // Subscribers see their own billing period first.
+      if (!intervalPicked && isPro() && plan.interval) { interval = plan.interval; intervalPicked = true; }
       document.body.classList.add("plan-ready");
       render();
     };

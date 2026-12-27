@@ -439,7 +439,7 @@ function applyPlanValues() {
     document.querySelectorAll("[data-plan-value]").forEach(el => {
       const [name, key] = el.dataset.planValue.split(".");
       const value = planLimit(name, key);
-      if (value !== undefined) el.textContent = value == null ? "Unlimited" : String(value);
+      if (value !== undefined) el.textContent = value == null ? "Unlimited" : Number(value).toLocaleString("en-US");
     });
   }
   // data-price="pro.month": the live amount of that plan and interval (landing page and pricing page).
@@ -682,7 +682,7 @@ function ensureAccountMenu(box) {
         <div class="user-menu-billing" aria-label="Billing">
           <div class="user-menu-label">Billing</div>
           <div class="user-menu-plan" id="menu-plan">Free plan</div>
-          <p class="user-menu-status" id="menu-billing-status" hidden></p>
+          <div class="user-menu-status" id="menu-billing-status" hidden></div>
         </div>
         <button type="button" role="menuitem" id="menu-billing">See plans and pricing</button>
         <a role="menuitem" class="user-menu-link" id="menu-plans" href="/pricing" hidden>Compare plans</a>

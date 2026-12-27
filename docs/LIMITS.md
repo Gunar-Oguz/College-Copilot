@@ -21,9 +21,9 @@ Code: `backend/plans.py`, `ai_costs.py`, `answer_cache.py`, `bot_check.py`, `mon
   reply (section 8), cached answers (section 3), and any question whose AI call fails (it is given back).
 - Each check-and-count is one atomic SQL statement in PostgreSQL (`usage_tracking` per day, `usage_monthly` per
   month), so parallel requests on any worker can't go over.
-- Professional: a subscription whose Stripe price is in `STRIPE_PROFESSIONAL_PRICE_IDS` (comma-separated
-  `price_...` ids) or has a lookup key starting with `collegecopilot_professional` is stored as plan
-  `professional`. It unlocks every Pro feature (`plans.is_pro` is true for both paid plans).
+- Professional: a subscription whose Stripe price is `STRIPE_PROFESSIONAL_MONTHLY_PRICE_ID` /
+  `STRIPE_PROFESSIONAL_YEARLY_PRICE_ID` (or listed in the old `STRIPE_PROFESSIONAL_PRICE_IDS`), or has a lookup key
+  starting with `collegecopilot_professional`, is stored as plan `professional` (docs/PAYMENTS.md). It unlocks every Pro feature (`plans.is_pro` is true for both paid plans).
 
 ### What people see at a limit
 
