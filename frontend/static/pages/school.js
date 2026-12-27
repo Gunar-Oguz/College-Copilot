@@ -94,8 +94,8 @@
       const tags = [p.hbcu ? "HBCU" : null, p.religious_affiliation, ...(p.designations || [])].filter(Boolean)
         .map(t => '<span class="badge primary">' + escapeHtml(t) + "</span>").join("")
         + (p.oversight || []).map(b => '<a class="badge oversight-badge" href="#sec-oversight">' + escapeHtml(b.label) + "</a>").join("");
-      const score = p.score ? '<span class="hero-score"><b>' + Number(p.score.score).toFixed(1) + "</b> CollegeCopilot Score · #"
-        + Number(p.score.rank).toLocaleString() + " of " + Number(p.score.out_of).toLocaleString() + "</span>" : "";
+      // Facts first: our own score is not in the hero (docs/INSPECTION.md M12); it has its own card with how it works.
+      const score = "";
       return '<section class="hero-wrap container" aria-labelledby="school-name">'
         + '<div class="hero' + (p.photo ? " has-photo" : "") + '">' + photo
         + '<div class="hero-text"><p class="hero-eyebrow">' + escapeHtml(p.carnegie || "College profile") + "</p>"

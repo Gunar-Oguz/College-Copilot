@@ -49,9 +49,11 @@ function renderPrices() {
     el("data-plan-amount", "professional").textContent = formatMoney(price.amount_cents, price.currency);
     el("data-plan-per", "professional").textContent = price.interval === "year" ? "/ year" : "/ month";
     const trial = trialText();
-    el("data-plan-sub", "professional").textContent = price.interval === "year"
-      ? `${formatMoney(Math.floor(price.amount_cents / 12), price.currency)} a month, billed yearly${trial ? ` · ${trial}` : ""}`
-      : (trial ? `${trial}, then billed monthly` : "Billed monthly");
+    el("data-plan-sub", "professional").textContent = plan.payments_enabled === false
+      ? (plan.source === "app_trial" ? trial : "14 days free, no card. Then billed monthly once paid plans open.")
+      : price.interval === "year"
+        ? `${formatMoney(Math.floor(price.amount_cents / 12), price.currency)} a month, billed yearly${trial ? ` · ${trial}` : ""}`
+        : (trial ? `${trial}, then billed monthly` : "Billed monthly");
   }
   renderFounding();
 }

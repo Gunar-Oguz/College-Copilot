@@ -629,7 +629,7 @@ async function downloadFile(path, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-// The Students tab (Professional workspace) is shown when the plan or trial includes it, and on its own page.
+// The Workspace tab (Professional workspace) is shown when the plan or trial includes it, and on its own page.
 function updateWorkspaceTab() {
   const tab = document.querySelector('#app-nav a[data-tab="workspace"]');
   if (tab) tab.hidden = !(plan.workspace?.allowed || location.pathname === "/workspace");
@@ -1265,7 +1265,7 @@ const NAV_TABS = [
   { key: "saved", label: "My Schools", href: "/chat#saved" },
   { key: "pricing", label: "Pricing", href: "/pricing" },
   // Professional workspace: shown to Professional users and during the trial (see updateWorkspaceTab).
-  { key: "workspace", label: "Students", href: "/workspace", professional: true },
+  { key: "workspace", label: "Workspace", href: "/workspace", professional: true },
 ];
 
 function currentTab() {

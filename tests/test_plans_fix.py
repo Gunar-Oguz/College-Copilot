@@ -289,6 +289,24 @@ def test_account_deletion_removes_interest_and_unlinks_founding_place(fresh):
                         ())
 
 
+def test_deleted_account_tokens_are_refused_at_once(monkeypatch):
+    user_data._token_cache.clear()
+    monkeypatch.setitem(user_data._token_cache, "x", (0, {}))
+    user_data.forget_user("test-deleted-user")
+    with pytest.raises(user_data.AuthError):
+        user_data._not_deleted({"id": "test-deleted-user"})
+    assert user_data._not_deleted({"id": "someone-else"})["id"] == "someone-else"
+    user_data._deleted_users.pop("test-deleted-user", None)
+
+
+def test_plan_times_are_sent_with_their_utc_offset(fresh):
+    workspace.start_trial(USER)
+    data = fresh.get("/api/subscription", headers=auth("tok-free")).json()
+    assert data["trial_end"].endswith("+00:00")
+    access = fresh.get("/me/workspace/access", headers=auth("tok-free")).json()
+    assert access["trial"]["ends_at"].endswith("+00:00")
+
+
 def test_main_module_exposes_the_new_routes():
     paths = {route.path for route in main.app.routes}
     assert "/me/plan-interest" in paths

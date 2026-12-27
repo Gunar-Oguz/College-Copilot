@@ -288,9 +288,7 @@ def _hero(p: dict) -> str:
                  'aria-hidden="true"><path d="M60 200v-50M120 200v-90M180 200v-130M240 200v-70M300 200v-110M360 '
                  '200v-40" stroke-width="22" stroke-linecap="round" fill="none"/></svg>')
         credit = ""
-    score = p.get("score")
-    score_html = (f'<span class="hero-score"><b>{float(score["score"]):.1f}</b> CollegeCopilot Score · '
-                  f'#{int(score["rank"]):,} of {int(score["out_of"]):,}</span>') if score else ""
+    score_html = ""  # facts first: our own score has its own card, not the hero (docs/INSPECTION.md M12)
     website = (f'<a class="btn btn-secondary btn-sm" href="{e(p["website"])}" target="_blank" rel="noopener">'
                f"{ICON_EXTERNAL}Official website<span class='sr-only'> (opens in a new tab)</span></a>"
                if p.get("website") else "")

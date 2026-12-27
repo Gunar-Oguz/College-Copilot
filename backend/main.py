@@ -8,6 +8,7 @@ import re
 import secrets
 import time
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import parse_qs, urlsplit
@@ -1116,6 +1117,7 @@ def subscription(http: Request, sync: bool = False, authorization: str | None = 
     month = plans.questions_this_month(key) if user_id else None
     if not user_id:  # visitors see the visitor allowance
         limits = {**limits, "daily_questions": plans.question_limits("visitor")["daily"], "monthly_questions": None}
+    plan = _aware_utc(plan)
     return {**plan, "limits": limits, "questions_today": used, "questions_this_month": month,
             "questions_reset_at": plans.next_daily_reset().isoformat(), "signed_in": bool(user_id),
             "payments_enabled": billing.configured(), "plans": plans.plan_catalog(),
@@ -1125,6 +1127,13 @@ def subscription(http: Request, sync: bool = False, authorization: str | None = 
             "can_purchase": _can_purchase_display(authorization) if user_id else None,
             "professional_trial": billing.trial_preview(user_id), "workspace": _workspace_summary(user_id),
             "founding": billing.founding_offer(), "notify": _interest_display(user_id)}
+
+
+def _aware_utc(values: dict) -> dict:
+    """Plan and trial times are stored as naive UTC; send them with their offset (ISO 8601 "+00:00") so browsers
+    don't read them as local time (docs/INSPECTION.md m17)."""
+    return {k: (v.replace(tzinfo=timezone.utc) if isinstance(v, datetime) and v.tzinfo is None else v)
+            for k, v in values.items()}
 
 
 def _interest_display(user_id: str | None) -> dict | None:
@@ -1489,8 +1498,9 @@ def report_page(token: str, http: Request):
     found = family_report.find(token) if re.fullmatch(family_report.TOKEN_PATTERN, token) else None
     if not found:
         body = (f'<div class="report-head"><h1 class="title-1">Report not available</h1>'
-                f'<p class="lead">{html.escape(REPORT_GONE)}</p><p><a class="btn btn-primary" href="/lists">'
-                'Build your own list</a></p></div>')
+                f'<p class="lead">{html.escape(REPORT_GONE)}</p><p class="report-gone-actions">'
+                '<a class="btn btn-primary" href="/lists">Build your own list</a> '
+                '<a class="btn btn-secondary" href="/">Try CollegeCopilot free</a></p></div>')
         return HTMLResponse(_page_html("report.html").replace("<!--report-->", body), status_code=404,
                             headers=headers)
     data = family_report.build(found["payload"])
@@ -1567,7 +1577,14 @@ def _student(user_id: str, student_id: str) -> dict:
 def workspace_access(http: Request, authorization: str | None = Header(default=None)):
     """Whether the workspace is open to this user, and their trial state (works on every plan)."""
     _rate_limit(http, "workspace", scale=4)
-    return workspace.access(_user_id(authorization))
+    return _workspace_times(workspace.access(_user_id(authorization)))
+
+
+def _workspace_times(found: dict) -> dict:
+    """Trial times with their UTC offset (stored as naive UTC), like the plan times (m17)."""
+    if found.get("trial"):
+        found = {**found, "trial": _aware_utc(found["trial"])}
+    return found
 
 
 @app.post("/me/workspace/trial")
@@ -1580,7 +1597,7 @@ def workspace_trial(http: Request, authorization: str | None = Header(default=No
         raise HTTPException(status_code=403, detail={"message": "The student workspace is for adults (18 or older) "
                                                                  "who advise students.", "field": None})
     try:
-        return workspace.start_trial(user_id)
+        return _workspace_times(workspace.start_trial(user_id))
     except workspace.WorkspaceError as e:
         _workspace_error(e)
 

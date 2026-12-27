@@ -68,6 +68,11 @@ body:not(.plan-ready) [data-plan-sub] { visibility: hidden; }
 .price-list .lock svg { width: 15px; height: 15px; }
 .price-list li.locked { color: var(--text-muted); }
 .price-action { margin-top: auto; display: flex; flex-direction: column; gap: var(--sp-3); }
+/* Founding price for the first 50 consultants (Professional card) */
+.founding-note { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2); margin: 0; padding: var(--sp-3);
+  border-radius: var(--radius-md, 10px); background: var(--accent-soft, var(--bg-subtle)); font-size: var(--fs-sm); line-height: 1.45; }
+.founding-note[hidden] { display: none; }
+.price-btn[aria-pressed="true"] { opacity: .85; }
 .price-btn { width: 100%; }
 .price-btn.coming-soon, .price-btn.coming-soon:disabled { background: var(--bg-sunken); color: var(--text-muted); border: 1px dashed var(--border-strong); box-shadow: none; opacity: 1; cursor: not-allowed; }
 .page .pro-consent { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--r-md); background: var(--bg-sunken); font-size: var(--fs-sm); color: var(--text-body); line-height: 1.45; cursor: pointer; }

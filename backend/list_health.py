@@ -6,7 +6,9 @@ should know about before applying. Used on the lists page (POST /me/school-list)
 Flags (each says why, with the source and year of the data behind it):
   - none_affordable: a budget was given and no school's net price for the family is at or under it.
   - over_budget: some (not all) schools are over the budget.
-  - all_reach / no_safety / no_match: the balance of reach, match and safety schools.
+  - all_reach / no_safety / no_match: the balance of reach, match and safety schools (from one placed school up:
+    a single reach is never "no problems").
+  - short_list: fewer than SHORT_LIST schools (counselors suggest 8-12), so the check can't say the list is complete.
   - deadlines_bunched: three or more upcoming deadlines (at different schools) fall within the same 7 days.
   - federal oversight (from federal_oversight.py): Heightened Cash Monitoring, a failing or "zone" financial
     responsibility score, or a school listed as closed. Those tables may be missing (they are loaded by the
@@ -24,12 +26,14 @@ from database import execute_sql, get_data_sources, get_latest_year, table_exist
 
 BUNCH_DAYS = 7          # deadlines this close together count as one busy week
 BUNCH_MIN_SCHOOLS = 3   # at least this many schools' deadlines in that week
+SHORT_LIST = 6          # fewer schools than this: a "list is short" caution
 
 SCORECARD = {"source": "U.S. Department of Education, College Scorecard",
              "url": "https://collegescorecard.ed.gov/data/"}
 IPEDS_ADMISSIONS = {"source": "U.S. Department of Education, IPEDS admissions",
                     "url": "https://nces.ed.gov/ipeds/"}
 DEADLINES = {"source": "Colleges' own admissions pages (checked by CollegeCopilot)", "url": None}
+LIST_RULES = {"source": "CollegeCopilot list rules (common counselor guidance)", "url": None}
 
 
 def _years() -> dict[str, str]:
@@ -101,7 +105,7 @@ def cost_flags(schools: list[dict], profile: dict, year: str | None = None) -> l
 
 def balance_flags(schools: list[dict], years: dict | None = None, sc_year: str | None = None) -> list[dict]:
     placed = [s for s in schools if s.get("category")]
-    if len(placed) < 2:
+    if not placed:
         return []
     by = {c: [s for s in placed if s["category"] == c] for c in ("reach", "match", "safety")}
     year = (_years() if years is None else years).get("ipeds_admissions") or sc_year or scorecard_year()
@@ -120,6 +124,16 @@ def balance_flags(schools: list[dict], years: dict | None = None, sc_year: str |
         found.append(flag("no_match", "caution", "No match school",
                           f"Match schools admit students with scores like yours. {rules}", [], IPEDS_ADMISSIONS, year))
     return found
+
+
+def short_list_flags(schools: list[dict]) -> list[dict]:
+    """A list under SHORT_LIST schools gets a caution, so a short list never looks finished."""
+    if not schools or len(schools) >= SHORT_LIST:
+        return []
+    count = len(schools)
+    return [flag("short_list", "caution", f"The list is short ({count} school{'' if count == 1 else 's'})",
+                 "Most counselors suggest 8 to 12 schools: a few reaches, several matches and at least two safeties "
+                 "you'd be happy to attend. Add more schools to get a full check.", [], LIST_RULES, None)]
 
 
 # ---------- Deadlines ----------
@@ -239,7 +253,7 @@ def check(schools: list[dict], profile: dict | None = None, today: date | None =
         else:
             skipped.append(f"{label[0].upper()}{label[1:]}: this list isn't loaded yet.")
     years, sc_year = ctx.get("years"), ctx.get("scorecard_year")
-    flags = (cost_flags(schools, profile, sc_year) + balance_flags(schools, years, sc_year)
+    flags = (cost_flags(schools, profile, sc_year) + balance_flags(schools, years, sc_year) + short_list_flags(schools)
              + deadline_flags(schools, today, ctx.get("deadline_rows") if "deadline_rows" in ctx else None, years)
              + oversight_flags(schools, badges))
     flags.sort(key=lambda f: LEVEL_ORDER.get(f["level"], 3))
