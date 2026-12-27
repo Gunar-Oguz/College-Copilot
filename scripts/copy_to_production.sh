@@ -52,7 +52,8 @@ echo "Using $("$PG_DUMP" --version)"
 APP_TABLES=(user_favorites user_notes user_reviews user_plans user_profiles user_checklist_items
             usage_tracking stripe_events query_logs feedback review_reports user_activity
             account_deletion_requests site_feedback daily_metrics shared_reports
-            usage_monthly ai_usage_daily answer_cache)
+            usage_monthly ai_usage_daily answer_cache
+            user_workspace user_students user_student_schools user_student_notes user_workspace_audit)
 EXCLUDE=()
 # Their id sequences too: pg_dump would otherwise copy them and the restore would try to drop a sequence
 # the live app table still uses.

@@ -15,6 +15,7 @@ and what still needs a person.
 | Asset | Threat | Controls |
 |---|---|---|
 | Student profile (GPA, SAT/ACT, income, budget) | DB dump, leaked backup or read-only DB access; one user reading another's | AES-256-GCM in the app (`field_crypto.py`, key from `PROFILE_ENCRYPTION_KEY`), bound to user id + column; every query filters on the user id plus row-level security (RLS); planner role can't read `user_*` tables; deleted after 12 months without sign-in |
+| Professional workspace (counselors' student folders and notes) | A consultant seeing another's students; a DB dump revealing minors' details; folders kept after the consultant leaves | Minimal fields only (first name or initials, class year, SAT/ACT, state/ZIP, income range, budget, major); full names, emails, phone numbers, SSNs and birthdates refused by the server (`workspace.clean_*`), not just the form; folder details and notes AES-256-GCM sealed, bound to user id + folder id; every query filters on the consultant's id plus RLS, random public folder ids (unguessable, no counting); 404 for anything not yours; Origin check on writes, per-IP rate limits; audit log of deletes (counts only, no names); retention below. No AI is used on workspace data |
 | School-list inputs (SAT, ACT, ZIP, income, budget, major) | Kept or logged after the request | Used for one response only: no writes, no logging (errors log the exception type only), rate-limit keys are `group + hashed IP` (tests in `tests/test_security_privacy.py`) |
 | Accounts / sessions | Token theft, forged identity | Supabase Auth; server checks every token with Supabase (cached 5 min by hash, never the raw token); bearer tokens, not cookies, so no CSRF on `/me`; personal responses `Cache-Control: no-store` |
 | Children under 13 | Sign-up and data collection | Neutral age question first (Under 13 / 13-17 / 18+), no birth date; nothing else shown until 13+; under 13 blocked for the tab session; Google accounts made from the sign-in tab answer before any app data is written, and "Under 13" deletes the new account; server refuses `/me` routes (403 `age_check`) until the answer is recorded, and writes nothing (not even activity) before it |
@@ -59,6 +60,16 @@ startup). A follow-up could split a migration role from a runtime role without C
 - **Lost key:** encrypted values can't be read; the app shows those fields as empty (users re-enter them). Keep the
   key in the password manager, separate from database backups.
 
+### Professional workspace
+
+- `user_students.profile_enc` holds a folder's details and `user_student_notes.body_enc` each note, sealed with the
+  same key and format as profiles. The associated data is the consultant's user id plus
+  `user_students.profile:<folder id>` / `user_student_notes.body:<folder id>`, so a ciphertext copied into another
+  account or folder doesn't open (it shows as "Locked folder").
+- `workspace.migrate_encryption()` runs at startup next to the profile migration (seals plain rows, re-seals old keys).
+- Income is stored as a range key (`48_75k`), never an exact amount; family reports made from a folder carry the
+  schools, groups, the bracket's stand-in income, budget and state, never the student's name.
+
 ## Retention (matches frontend/privacy.html)
 
 Run daily by `accounts.run_cleanup()` (on when `APP_URL` is set, or `RETENTION_CLEANUP=on`):
@@ -76,6 +87,10 @@ Run daily by `accounts.run_cleanup()` (on when `APP_URL` is set, or `RETENTION_C
 | AI cost ledger (`ai_usage_daily`: day, account id or hashed visitor key, plan, answers, cost; no question text) | 90 days; deleted with the account |
 | Answer cache (`answer_cache`: hashed key, public answer) | until it expires (24 hours at most); no personal data |
 | Review reports | 1 year |
+| Workspace student folders, their school lists and notes (`user_students`, `user_student_schools`, `user_student_notes`) | while the consultant has Professional or a live trial; deleted `WORKSPACE_GRACE_DAYS` (90) after access ends (`workspace.delete_lapsed`), on "Delete all student folders", per folder on delete, and on account deletion; archived folders follow the same rules |
+| Report links made from a folder (`shared_reports.student_ref`) | as other report links, and deleted with the folder |
+| Workspace activity log (`user_workspace_audit`: action, folder id, counts) | 1 year; no names or notes |
+| Trial state (`user_workspace`: trial start/end, last access day) | until account deletion (it stops a second trial) |
 | Everything for an account | removed on "Delete my account" (app rows, `user_activity`, Stripe customer, Supabase sign-in) |
 | Backups | manual dumps: delete after 30 days (docs/LAUNCH.md) |
 
@@ -84,6 +99,10 @@ add it (it needs the service-role key).
 
 The limits tables (`usage_monthly`, `ai_usage_daily`, `answer_cache`) are app tables too, listed in
 `database.APP_TABLES` and in the copy script's exclusions.
+
+The workspace tables (`user_workspace`, `user_students`, `user_student_schools`, `user_student_notes`,
+`user_workspace_audit`) start with `user_`, so they are app tables too (planner role and `validate_select` refuse them),
+have forced RLS, and are listed in `scripts/copy_to_production.sh` APP_TABLES so a data copy never replaces them.
 
 All three product-v2 tables (`site_feedback`, `shared_reports`, `daily_metrics`) are app tables: listed in
 `database.APP_TABLES`, unreadable by the planner role and `validate_select`, locked from Supabase's public API, and
@@ -94,6 +113,8 @@ never copied by `scripts/copy_to_production.sh`. The release-v2 data tables (`cd
 ## Known gaps and follow-ups
 
 - Subresource Integrity for supabase-js from jsDelivr is still a TODO (docs/LAUNCH.md has the command).
+- Consultants store minors' planning details for their clients. Terms/privacy need lawyer review for this
+  (consultant as the family's service provider, data processing terms). The workspace keeps the data minimal meanwhile.
 - No parent-verified consent flow; 13-17 users self-attest that a parent knows. Legal review decides if more is
   needed (and for counselors using it with students).
 - Supabase user metadata (age answer) can be edited by the user; it records their answer, it doesn't prove age.

@@ -66,13 +66,13 @@ def scorecard_year() -> str | None:
 
 # ---------- Cost ----------
 
-def cost_flags(schools: list[dict], profile: dict) -> list[dict]:
+def cost_flags(schools: list[dict], profile: dict, year: str | None = None) -> list[dict]:
     budget = profile.get("budget")
     if budget is None or not schools:
         return []
     priced = [s for s in schools if s.get("net_price") is not None]
     over = [s for s in priced if s["net_price"] > budget]
-    year = scorecard_year()
+    year = year or scorecard_year()
     income = "for your family's income" if profile.get("family_income") is not None else "on average"
     if priced and len(over) == len(priced):
         cheapest = min(priced, key=lambda s: s["net_price"])
@@ -97,12 +97,12 @@ def cost_flags(schools: list[dict], profile: dict) -> list[dict]:
 
 # ---------- Balance ----------
 
-def balance_flags(schools: list[dict]) -> list[dict]:
+def balance_flags(schools: list[dict], years: dict | None = None, sc_year: str | None = None) -> list[dict]:
     placed = [s for s in schools if s.get("category")]
     if len(placed) < 2:
         return []
     by = {c: [s for s in placed if s["category"] == c] for c in ("reach", "match", "safety")}
-    year = _years().get("ipeds_admissions") or scorecard_year()
+    year = (_years() if years is None else years).get("ipeds_admissions") or sc_year or scorecard_year()
     rules = "Placed with the same rules as our list builder: acceptance rates and, when you gave one, your test score."
     if len(by["reach"]) == len(placed):
         return [flag("all_reach", "warning", "Every school on this list is a reach",
@@ -137,9 +137,14 @@ def _as_date(value) -> date:
     return value if isinstance(value, date) else date.fromisoformat(str(value)[:10])
 
 
-def deadline_flags(schools: list[dict], today: date) -> list[dict]:
+def deadline_flags(schools: list[dict], today: date, rows: list[dict] | None = None,
+                   years: dict | None = None) -> list[dict]:
+    """rows: deadline rows already fetched for these (or more) schools, e.g. by shared_context()."""
     names = {s["id"]: s for s in schools}
-    rows = [r for r in upcoming_deadlines(list(names), today) if r.get("deadline_date")]
+    if rows is None:
+        rows = upcoming_deadlines(list(names), today)
+    rows = [r for r in rows
+            if r.get("deadline_date") and r["unitid"] in names and _as_date(r["deadline_date"]) >= today]
     best = None
     for start in rows:
         first = _as_date(start["deadline_date"])
@@ -153,7 +158,8 @@ def deadline_flags(schools: list[dict], today: date) -> list[dict]:
     last = max(_as_date(r["deadline_date"]) for r in window)
     span = f"{first:%b} {first.day}" + (f" to {last:%b} {last.day}" if last != first else "")
     listed = [names[i] for i in names if i in ids]
-    year = _years().get("school_deadlines") or (window[0].get("cycle") if window else None)
+    years = _years() if years is None else years
+    year = years.get("school_deadlines") or (window[0].get("cycle") if window else None)
     return [flag("deadlines_bunched", "caution", f"{len(ids)} deadlines fall in the same week",
                  f"{_list_names(listed)} have deadlines between {span}. Start those applications early so they "
                  "don't all land at once. Confirm dates on each school's admissions site.",
@@ -179,27 +185,48 @@ def oversight_flags(schools: list[dict], badges: dict[int, list[dict]] | None = 
 LEVEL_ORDER = {"warning": 0, "caution": 1, "info": 2}
 
 
+def shared_context(ids: list[int], today: date | None = None) -> dict:
+    """Everything check() looks up besides the schools themselves, fetched once for many lists.
+
+    The Professional workspace checks up to hundreds of students' lists at once: with this, that is a handful
+    of queries instead of several per student. Pass the result to check(..., context=...) for each list.
+    """
+    today = today or date.today()
+    try:
+        deadlines_ok = table_exists("school_deadlines")
+    except Exception:  # noqa: BLE001
+        deadlines_ok = False
+    return {"available": federal_oversight.available(), "deadlines_ok": deadlines_ok,
+            "deadline_rows": upcoming_deadlines(list(dict.fromkeys(ids)), today) if deadlines_ok else [],
+            "years": _years(), "scorecard_year": scorecard_year(), "today": today}
+
+
 def check(schools: list[dict], profile: dict | None = None, today: date | None = None,
-          badges: dict[int, list[dict]] | None = None) -> dict:
+          badges: dict[int, list[dict]] | None = None, context: dict | None = None) -> dict:
     """{flags, checked, skipped, summary} for a set of schools.
 
     schools: dicts with id, name, and optionally category (reach / match / safety / None) and net_price (the
-    family's yearly net price). profile: budget and family_income are used when given.
+    family's yearly net price). profile: budget and family_income are used when given. context: from
+    shared_context() (covering at least these schools), to skip the per-call lookups.
     """
     profile = profile or {}
-    today = today or date.today()
+    ctx = context or {}
+    today = today or ctx.get("today") or date.today()
     schools = [s for s in schools if s.get("id") is not None]
-    have = federal_oversight.available()
+    have = ctx["available"] if "available" in ctx else federal_oversight.available()
     checked = ["balance of reach, match and safety"]
     skipped = []
     if profile.get("budget") is not None:
         checked.append("cost against your budget")
     else:
         skipped.append("Cost against your budget: add a budget to check it.")
-    try:
-        deadlines_ok = table_exists("school_deadlines")
-    except Exception:  # noqa: BLE001
-        deadlines_ok = False
+    if "deadlines_ok" in ctx:
+        deadlines_ok = ctx["deadlines_ok"]
+    else:
+        try:
+            deadlines_ok = table_exists("school_deadlines")
+        except Exception:  # noqa: BLE001
+            deadlines_ok = False
     (checked if deadlines_ok else skipped).append(
         "deadlines in the same week" if deadlines_ok else "Deadlines: no deadline data is loaded here.")
     for table, label in ((federal_oversight.HCM, "federal cash monitoring"),
@@ -209,7 +236,9 @@ def check(schools: list[dict], profile: dict | None = None, today: date | None =
             checked.append(label)
         else:
             skipped.append(f"{label[0].upper()}{label[1:]}: this list isn't loaded yet.")
-    flags = (cost_flags(schools, profile) + balance_flags(schools) + deadline_flags(schools, today)
+    years, sc_year = ctx.get("years"), ctx.get("scorecard_year")
+    flags = (cost_flags(schools, profile, sc_year) + balance_flags(schools, years, sc_year)
+             + deadline_flags(schools, today, ctx.get("deadline_rows") if "deadline_rows" in ctx else None, years)
              + oversight_flags(schools, badges))
     flags.sort(key=lambda f: LEVEL_ORDER.get(f["level"], 3))
     warnings = sum(1 for f in flags if f["level"] == "warning")

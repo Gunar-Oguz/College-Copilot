@@ -10,9 +10,12 @@ run_cleanup() applies the retention periods in the privacy policy; start_cleanup
 startup and then every 24 hours. Besides old logs and counts, it deletes:
   - the student profile (GPA, scores, income, budget, major...) of anyone who hasn't signed in for
     PROFILE_RETENTION_DAYS (default 365);
-  - all saved data (schools, notes, checklists, reviews, profile, counts) of anyone who hasn't signed in for
-    INACTIVE_ACCOUNT_DAYS (default 730), unless they have a live Pro subscription. The Supabase sign-in
-    (email) itself is not removed automatically; see docs/SECURITY.md.
+  - all saved data (schools, notes, checklists, reviews, profile, counts, student folders) of anyone who
+    hasn't signed in for INACTIVE_ACCOUNT_DAYS (default 730), unless they have a live Pro or Professional
+    subscription;
+  - the Professional workspace's student folders of accounts that lost workspace access (trial over,
+    subscription ended) WORKSPACE_GRACE_DAYS (default 90) ago, and workspace activity rows after a year.
+    The Supabase sign-in (email) itself is not removed automatically; see docs/SECURITY.md.
 "Signed in" is user_activity.last_seen, written at most once a day per user by record_activity().
 """
 
@@ -31,6 +34,7 @@ import plans
 import pro_features
 import site_feedback
 import user_data
+import workspace
 from database import execute_sql, get_db_connection
 
 logger = logging.getLogger(__name__)
@@ -76,6 +80,7 @@ def ensure_account_tables() -> None:
     site_feedback.ensure_tables()
     family_report.ensure_tables()
     analytics.ensure_tables()
+    workspace.ensure_tables()
 
 
 def _write(sql: str, params: tuple = ()) -> int:
@@ -92,6 +97,7 @@ def delete_app_data(user_id: str) -> None:
     """Delete every row CollegeCopilot keeps for a user (row-level security tables run as that user)."""
     user_data.delete_user_data(user_id)
     family_report.delete_for_user(user_id)
+    workspace.delete_account_data(user_id)  # student folders, lists, notes, trial record, activity log
     pro_features._run(user_id, "DELETE FROM user_checklist_items WHERE user_id = %s", (user_id,))
     pro_features._run(user_id, "DELETE FROM user_profiles WHERE user_id = %s", (user_id,))
     plans.execute_write("DELETE FROM user_plans WHERE user_id = %s", (user_id,))
@@ -199,6 +205,8 @@ def run_cleanup() -> dict:
         deleted[sql.split()[2]] = _write(sql)
     deleted["stale_profiles"] = delete_stale_profiles()
     deleted["inactive_accounts"] = delete_inactive_accounts()
+    deleted["lapsed_workspaces"] = workspace.delete_lapsed()
+    deleted["workspace_activity"] = workspace.delete_old_activity()
     logger.info("Retention cleanup: %s", deleted)
     return deleted
 

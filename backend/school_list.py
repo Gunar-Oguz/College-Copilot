@@ -415,20 +415,41 @@ def schools_for_ids(ids: list[int], profile: dict) -> list[dict]:
     gets category None. Only the student profile fields are used (scores, income, home state); the list
     filters (distance, type, size, budget, major) are not applied to schools someone chose themselves.
     """
-    ids = [int(i) for i in dict.fromkeys(ids)]
-    if not ids:
-        return []
-    keep = ("sat", "act", "family_income", "budget", "home_state")
-    profile = {k: profile.get(k) for k in keep if profile.get(k) is not None}
-    _, bracket = income_column(profile.get("family_income"))
-    sql, params = build_query({**profile, "_ids": ids})
-    by_id = {}
-    for row in execute_sql(sql, tuple(params)):
-        category, basis, position = classify(profile, row)
-        price, estimate, price_basis = price_for(profile, row)
-        by_id[row["id"]] = school_item(profile, row, category, basis, position, price, estimate, bracket,
-                                       price_basis)
-    return [by_id[i] for i in ids if i in by_id]
+    return schools_for_many([("one", ids, profile)])["one"]
+
+
+PLACEMENT_FIELDS = ("sat", "act", "family_income", "budget", "home_state")
+
+
+def schools_for_many(requests: list[tuple]) -> dict:
+    """schools_for_ids for many (key, ids, profile) at once: {key: [school item, ...]}.
+
+    One query per family-income bracket (the only profile field that changes the SQL) instead of one per list,
+    so the Professional workspace dashboard can place hundreds of students' lists quickly.
+    """
+    found: dict = {}
+    groups: dict[str, list] = {}
+    for key, ids, profile in requests:
+        ids = [int(i) for i in dict.fromkeys(ids)]
+        profile = {k: profile.get(k) for k in PLACEMENT_FIELDS if profile.get(k) is not None}
+        found[key] = []
+        if ids:
+            groups.setdefault(income_column(profile.get("family_income"))[0], []).append((key, ids, profile))
+    for members in groups.values():
+        all_ids = sorted({i for _, ids, _ in members for i in ids})
+        sql, params = build_query({"family_income": members[0][2].get("family_income"), "_ids": all_ids})
+        rows = {row["id"]: row for row in execute_sql(sql, tuple(params))}
+        for key, ids, profile in members:
+            _, bracket = income_column(profile.get("family_income"))
+            for school_id in ids:
+                row = rows.get(school_id)
+                if row is None:
+                    continue
+                category, basis, position = classify(profile, row)
+                price, estimate, price_basis = price_for(profile, row)
+                found[key].append(school_item(profile, row, category, basis, position, price, estimate, bracket,
+                                              price_basis))
+    return found
 
 
 def list_notes(profile: dict, available: dict, left_out: dict, per_category: int) -> list[str]:

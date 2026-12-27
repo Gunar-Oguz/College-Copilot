@@ -102,7 +102,7 @@ def clean_payload(payload: dict) -> dict:
         "family_income": number("family_income", 10_000_000), "budget": number("budget", 1_000_000),
         "home_state": home_state if len(home_state) == 2 and home_state.isalpha() else None,
         "sat": number("sat", 1600), "act": number("act", 36),
-        "source": "saved" if payload.get("source") == "saved" else "list",
+        "source": payload["source"] if payload.get("source") in ("saved", "student") else "list",
     }
 
 
