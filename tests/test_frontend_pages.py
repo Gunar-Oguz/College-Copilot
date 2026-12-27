@@ -37,12 +37,19 @@ def test_list_builder_page_is_served_with_security_headers():
 def test_list_builder_uses_the_school_list_api_and_shows_what_matters():
     page = read("lists.html")
     assert 'fetch("/me/school-list"' in page
-    for field in ("sat", "act", "intended_major", "home_zip", "max_distance_miles", "states", "family_income",
-                  "budget", "ownership", "size", "home_state", "test_optional", "per_category"):
+    for field in ("sat", "act", "gpa", "rigor", "intended_major", "home_zip", "max_distance_miles", "states",
+                  "income_bracket", "budget", "ownership", "size", "setting", "home_state", "test_optional",
+                  "ed_willing", "per_category"):
         assert f'id="{field}"' in page, field
-    # Groups, the basis (rough placement said plainly), net price estimate flag, notes and the upgrade prompt.
-    for text in ('"reach"', '"match"', '"safety"', "acceptance rate only", "Placed by acceptance rate only",
-                 "net_price_is_estimate", "data.notes", "data.upgrade", "data.available"):
+    assert 'value="full_pay"' in page and 'value="INTL"' in page and 'name="state_mode"' in page
+    # Groups (Likely is the "safety" key), the basis, price basis and budget fit, notes, asks and the upgrade prompt.
+    for text in ('"reach"', '"match"', '"safety"', '"Likely"', "acceptance rate only", "Placed by acceptance rate only",
+                 "net_price_is_estimate", "budget_fit", "data.notes", "data.asks", "data.upgrade", "data.hidden",
+                 "data.more"):
+        assert text in page, text
+    # Ordering inside a group: easiest first by default, never rankings, never percentages of chance.
+    for text in ("Easiest to hardest to get into (estimate)", "Best fit", "Lowest price", "Easiest first",
+                 "show-more", "See all", "suggestions with Pro"):
         assert text in page, text
     # Errors: sign-in, bad values (422), unknown ZIP / distance without ZIP (400).
     for status in ("401", "422", "400"):
@@ -51,7 +58,7 @@ def test_list_builder_uses_the_school_list_api_and_shows_what_matters():
     # Labels for every input and select
     ids = re.findall(r'<(?:input|select)[^>]*\bid="([^"]+)"', page)
     for field_id in ids:
-        wrapped = field_id == "test_optional"  # a checkbox inside its own <label>
+        wrapped = field_id in ("test_optional", "ed_willing")  # checkboxes inside their own <label>
         assert f'for="{field_id}"' in page or wrapped, field_id
 
 

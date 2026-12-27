@@ -41,8 +41,8 @@
       <div class="head-copy">
         <p class="eyebrow">School list builder</p>
         <h1 class="title-1">Build a school list</h1>
-        <p class="lead">Answer a few questions and we'll suggest <b>reach</b>, <b>match</b> and <b>safety</b> schools from
-          official public data. Every field is optional.</p>
+        <p class="lead">Answer a few questions and we'll suggest a balanced list of <b>reach</b>, <b>match</b> and
+          <b>likely</b> schools from official public data, chosen by fit, never by rankings. Every field is optional.</p>
         <p class="beta-note"><span class="badge">Beta</span> A starting point, not a prediction. We're improving how schools are chosen and placed; add family income for real prices.</p>
         <ul class="trust-row">
           <li><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Official federal data</li>
@@ -52,8 +52,8 @@
       </div>
       <ul class="legend" aria-label="What the groups mean">
         <li class="cat-reach"><span class="cat-dot" aria-hidden="true"></span><b>Reach</b><span>Harder to get into. Worth a shot, but don't count on them.</span></li>
-        <li class="cat-match"><span class="cat-dot" aria-hidden="true"></span><b>Match</b><span>Your scores fit well with students who get in.</span></li>
-        <li class="cat-safety"><span class="cat-dot" aria-hidden="true"></span><b>Safety</b><span>Very likely to admit you. Make sure you'd be happy there.</span></li>
+        <li class="cat-match"><span class="cat-dot" aria-hidden="true"></span><b>Match</b><span>Your record fits well with students who get in.</span></li>
+        <li class="cat-safety"><span class="cat-dot" aria-hidden="true"></span><b>Likely</b><span>Very likely to admit you (nothing is guaranteed). Make sure you'd be happy there.</span></li>
       </ul>
     </div>
 
@@ -78,7 +78,7 @@
         </div>
         <form class="list-form" id="list-form" novalidate>
           <fieldset>
-            <legend><span class="step-num" aria-hidden="true">1</span>Scores</legend>
+            <legend><span class="step-num" aria-hidden="true">1</span>Academics</legend>
             <div class="field-grid">
               <div class="field">
                 <label for="sat">SAT total <span class="optional">(optional)</span></label>
@@ -92,26 +92,104 @@
                 <span class="field-help" id="act-help">1 to 36.</span>
                 <span class="field-error" id="act-error"></span>
               </div>
+              <div class="field">
+                <label for="gpa">GPA, unweighted <span class="optional">(optional)</span></label>
+                <input class="input" id="gpa" name="gpa" type="number" inputmode="decimal" min="0" max="5" step="0.01" placeholder="e.g. 3.7" aria-describedby="gpa-help gpa-error">
+                <span class="field-help" id="gpa-help">On a 4.0 scale. Compared with colleges that publish their average GPA.</span>
+                <span class="field-error" id="gpa-error"></span>
+              </div>
+              <div class="field">
+                <label for="rigor">Course load <span class="optional">(optional)</span></label>
+                <select class="select" id="rigor" name="rigor" aria-describedby="rigor-help">
+                  <option value="">Not sure</option>
+                  <option value="most">Most demanding courses available</option>
+                  <option value="very">Very demanding</option>
+                  <option value="rigorous">Demanding</option>
+                  <option value="standard">Standard</option>
+                </select>
+                <span class="field-help" id="rigor-help">As a school counselor would describe it.</span>
+              </div>
             </div>
-            <p class="fieldset-note"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
-              <span>No scores yet? That's fine. We'll place schools by acceptance rate and tell you so. We don't place
-              schools by GPA because federal data doesn't report admitted students' GPAs. Where a college's own
-              Common Data Set does, we show its average GPA with that school.</span></p>
+            <label class="check-row">
+              <input type="checkbox" id="test_optional" name="test_optional">
+              <span>I'll apply test-optional (I won't send SAT or ACT scores)</span>
+            </label>
           </fieldset>
 
           <fieldset>
-            <legend><span class="step-num" aria-hidden="true">2</span>Interests and location</legend>
+            <legend><span class="step-num" aria-hidden="true">2</span>Major and location</legend>
             <div class="field-grid">
               <div class="field span-2">
                 <label for="intended_major">Intended major <span class="optional">(optional)</span></label>
-                <input class="input" id="intended_major" name="intended_major" type="text" maxlength="100" autocomplete="off" placeholder="e.g. Nursing" aria-describedby="major-help intended_major-error">
-                <span class="field-help" id="major-help">Only schools with a bachelor's program by this name.</span>
+                <input class="input" id="intended_major" name="intended_major" type="text" maxlength="100" autocomplete="off" placeholder="e.g. Neuroscience, Nursing, Undecided" aria-describedby="major-help intended_major-error">
+                <span class="field-help" id="major-help">We match it to official program codes, so "neuroscience" finds Neurobiology and Neurosciences.</span>
                 <span class="field-error" id="intended_major-error"></span>
+              </div>
+              <div class="field">
+                <label for="home_state">Home state</label>
+                <select class="select" id="home_state" name="home_state" autocomplete="address-level1" aria-describedby="home-state-help home_state-error">
+                  <option value="">Choose a state</option>
+                    <option value="AL">AL</option>
+                    <option value="AK">AK</option>
+                    <option value="AZ">AZ</option>
+                    <option value="AR">AR</option>
+                    <option value="CA">CA</option>
+                    <option value="CO">CO</option>
+                    <option value="CT">CT</option>
+                    <option value="DE">DE</option>
+                    <option value="DC">DC</option>
+                    <option value="FL">FL</option>
+                    <option value="GA">GA</option>
+                    <option value="HI">HI</option>
+                    <option value="ID">ID</option>
+                    <option value="IL">IL</option>
+                    <option value="IN">IN</option>
+                    <option value="IA">IA</option>
+                    <option value="KS">KS</option>
+                    <option value="KY">KY</option>
+                    <option value="LA">LA</option>
+                    <option value="ME">ME</option>
+                    <option value="MD">MD</option>
+                    <option value="MA">MA</option>
+                    <option value="MI">MI</option>
+                    <option value="MN">MN</option>
+                    <option value="MS">MS</option>
+                    <option value="MO">MO</option>
+                    <option value="MT">MT</option>
+                    <option value="NE">NE</option>
+                    <option value="NV">NV</option>
+                    <option value="NH">NH</option>
+                    <option value="NJ">NJ</option>
+                    <option value="NM">NM</option>
+                    <option value="NY">NY</option>
+                    <option value="NC">NC</option>
+                    <option value="ND">ND</option>
+                    <option value="OH">OH</option>
+                    <option value="OK">OK</option>
+                    <option value="OR">OR</option>
+                    <option value="PA">PA</option>
+                    <option value="PR">PR</option>
+                    <option value="RI">RI</option>
+                    <option value="SC">SC</option>
+                    <option value="SD">SD</option>
+                    <option value="TN">TN</option>
+                    <option value="TX">TX</option>
+                    <option value="UT">UT</option>
+                    <option value="VT">VT</option>
+                    <option value="VA">VA</option>
+                    <option value="WA">WA</option>
+                    <option value="WV">WV</option>
+                    <option value="WI">WI</option>
+                    <option value="WY">WY</option>
+                  <option value="INTL">Outside the U.S.</option>
+                </select>
+                <span class="field-help" id="home-state-help">For in-state prices and admission at public universities.</span>
+                <span class="field-error" id="home_state-error"></span>
               </div>
               <div class="field">
                 <label for="home_zip">Home ZIP code <span class="optional">(optional)</span></label>
                 <input class="input" id="home_zip" name="home_zip" type="text" inputmode="numeric" maxlength="5" pattern="[0-9]{5}" autocomplete="postal-code" placeholder="e.g. 43210" aria-describedby="zip-help home_zip-error">
-                <span class="field-help" id="zip-help">For distance and in-state prices.</span>
+                <span class="field-help" id="zip-help">For distance. Fills in your state if you skip it.</span>
                 <span class="field-error" id="home_zip-error"></span>
               </div>
               <div class="field">
@@ -127,11 +205,18 @@
                 <span class="field-help" id="distance-help">Needs a ZIP code.</span>
                 <span class="field-error" id="max_distance_miles-error"></span>
               </div>
-              <div class="field span-2">
-                <label for="states">Only in these states <span class="optional">(optional)</span></label>
+              <div class="field">
+                <label for="states">States <span class="optional">(optional)</span></label>
                 <input class="input" id="states" name="states" type="text" autocomplete="off" placeholder="e.g. OH, PA, MI" aria-describedby="states-help states-error">
                 <span class="field-help" id="states-help">Two-letter codes, separated by commas.</span>
                 <span class="field-error" id="states-error"></span>
+              </div>
+              <div class="field span-2" role="radiogroup" aria-labelledby="state-mode-label">
+                <span class="field-label" id="state-mode-label">Use these states as</span>
+                <div class="segmented">
+                  <label><input type="radio" name="state_mode" value="only" checked><span>Only these states</span></label>
+                  <label><input type="radio" name="state_mode" value="prefer"><span>A preference</span></label>
+                </div>
               </div>
             </div>
           </fieldset>
@@ -140,64 +225,72 @@
             <legend><span class="step-num" aria-hidden="true">3</span>Cost</legend>
             <div class="field-grid">
               <div class="field">
-                <label for="family_income">Family income per year</label>
-                <select class="select" id="family_income" name="family_income" aria-describedby="income-help family_income-error">
+                <label for="income_bracket">Family income per year</label>
+                <select class="select" id="income_bracket" name="income_bracket" aria-describedby="income-help income_bracket-error">
                   <option value="">Prefer not to say</option>
-                  <option value="20000">Under $30,000</option>
-                  <option value="40000">$30,001 to $48,000</option>
-                  <option value="60000">$48,001 to $75,000</option>
-                  <option value="90000">$75,001 to $110,000</option>
-                  <option value="150000">Over $110,000</option>
+                  <option value="0_30k">Under $30,000</option>
+                  <option value="30_48k">$30,001 to $48,000</option>
+                  <option value="48_75k">$48,001 to $75,000</option>
+                  <option value="75_110k">$75,001 to $110,000</option>
+                  <option value="110_150k">$110,001 to $150,000</option>
+                  <option value="150_200k">$150,001 to $200,000</option>
+                  <option value="200k_plus">Over $200,000</option>
+                  <option value="full_pay">We'll pay full price (no aid needed)</option>
                 </select>
-                <span class="field-help" id="income-help">Shows what families like yours paid after grants.</span>
-                <span class="field-error" id="family_income-error"></span>
+                <span class="field-help" id="income-help">Without it, prices are the full cost of attendance.</span>
+                <span class="field-error" id="income_bracket-error"></span>
               </div>
               <div class="field">
                 <label for="budget">Most you can pay per year <span class="optional">(optional)</span></label>
                 <div class="with-prefix"><span class="prefix" aria-hidden="true">$</span>
                 <input class="input" id="budget" name="budget" type="number" inputmode="numeric" min="0" max="1000000" step="500" placeholder="25000" aria-describedby="budget-help budget-error"></div>
-                <span class="field-help" id="budget-help">After grants. Leaves out schools that cost more.</span>
+                <span class="field-help" id="budget-help">All costs, before loans. Every list keeps at least one likely school you can afford.</span>
                 <span class="field-error" id="budget-error"></span>
               </div>
             </div>
           </fieldset>
 
           <details class="more-options" id="more-options">
-            <summary>More options <span class="summary-hint">Type, size, test policy</span><svg class="icon chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+            <summary>Preferences <span class="summary-hint">Type, size, setting, early decision</span><svg class="icon chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
             <div class="more-body">
               <div class="field-grid">
                 <div class="field">
                   <label for="ownership">Type of school</label>
                   <select class="select" id="ownership" name="ownership">
                     <option value="any">Any</option>
-                    <option value="public">Public</option>
-                    <option value="private_nonprofit">Private nonprofit</option>
-                    <option value="private">Private (nonprofit or for-profit)</option>
+                    <option value="public">Public only</option>
+                    <option value="private_nonprofit">Private nonprofit only</option>
+                    <option value="private">Private only (nonprofit or for-profit)</option>
                   </select>
                 </div>
                 <div class="field">
-                  <label for="size">Size (undergraduates)</label>
-                  <select class="select" id="size" name="size">
-                    <option value="any">Any size</option>
+                  <label for="size">Size you'd like</label>
+                  <select class="select" id="size" name="size" aria-describedby="size-help">
+                    <option value="any">No preference</option>
                     <option value="small">Small (under 5,000)</option>
                     <option value="medium">Medium (5,000 to 14,999)</option>
                     <option value="large">Large (15,000 or more)</option>
                   </select>
+                  <span class="field-help" id="size-help">A preference: it ranks schools, it doesn't remove any.</span>
                 </div>
                 <div class="field">
-                  <label for="home_state">Home state <span class="optional">(optional)</span></label>
-                  <input class="input" id="home_state" name="home_state" type="text" maxlength="2" autocomplete="address-level1" placeholder="e.g. OH" aria-describedby="home-state-help home_state-error">
-                  <span class="field-help" id="home-state-help">Only needed without a ZIP code.</span>
-                  <span class="field-error" id="home_state-error"></span>
+                  <label for="setting">Setting you'd like</label>
+                  <select class="select" id="setting" name="setting">
+                    <option value="any">No preference</option>
+                    <option value="city">City</option>
+                    <option value="suburb">Suburb</option>
+                    <option value="town">Town</option>
+                    <option value="rural">Rural</option>
+                  </select>
                 </div>
                 <div class="field" id="per-category-field" hidden>
-                  <label for="per_category">Schools per group <span class="pro-badge">PRO</span></label>
+                  <label for="per_category">List size <span class="pro-badge">PRO</span></label>
                   <select class="select" id="per_category" name="per_category"></select>
                 </div>
               </div>
               <label class="check-row">
-                <input type="checkbox" id="test_optional" name="test_optional">
-                <span>Only schools that don't require SAT or ACT scores</span>
+                <input type="checkbox" id="ed_willing" name="ed_willing">
+                <span>Open to applying Early Decision (binding) to a first choice</span>
               </label>
             </div>
           </details>
@@ -214,18 +307,18 @@
         <div class="empty-panel placeholder-panel">
           <div class="ph-copy">
             <p class="eyebrow">Your list appears here</p>
-            <h2>A balanced list in three groups</h2>
-            <p>Each school comes with its acceptance rate, net price for your family, graduation rate and earnings, plus
-              the reasons it was placed where it is.</p>
+            <h2>A balanced list: 3 reach, 5 match, 4 likely</h2>
+            <p>Each school comes with the reason for its group, the major's size, a price for your family, graduation
+              rate and earnings. At least one likely school fits your budget.</p>
           </div>
           <div class="ph-columns" aria-hidden="true">
-            <div class="ph-col cat-reach"><b><span class="cat-dot"></span>Reach</b><small>A few long shots</small><i></i><i></i><i></i></div>
+            <div class="ph-col cat-reach"><b><span class="cat-dot"></span>Reach</b><small>Harder, but realistic</small><i></i><i></i><i></i></div>
             <div class="ph-col cat-match"><b><span class="cat-dot"></span>Match</b><small>Where you fit best</small><i></i><i></i><i></i></div>
-            <div class="ph-col cat-safety"><b><span class="cat-dot"></span>Safety</b><small>Very likely yeses</small><i></i><i></i><i></i></div>
+            <div class="ph-col cat-safety"><b><span class="cat-dot"></span>Likely</b><small>Very likely yeses</small><i></i><i></i><i></i></div>
           </div>
           <ol class="ph-steps">
-            <li>Add scores if you have them. Without them we use acceptance rates and say so.</li>
-            <li>Add a ZIP code and income for distance and real prices after grants.</li>
+            <li>Add scores and GPA if you have them. Without them we use acceptance rates and say so.</li>
+            <li>Add your home state and income range for in-state rules and real prices after grants.</li>
             <li>Save the schools you like to My Schools and compare them.</li>
           </ol>
         </div>

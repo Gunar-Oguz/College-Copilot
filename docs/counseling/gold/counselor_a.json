@@ -1,0 +1,8425 @@
+{
+ "P01": {
+  "recommended": [
+   {
+    "unitid": 201645,
+    "name": "Case Western Reserve University",
+    "category": "reach",
+    "why": "Top neuroscience/research access; 1430 at 25th pct; merit aid could close the gap"
+   },
+   {
+    "unitid": 165015,
+    "name": "Brandeis University",
+    "category": "reach",
+    "why": "Renowned neuroscience program; 1430 near median, 35% admit; merit plausible"
+   },
+   {
+    "unitid": 160755,
+    "name": "Tulane University of Louisiana",
+    "category": "reach",
+    "why": "Neuroscience major with strong merit tradition; 15% admit makes it a reach"
+   },
+   {
+    "unitid": 174066,
+    "name": "University of Minnesota-Twin Cities",
+    "category": "match",
+    "why": "Major neuroscience BS; out-of-state cost ~$53K fits budget"
+   },
+   {
+    "unitid": 204796,
+    "name": "Ohio State University-Main Campus",
+    "category": "match",
+    "why": "Large neuroscience major; OOS ~$57K, merit likely at 1430"
+   },
+   {
+    "unitid": 215293,
+    "name": "University of Pittsburgh-Pittsburgh Campus",
+    "category": "match",
+    "why": "One of the biggest neuroscience departments; OOS ~$57K, borderline"
+   },
+   {
+    "unitid": 243780,
+    "name": "Purdue University-Main Campus",
+    "category": "match",
+    "why": "Behavioral/brain sciences; OOS cost ~$44K with frozen tuition"
+   },
+   {
+    "unitid": 134097,
+    "name": "Florida State University",
+    "category": "match",
+    "why": "Neuroscience BS; OOS cost ~$39K is the best public value here"
+   },
+   {
+    "unitid": 151351,
+    "name": "Indiana University-Bloomington",
+    "category": "likely",
+    "why": "Neuroscience major; 1430 earns sizable OOS merit, likely under budget"
+   },
+   {
+    "unitid": 100751,
+    "name": "The University of Alabama",
+    "category": "likely",
+    "why": "1430 qualifies for large automatic OOS merit; neuroscience offered"
+   },
+   {
+    "unitid": 104179,
+    "name": "University of Arizona",
+    "category": "likely",
+    "why": "Neuroscience & cognitive science; automatic OOS merit at 1430"
+   },
+   {
+    "unitid": 218663,
+    "name": "University of South Carolina-Columbia",
+    "category": "likely",
+    "why": "Neuroscience offered; merit and OOS rate reductions bring cost under $55K"
+   }
+  ],
+  "rated": [
+   {
+    "unitid": 201645,
+    "name": "Case Western Reserve University",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 165015,
+    "name": "Brandeis University",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 160755,
+    "name": "Tulane University of Louisiana",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 174066,
+    "name": "University of Minnesota-Twin Cities",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 204796,
+    "name": "Ohio State University-Main Campus",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 215293,
+    "name": "University of Pittsburgh-Pittsburgh Campus",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 243780,
+    "name": "Purdue University-Main Campus",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 134097,
+    "name": "Florida State University",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 151351,
+    "name": "Indiana University-Bloomington",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 100751,
+    "name": "The University of Alabama",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 104179,
+    "name": "University of Arizona",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 218663,
+    "name": "University of South Carolina-Columbia",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 198419,
+    "name": "Duke University",
+    "category": "unrealistic",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 162928,
+    "name": "Johns Hopkins University",
+    "category": "unrealistic",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 217156,
+    "name": "Brown University",
+    "category": "unrealistic",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 221999,
+    "name": "Vanderbilt University",
+    "category": "unrealistic",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 167358,
+    "name": "Northeastern University",
+    "category": "unrealistic",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 139658,
+    "name": "Emory University",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 164988,
+    "name": "Boston University",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 170976,
+    "name": "University of Michigan-Ann Arbor",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 199120,
+    "name": "University of North Carolina at Chapel Hill",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 163286,
+    "name": "University of Maryland-College Park",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 240444,
+    "name": "University of Wisconsin-Madison",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 204501,
+    "name": "Oberlin College",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 203535,
+    "name": "Kenyon College",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 195030,
+    "name": "University of Rochester",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 221351,
+    "name": "Rhodes College",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 223232,
+    "name": "Baylor University",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 230038,
+    "name": "Brigham Young University",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 130943,
+    "name": "University of Delaware",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 153658,
+    "name": "University of Iowa",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 171100,
+    "name": "Michigan State University",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 201885,
+    "name": "University of Cincinnati-Main Campus",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 206589,
+    "name": "The College of Wooster",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 228875,
+    "name": "Texas Christian University",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 126614,
+    "name": "University of Colorado Boulder",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   }
+  ]
+ },
+ "P02": {
+  "recommended": [
+   {
+    "unitid": 139658,
+    "name": "Emory University",
+    "category": "reach",
+    "why": "Elite neuroscience (NBB); meets full need, so ~$95K income lands near budget; 1430 below mid"
+   },
+   {
+    "unitid": 201645,
+    "name": "Case Western Reserve University",
+    "category": "reach",
+    "why": "Top Ohio research university; need + merit could reach $30K, not certain"
+   },
+   {
+    "unitid": 203535,
+    "name": "Kenyon College",
+    "category": "reach",
+    "why": "Strong neuroscience in Ohio, meets full need; 31% admit"
+   },
+   {
+    "unitid": 204501,
+    "name": "Oberlin College",
+    "category": "match",
+    "why": "Pioneering undergrad neuroscience program; profile near median"
+   },
+   {
+    "unitid": 204796,
+    "name": "Ohio State University-Main Campus",
+    "category": "match",
+    "why": "In-state flagship, big neuroscience major; net ~$20K"
+   },
+   {
+    "unitid": 206589,
+    "name": "The College of Wooster",
+    "category": "match",
+    "why": "Neuroscience with mentored senior research; merit usually brings cost under $30K"
+   },
+   {
+    "unitid": 221351,
+    "name": "Rhodes College",
+    "category": "match",
+    "why": "Neuroscience plus St. Jude research ties; generous merit at 1430"
+   },
+   {
+    "unitid": 201885,
+    "name": "University of Cincinnati-Main Campus",
+    "category": "likely",
+    "why": "In-state, neuroscience BS, honors likely; net ~$28K"
+   },
+   {
+    "unitid": 204857,
+    "name": "Ohio University-Main Campus",
+    "category": "likely",
+    "why": "In-state financial safety; neuroscience; net ~$24K"
+   },
+   {
+    "unitid": 204909,
+    "name": "Ohio Wesleyan University",
+    "category": "likely",
+    "why": "Neuroscience major; strong merit for this profile"
+   },
+   {
+    "unitid": 100751,
+    "name": "The University of Alabama",
+    "category": "likely",
+    "why": "1430 + 3.5+ earns full OOS tuition merit; true price near $22K"
+   },
+   {
+    "unitid": 203517,
+    "name": "Kent State University at Kent",
+    "category": "likely",
+    "why": "In-state, neuroscience offered; low cost backup"
+   }
+  ],
+  "rated": [
+   {
+    "unitid": 139658,
+    "name": "Emory University",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 201645,
+    "name": "Case Western Reserve University",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 203535,
+    "name": "Kenyon College",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 204501,
+    "name": "Oberlin College",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 204796,
+    "name": "Ohio State University-Main Campus",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 206589,
+    "name": "The College of Wooster",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 221351,
+    "name": "Rhodes College",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 201885,
+    "name": "University of Cincinnati-Main Campus",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 204857,
+    "name": "Ohio University-Main Campus",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 204909,
+    "name": "Ohio Wesleyan University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 100751,
+    "name": "The University of Alabama",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 203517,
+    "name": "Kent State University at Kent",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 198419,
+    "name": "Duke University",
+    "category": "unrealistic",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 179867,
+    "name": "Washington University in St Louis",
+    "category": "unrealistic",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 162928,
+    "name": "Johns Hopkins University",
+    "category": "unrealistic",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 167358,
+    "name": "Northeastern University",
+    "category": "unrealistic",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 170976,
+    "name": "University of Michigan-Ann Arbor",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 199120,
+    "name": "University of North Carolina at Chapel Hill",
+    "category": "unrealistic",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 202523,
+    "name": "Denison University",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 195030,
+    "name": "University of Rochester",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 165015,
+    "name": "Brandeis University",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 240444,
+    "name": "University of Wisconsin-Madison",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 215293,
+    "name": "University of Pittsburgh-Pittsburgh Campus",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 174066,
+    "name": "University of Minnesota-Twin Cities",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 243780,
+    "name": "Purdue University-Main Campus",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 204024,
+    "name": "Miami University-Oxford",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 151351,
+    "name": "Indiana University-Bloomington",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 171100,
+    "name": "Michigan State University",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 201441,
+    "name": "Bowling Green State University-Main Campus",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 206604,
+    "name": "Wright State University-Main Campus",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 210669,
+    "name": "Allegheny College",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 153658,
+    "name": "University of Iowa",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   }
+  ]
+ },
+ "P03": {
+  "recommended": [
+   {
+    "unitid": 110583,
+    "name": "California State University-Long Beach",
+    "category": "reach",
+    "why": "Highly ranked CSU nursing, but impacted; admission to the BSN is the hard part"
+   },
+   {
+    "unitid": 122755,
+    "name": "San Jose State University",
+    "category": "reach",
+    "why": "Strong BSN, very competitive impacted major"
+   },
+   {
+    "unitid": 110617,
+    "name": "California State University-Sacramento",
+    "category": "reach",
+    "why": "Respected BSN; impacted with high GPA cut-offs"
+   },
+   {
+    "unitid": 110565,
+    "name": "California State University-Fullerton",
+    "category": "reach",
+    "why": "Good BSN outcomes; one of the most competitive CSU nursing programs"
+   },
+   {
+    "unitid": 110556,
+    "name": "California State University-Fresno",
+    "category": "match",
+    "why": "Home-town CSU with local-area priority; net ~$5K with Cal Grant + Pell"
+   },
+   {
+    "unitid": 110574,
+    "name": "California State University-East Bay",
+    "category": "match",
+    "why": "BSN in the Bay Area suburbs; net ~$6K"
+   },
+   {
+    "unitid": 441937,
+    "name": "California State University-Channel Islands",
+    "category": "match",
+    "why": "Smaller BSN cohort, less crowded than big CSUs; suburban"
+   },
+   {
+    "unitid": 110510,
+    "name": "California State University-San Bernardino",
+    "category": "match",
+    "why": "BSN with high Pell share and good support; net ~$3K"
+   },
+   {
+    "unitid": 110592,
+    "name": "California State University-Los Angeles",
+    "category": "match",
+    "why": "City campus BSN; very low net price for low income"
+   },
+   {
+    "unitid": 114813,
+    "name": "Fresno Pacific University",
+    "category": "likely",
+    "why": "Local private BSN; net ~$11K at this income, fits $12K"
+   },
+   {
+    "unitid": 110495,
+    "name": "California State University-Stanislaus",
+    "category": "likely",
+    "why": "80 miles away, smaller nursing program; net ~$4K"
+   },
+   {
+    "unitid": 110486,
+    "name": "California State University-Bakersfield",
+    "category": "likely",
+    "why": "Closer-to-home BSN, less impacted; net ~$4K"
+   }
+  ],
+  "rated": [
+   {
+    "unitid": 110583,
+    "name": "California State University-Long Beach",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 122755,
+    "name": "San Jose State University",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 110617,
+    "name": "California State University-Sacramento",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 110565,
+    "name": "California State University-Fullerton",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 110556,
+    "name": "California State University-Fresno",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 110574,
+    "name": "California State University-East Bay",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 441937,
+    "name": "California State University-Channel Islands",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 110510,
+    "name": "California State University-San Bernardino",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 110592,
+    "name": "California State University-Los Angeles",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 114813,
+    "name": "Fresno Pacific University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 110495,
+    "name": "California State University-Stanislaus",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 110486,
+    "name": "California State University-Bakersfield",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 110662,
+    "name": "University of California-Los Angeles",
+    "category": "unrealistic",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 110653,
+    "name": "University of California-Irvine",
+    "category": "unrealistic",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 122597,
+    "name": "San Francisco State University",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 110608,
+    "name": "California State University-Northridge",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 110538,
+    "name": "California State University-Chico",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 123572,
+    "name": "Sonoma State University",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 409698,
+    "name": "California State University-Monterey Bay",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 122612,
+    "name": "University of San Francisco",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 125727,
+    "name": "Westmont College",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 113698,
+    "name": "Dominican University of California",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 109785,
+    "name": "Azusa Pacific University",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 110361,
+    "name": "California Baptist University",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 123651,
+    "name": "Vanguard University of Southern California",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 110097,
+    "name": "Biola University",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 119173,
+    "name": "Mount Saint Mary's University",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 182290,
+    "name": "University of Nevada-Reno",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 182281,
+    "name": "University of Nevada-Las Vegas",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 122296,
+    "name": "Samuel Merritt University",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 458229,
+    "name": "West Coast University-Ontario",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 489353,
+    "name": "Chamberlain University-California",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   }
+  ]
+ },
+ "P04": {
+  "recommended": [
+   {
+    "unitid": 228246,
+    "name": "Southern Methodist University",
+    "category": "reach",
+    "why": "Cox School of Business, TO; need + merit could land near $24K"
+   },
+   {
+    "unitid": 228875,
+    "name": "Texas Christian University",
+    "category": "reach",
+    "why": "Neeley business, TO; net ~$18K at this income"
+   },
+   {
+    "unitid": 223232,
+    "name": "Baylor University",
+    "category": "reach",
+    "why": "Hankamer business, TO; merit helps but likely above $20K"
+   },
+   {
+    "unitid": 229267,
+    "name": "Trinity University",
+    "category": "reach",
+    "why": "Small TO private with strong business; generous aid; smaller than preferred"
+   },
+   {
+    "unitid": 225511,
+    "name": "University of Houston",
+    "category": "match",
+    "why": "Bauer business in your home city; net ~$12.5K; TEXAS Grant eligible"
+   },
+   {
+    "unitid": 228787,
+    "name": "The University of Texas at Dallas",
+    "category": "match",
+    "why": "Jindal School, strong finance/analytics; net ~$14K"
+   },
+   {
+    "unitid": 229115,
+    "name": "Texas Tech University",
+    "category": "match",
+    "why": "Rawls College, TO; net ~$17K"
+   },
+   {
+    "unitid": 227216,
+    "name": "University of North Texas",
+    "category": "match",
+    "why": "Large AACSB business school; net ~$14.5K"
+   },
+   {
+    "unitid": 229027,
+    "name": "The University of Texas at San Antonio",
+    "category": "likely",
+    "why": "AACSB business; net ~$9K"
+   },
+   {
+    "unitid": 228459,
+    "name": "Texas State University",
+    "category": "likely",
+    "why": "McCoy College of Business; net ~$14K"
+   },
+   {
+    "unitid": 228769,
+    "name": "The University of Texas at Arlington",
+    "category": "likely",
+    "why": "AACSB business in DFW; net ~$12.6K"
+   },
+   {
+    "unitid": 227881,
+    "name": "Sam Houston State University",
+    "category": "likely",
+    "why": "AACSB business near Houston; net ~$15.5K"
+   }
+  ],
+  "rated": [
+   {
+    "unitid": 228246,
+    "name": "Southern Methodist University",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 228875,
+    "name": "Texas Christian University",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 223232,
+    "name": "Baylor University",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 229267,
+    "name": "Trinity University",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 225511,
+    "name": "University of Houston",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 228787,
+    "name": "The University of Texas at Dallas",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 229115,
+    "name": "Texas Tech University",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 227216,
+    "name": "University of North Texas",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 229027,
+    "name": "The University of Texas at San Antonio",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 228459,
+    "name": "Texas State University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 228769,
+    "name": "The University of Texas at Arlington",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 227881,
+    "name": "Sam Houston State University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 228778,
+    "name": "The University of Texas at Austin",
+    "category": "unrealistic",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 228723,
+    "name": "Texas A&M University-College Station",
+    "category": "unrealistic",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 227757,
+    "name": "Rice University",
+    "category": "unrealistic",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 215062,
+    "name": "University of Pennsylvania",
+    "category": "unrealistic",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 207500,
+    "name": "University of Oklahoma-Norman Campus",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 106397,
+    "name": "University of Arkansas",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 159391,
+    "name": "Louisiana State University and Agricultural & Mechanical College",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 160755,
+    "name": "Tulane University of Louisiana",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 225414,
+    "name": "University of Houston-Clear Lake",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 228802,
+    "name": "The University of Texas at Tyler",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 228431,
+    "name": "Stephen F Austin State University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 224147,
+    "name": "Texas A & M University-Corpus Christi",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 226091,
+    "name": "Lamar University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 227526,
+    "name": "Prairie View A & M University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   }
+  ]
+ },
+ "P05": {
+  "recommended": [
+   {
+    "unitid": 166683,
+    "name": "Massachusetts Institute of Technology",
+    "category": "reach",
+    "why": "Top CS anywhere; 1580/4.0 is competitive but no one is a match at 5%"
+   },
+   {
+    "unitid": 243744,
+    "name": "Stanford University",
+    "category": "reach",
+    "why": "Elite CS; 4% admit"
+   },
+   {
+    "unitid": 211440,
+    "name": "Carnegie Mellon University",
+    "category": "reach",
+    "why": "SCS admits a tiny share of applicants; premier CS"
+   },
+   {
+    "unitid": 190415,
+    "name": "Cornell University",
+    "category": "reach",
+    "why": "Strong CS in Engineering or A&S; best ED option for a full-pay NY student"
+   },
+   {
+    "unitid": 170976,
+    "name": "University of Michigan-Ann Arbor",
+    "category": "reach",
+    "why": "Top-10 CS; OOS engineering admit rate is low"
+   },
+   {
+    "unitid": 163286,
+    "name": "University of Maryland-College Park",
+    "category": "match",
+    "why": "Top-15 CS with direct LEP admission at this profile"
+   },
+   {
+    "unitid": 243780,
+    "name": "Purdue University-Main Campus",
+    "category": "match",
+    "why": "Highly ranked CS; strong odds at 1580 but CS admission is capped"
+   },
+   {
+    "unitid": 240444,
+    "name": "University of Wisconsin-Madison",
+    "category": "match",
+    "why": "Top CS department; strong odds for this profile"
+   },
+   {
+    "unitid": 201645,
+    "name": "Case Western Reserve University",
+    "category": "match",
+    "why": "Strong CS in a research university; 1580 well above range"
+   },
+   {
+    "unitid": 196097,
+    "name": "Stony Brook University",
+    "category": "likely",
+    "why": "In-state SUNY with strong CS; direct admit very likely at 1580"
+   },
+   {
+    "unitid": 196079,
+    "name": "Binghamton University",
+    "category": "likely",
+    "why": "In-state, Watson CS; high grad rate"
+   },
+   {
+    "unitid": 194824,
+    "name": "Rensselaer Polytechnic Institute",
+    "category": "likely",
+    "why": "Tech-focused CS; 58% admit, profile far above range"
+   }
+  ],
+  "rated": [
+   {
+    "unitid": 166683,
+    "name": "Massachusetts Institute of Technology",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 243744,
+    "name": "Stanford University",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 211440,
+    "name": "Carnegie Mellon University",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 190415,
+    "name": "Cornell University",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 170976,
+    "name": "University of Michigan-Ann Arbor",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 163286,
+    "name": "University of Maryland-College Park",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 243780,
+    "name": "Purdue University-Main Campus",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 240444,
+    "name": "University of Wisconsin-Madison",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 201645,
+    "name": "Case Western Reserve University",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 196097,
+    "name": "Stony Brook University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 196079,
+    "name": "Binghamton University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 194824,
+    "name": "Rensselaer Polytechnic Institute",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 166027,
+    "name": "Harvard University",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 186131,
+    "name": "Princeton University",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 130794,
+    "name": "Yale University",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 110404,
+    "name": "California Institute of Technology",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 190150,
+    "name": "Columbia University in the City of New York",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 110635,
+    "name": "University of California-Berkeley",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 215062,
+    "name": "University of Pennsylvania",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 217156,
+    "name": "Brown University",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 198419,
+    "name": "Duke University",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 227757,
+    "name": "Rice University",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 147767,
+    "name": "Northwestern University",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 123961,
+    "name": "University of Southern California",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 139755,
+    "name": "Georgia Institute of Technology-Main Campus",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 145637,
+    "name": "University of Illinois Urbana-Champaign",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 236948,
+    "name": "University of Washington-Seattle Campus",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 228778,
+    "name": "The University of Texas at Austin",
+    "category": "unrealistic",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 167358,
+    "name": "Northeastern University",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 193900,
+    "name": "New York University",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 195030,
+    "name": "University of Rochester",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 168421,
+    "name": "Worcester Polytechnic Institute",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 195003,
+    "name": "Rochester Institute of Technology",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 196088,
+    "name": "University at Buffalo",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 213543,
+    "name": "Lehigh University",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": false
+   }
+  ]
+ },
+ "P06": {
+  "recommended": [
+   {
+    "unitid": 134130,
+    "name": "University of Florida",
+    "category": "reach",
+    "why": "In-state flagship; Bright Futures covers tuition; ME admission in-state is competitive at ACT 31"
+   },
+   {
+    "unitid": 135726,
+    "name": "University of Miami",
+    "category": "reach",
+    "why": "Strong ME; merit possible but COA ~$88K, so price is uncertain"
+   },
+   {
+    "unitid": 201645,
+    "name": "Case Western Reserve University",
+    "category": "reach",
+    "why": "Excellent ME; merit + need could land near $30K, not assured"
+   },
+   {
+    "unitid": 134097,
+    "name": "Florida State University",
+    "category": "match",
+    "why": "FAMU-FSU College of Engineering; Bright Futures; net ~$19K"
+   },
+   {
+    "unitid": 132903,
+    "name": "University of Central Florida",
+    "category": "match",
+    "why": "Large, well-connected ME program (aerospace/defense); Bright Futures"
+   },
+   {
+    "unitid": 137351,
+    "name": "University of South Florida",
+    "category": "match",
+    "why": "ABET ME; growing research; Bright Futures"
+   },
+   {
+    "unitid": 133553,
+    "name": "Embry-Riddle Aeronautical University-Daytona Beach",
+    "category": "match",
+    "why": "ME with aerospace focus; merit common, still may exceed $30K"
+   },
+   {
+    "unitid": 133951,
+    "name": "Florida International University",
+    "category": "likely",
+    "why": "Home-town ME; low cost; commutable"
+   },
+   {
+    "unitid": 133669,
+    "name": "Florida Atlantic University",
+    "category": "likely",
+    "why": "ABET ME; Bright Futures; financial safety"
+   },
+   {
+    "unitid": 482936,
+    "name": "Florida Polytechnic University",
+    "category": "likely",
+    "why": "Small STEM-only public with ME; low cost"
+   },
+   {
+    "unitid": 136172,
+    "name": "University of North Florida",
+    "category": "likely",
+    "why": "ABET ME; low cost"
+   },
+   {
+    "unitid": 100751,
+    "name": "The University of Alabama",
+    "category": "likely",
+    "why": "ACT 31 earns large OOS merit; strong ME"
+   }
+  ],
+  "rated": [
+   {
+    "unitid": 134130,
+    "name": "University of Florida",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 135726,
+    "name": "University of Miami",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 201645,
+    "name": "Case Western Reserve University",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 134097,
+    "name": "Florida State University",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 132903,
+    "name": "University of Central Florida",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 137351,
+    "name": "University of South Florida",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 133553,
+    "name": "Embry-Riddle Aeronautical University-Daytona Beach",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 133951,
+    "name": "Florida International University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 133669,
+    "name": "Florida Atlantic University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 482936,
+    "name": "Florida Polytechnic University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 136172,
+    "name": "University of North Florida",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 100751,
+    "name": "The University of Alabama",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 166683,
+    "name": "Massachusetts Institute of Technology",
+    "category": "unrealistic",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 227757,
+    "name": "Rice University",
+    "category": "unrealistic",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 221999,
+    "name": "Vanderbilt University",
+    "category": "unrealistic",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 198419,
+    "name": "Duke University",
+    "category": "unrealistic",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 139755,
+    "name": "Georgia Institute of Technology-Main Campus",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 170976,
+    "name": "University of Michigan-Ann Arbor",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 145637,
+    "name": "University of Illinois Urbana-Champaign",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 243780,
+    "name": "Purdue University-Main Campus",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 233921,
+    "name": "Virginia Polytechnic Institute and State University",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 217882,
+    "name": "Clemson University",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 100858,
+    "name": "Auburn University",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 176080,
+    "name": "Mississippi State University",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 133881,
+    "name": "Florida Institute of Technology",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 133650,
+    "name": "Florida Agricultural and Mechanical University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 160755,
+    "name": "Tulane University of Louisiana",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 152318,
+    "name": "Rose-Hulman Institute of Technology",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   }
+  ]
+ },
+ "P07": {
+  "recommended": [
+   {
+    "unitid": 139959,
+    "name": "University of Georgia",
+    "category": "reach",
+    "why": "In-state flagship with HOPE; broad majors; 1250/3.5 is below typical admits"
+   },
+   {
+    "unitid": 218070,
+    "name": "Furman University",
+    "category": "reach",
+    "why": "Broad liberal arts, good merit; net ~$21K"
+   },
+   {
+    "unitid": 218973,
+    "name": "Wofford College",
+    "category": "match",
+    "why": "Liberal arts with strong aid; net ~$11K at this income"
+   },
+   {
+    "unitid": 139861,
+    "name": "Georgia College & State University",
+    "category": "match",
+    "why": "Georgia's public liberal arts college; HOPE; ~$19K net"
+   },
+   {
+    "unitid": 140447,
+    "name": "Mercer University",
+    "category": "match",
+    "why": "Broad programs, merit common; net ~$22.5K"
+   },
+   {
+    "unitid": 139144,
+    "name": "Berry College",
+    "category": "match",
+    "why": "Huge campus, work program and merit; net ~$19K"
+   },
+   {
+    "unitid": 140696,
+    "name": "Oglethorpe University",
+    "category": "match",
+    "why": "Small Atlanta college with merit; net ~$18.7K"
+   },
+   {
+    "unitid": 139940,
+    "name": "Georgia State University",
+    "category": "likely",
+    "why": "In-state, many majors, strong student support; HOPE; net ~$16.7K"
+   },
+   {
+    "unitid": 486840,
+    "name": "Kennesaw State University",
+    "category": "likely",
+    "why": "Large in-state with wide majors; net ~$15K"
+   },
+   {
+    "unitid": 139931,
+    "name": "Georgia Southern University",
+    "category": "likely",
+    "why": "Broad in-state option; net ~$15K"
+   },
+   {
+    "unitid": 482680,
+    "name": "University of North Georgia",
+    "category": "likely",
+    "why": "Low net price (~$10K); many majors"
+   },
+   {
+    "unitid": 482149,
+    "name": "Augusta University",
+    "category": "likely",
+    "why": "In-state, ~$13.7K net; strong health-science pathways"
+   }
+  ],
+  "rated": [
+   {
+    "unitid": 139959,
+    "name": "University of Georgia",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 218070,
+    "name": "Furman University",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 218973,
+    "name": "Wofford College",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 139861,
+    "name": "Georgia College & State University",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 140447,
+    "name": "Mercer University",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 139144,
+    "name": "Berry College",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 140696,
+    "name": "Oglethorpe University",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 139940,
+    "name": "Georgia State University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 486840,
+    "name": "Kennesaw State University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 139931,
+    "name": "Georgia Southern University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 482680,
+    "name": "University of North Georgia",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 482149,
+    "name": "Augusta University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 139755,
+    "name": "Georgia Institute of Technology-Main Campus",
+    "category": "unrealistic",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 139658,
+    "name": "Emory University",
+    "category": "unrealistic",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 141060,
+    "name": "Spelman College",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 138600,
+    "name": "Agnes Scott College",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 217882,
+    "name": "Clemson University",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 100751,
+    "name": "The University of Alabama",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 100858,
+    "name": "Auburn University",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 141334,
+    "name": "University of West Georgia",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 141264,
+    "name": "Valdosta State University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 139366,
+    "name": "Columbus State University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 139764,
+    "name": "Georgia Southwestern State University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 140553,
+    "name": "Morehouse College",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 221519,
+    "name": "The University of the South",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 139393,
+    "name": "Covenant College",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": false
+   }
+  ]
+ },
+ "P08": {
+  "recommended": [
+   {
+    "unitid": 195526,
+    "name": "Skidmore College",
+    "category": "reach",
+    "why": "Renowned studio art in a small-town campus; 23% admit; aid at $140K uncertain vs $40K"
+   },
+   {
+    "unitid": 128902,
+    "name": "Connecticut College",
+    "category": "reach",
+    "why": "Strong studio art, suburban small college; 38% admit, 1290 below range"
+   },
+   {
+    "unitid": 189088,
+    "name": "Bard College",
+    "category": "match",
+    "why": "Serious studio arts program in a rural setting; merit possible"
+   },
+   {
+    "unitid": 165334,
+    "name": "Clark University",
+    "category": "match",
+    "why": "Studio art in a small university; merit often brings net under $40K"
+   },
+   {
+    "unitid": 230816,
+    "name": "Bennington College",
+    "category": "match",
+    "why": "Art-centered curriculum in rural Vermont; aid varies"
+   },
+   {
+    "unitid": 195216,
+    "name": "St Lawrence University",
+    "category": "match",
+    "why": "Studio art at a small town college; net ~$37K"
+   },
+   {
+    "unitid": 166674,
+    "name": "Massachusetts College of Art and Design",
+    "category": "match",
+    "why": "In-state public art college; COA ~$36K; city campus but best value for studio art"
+   },
+   {
+    "unitid": 168281,
+    "name": "Wheaton College (Massachusetts)",
+    "category": "likely",
+    "why": "Studio art at a small suburban college; merit common; net ~$34K"
+   },
+   {
+    "unitid": 214175,
+    "name": "Muhlenberg College",
+    "category": "likely",
+    "why": "Strong arts culture, small suburban campus; net ~$38K"
+   },
+   {
+    "unitid": 191630,
+    "name": "Hobart William Smith Colleges",
+    "category": "likely",
+    "why": "Studio art in a small town; merit; net ~$40K"
+   },
+   {
+    "unitid": 167288,
+    "name": "Massachusetts College of Liberal Arts",
+    "category": "likely",
+    "why": "Small public liberal arts in a town; low cost; art major"
+   },
+   {
+    "unitid": 167987,
+    "name": "University of Massachusetts-Dartmouth",
+    "category": "likely",
+    "why": "In-state, College of Visual & Performing Arts; COA ~$36K"
+   }
+  ],
+  "rated": [
+   {
+    "unitid": 195526,
+    "name": "Skidmore College",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 128902,
+    "name": "Connecticut College",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 189088,
+    "name": "Bard College",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 165334,
+    "name": "Clark University",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 230816,
+    "name": "Bennington College",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 195216,
+    "name": "St Lawrence University",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 166674,
+    "name": "Massachusetts College of Art and Design",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 168281,
+    "name": "Wheaton College (Massachusetts)",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 214175,
+    "name": "Muhlenberg College",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 191630,
+    "name": "Hobart William Smith Colleges",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 167288,
+    "name": "Massachusetts College of Liberal Arts",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 167987,
+    "name": "University of Massachusetts-Dartmouth",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 217493,
+    "name": "Rhode Island School of Design",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 168342,
+    "name": "Williams College",
+    "category": "unrealistic",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 197133,
+    "name": "Vassar College",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 130697,
+    "name": "Wesleyan University",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 203535,
+    "name": "Kenyon College",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 204501,
+    "name": "Oberlin College",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 165015,
+    "name": "Brandeis University",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 212009,
+    "name": "Dickinson College",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 166629,
+    "name": "University of Massachusetts-Amherst",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 166018,
+    "name": "Hampshire College",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 183062,
+    "name": "Keene State College",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 191968,
+    "name": "Ithaca College",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 166452,
+    "name": "Lesley University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 161509,
+    "name": "Maine College of Art & Design",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 140951,
+    "name": "Savannah College of Art and Design",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 143048,
+    "name": "School of the Art Institute of Chicago",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   }
+  ]
+ },
+ "P09": {
+  "recommended": [
+   {
+    "unitid": 236948,
+    "name": "University of Washington-Seattle Campus",
+    "category": "reach",
+    "why": "Top public; WA College Grant makes it cheap (~$7K net); 3.1/1000 is below typical admits"
+   },
+   {
+    "unitid": 235316,
+    "name": "Gonzaga University",
+    "category": "reach",
+    "why": "Home town, good education program; average net ~$23K at this income likely exceeds $15K"
+   },
+   {
+    "unitid": 236939,
+    "name": "Washington State University",
+    "category": "match",
+    "why": "College of Education, 66 mi; net ~$9K"
+   },
+   {
+    "unitid": 237011,
+    "name": "Western Washington University",
+    "category": "match",
+    "why": "One of WA's strongest teacher-prep programs; net ~$14K (244 mi)"
+   },
+   {
+    "unitid": 237066,
+    "name": "Whitworth University",
+    "category": "match",
+    "why": "Education program in Spokane; aid can bring net near $15K"
+   },
+   {
+    "unitid": 377555,
+    "name": "University of Washington-Bothell Campus",
+    "category": "match",
+    "why": "Education studies with low net (~$6K)"
+   },
+   {
+    "unitid": 236230,
+    "name": "Pacific Lutheran University",
+    "category": "match",
+    "why": "Teacher education; net ~$13K"
+   },
+   {
+    "unitid": 235097,
+    "name": "Eastern Washington University",
+    "category": "likely",
+    "why": "Strong local teacher-ed program, 14 mi; net ~$10K"
+   },
+   {
+    "unitid": 234827,
+    "name": "Central Washington University",
+    "category": "likely",
+    "why": "Historic teachers college, still a top WA producer of teachers; net ~$14K"
+   },
+   {
+    "unitid": 235422,
+    "name": "Heritage University",
+    "category": "likely",
+    "why": "Teacher-education focus, low net (~$12K)"
+   },
+   {
+    "unitid": 142328,
+    "name": "Lewis-Clark State College",
+    "category": "likely",
+    "why": "Teacher education 89 mi away; WUE pricing"
+   },
+   {
+    "unitid": 236708,
+    "name": "Spokane Falls Community College",
+    "category": "likely",
+    "why": "Live at home and transfer to EWU/WSU education: lowest-cost route"
+   }
+  ],
+  "rated": [
+   {
+    "unitid": 236948,
+    "name": "University of Washington-Seattle Campus",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 235316,
+    "name": "Gonzaga University",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 236939,
+    "name": "Washington State University",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 237011,
+    "name": "Western Washington University",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 237066,
+    "name": "Whitworth University",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 377555,
+    "name": "University of Washington-Bothell Campus",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 236230,
+    "name": "Pacific Lutheran University",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 235097,
+    "name": "Eastern Washington University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 234827,
+    "name": "Central Washington University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 235422,
+    "name": "Heritage University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 142328,
+    "name": "Lewis-Clark State College",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 236708,
+    "name": "Spokane Falls Community College",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 142285,
+    "name": "University of Idaho",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 180489,
+    "name": "The University of Montana",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 208646,
+    "name": "Eastern Oregon University",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 236896,
+    "name": "Walla Walla University",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 236577,
+    "name": "Seattle Pacific University",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 236328,
+    "name": "University of Puget Sound",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 236133,
+    "name": "Northwest University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 234979,
+    "name": "Columbia Basin College",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 236975,
+    "name": "Wenatchee Valley College",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 234915,
+    "name": "City University of Seattle",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 237057,
+    "name": "Whitman College",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 180461,
+    "name": "Montana State University",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 142115,
+    "name": "Boise State University",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   }
+  ]
+ },
+ "P10": {
+  "recommended": [
+   {
+    "unitid": 144050,
+    "name": "University of Chicago",
+    "category": "reach",
+    "why": "Strong CS; free tuition under $125K income, so affordable; 5% admit"
+   },
+   {
+    "unitid": 147767,
+    "name": "Northwestern University",
+    "category": "reach",
+    "why": "McCormick/Weinberg CS; meets full need, near budget at $105K"
+   },
+   {
+    "unitid": 227757,
+    "name": "Rice University",
+    "category": "reach",
+    "why": "Rice Investment covers tuition at this income; strong CS"
+   },
+   {
+    "unitid": 145637,
+    "name": "University of Illinois Urbana-Champaign",
+    "category": "reach",
+    "why": "In-state, top-5 CS (~$15K net), but CS is capped and far more selective than the 44% overall rate"
+   },
+   {
+    "unitid": 201645,
+    "name": "Case Western Reserve University",
+    "category": "match",
+    "why": "Strong CS; need + merit may land near $35K"
+   },
+   {
+    "unitid": 195030,
+    "name": "University of Rochester",
+    "category": "match",
+    "why": "CS with research access; ACT 34 above median; aid uncertain vs budget"
+   },
+   {
+    "unitid": 243780,
+    "name": "Purdue University-Main Campus",
+    "category": "match",
+    "why": "Top CS; OOS COA ~$44K, needs some merit to fit"
+   },
+   {
+    "unitid": 194824,
+    "name": "Rensselaer Polytechnic Institute",
+    "category": "match",
+    "why": "Tech school with strong CS; merit plus need could approach budget"
+   },
+   {
+    "unitid": 145725,
+    "name": "Illinois Institute of Technology",
+    "category": "likely",
+    "why": "Chicago CS; very large merit at ACT 34 makes it affordable"
+   },
+   {
+    "unitid": 145600,
+    "name": "University of Illinois Chicago",
+    "category": "likely",
+    "why": "In-state CS with a good tech pipeline; net ~$16K"
+   },
+   {
+    "unitid": 153603,
+    "name": "Iowa State University",
+    "category": "likely",
+    "why": "Solid CS; OOS merit at ACT 34 brings cost near $30K"
+   },
+   {
+    "unitid": 100751,
+    "name": "The University of Alabama",
+    "category": "likely",
+    "why": "ACT 34 earns full OOS tuition merit; CS offered"
+   }
+  ],
+  "rated": [
+   {
+    "unitid": 144050,
+    "name": "University of Chicago",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 147767,
+    "name": "Northwestern University",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 227757,
+    "name": "Rice University",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 145637,
+    "name": "University of Illinois Urbana-Champaign",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 201645,
+    "name": "Case Western Reserve University",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 195030,
+    "name": "University of Rochester",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 243780,
+    "name": "Purdue University-Main Campus",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 194824,
+    "name": "Rensselaer Polytechnic Institute",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 145725,
+    "name": "Illinois Institute of Technology",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 145600,
+    "name": "University of Illinois Chicago",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 153603,
+    "name": "Iowa State University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 100751,
+    "name": "The University of Alabama",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 166683,
+    "name": "Massachusetts Institute of Technology",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 243744,
+    "name": "Stanford University",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 211440,
+    "name": "Carnegie Mellon University",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 179867,
+    "name": "Washington University in St Louis",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 139755,
+    "name": "Georgia Institute of Technology-Main Campus",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 170976,
+    "name": "University of Michigan-Ann Arbor",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 153384,
+    "name": "Grinnell College",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 240444,
+    "name": "University of Wisconsin-Madison",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 174066,
+    "name": "University of Minnesota-Twin Cities",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 163286,
+    "name": "University of Maryland-College Park",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 152318,
+    "name": "Rose-Hulman Institute of Technology",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 213543,
+    "name": "Lehigh University",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 146719,
+    "name": "Loyola University Chicago",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 144740,
+    "name": "DePaul University",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 143358,
+    "name": "Bradley University",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 145813,
+    "name": "Illinois State University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 153658,
+    "name": "University of Iowa",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 147703,
+    "name": "Northern Illinois University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 149222,
+    "name": "Southern Illinois University-Carbondale",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   }
+  ]
+ },
+ "P11": {
+  "recommended": [
+   {
+    "unitid": 230959,
+    "name": "Middlebury College",
+    "category": "reach",
+    "why": "Elite biology/environmental studies in rural VT; meets full need, affordable at $80K"
+   },
+   {
+    "unitid": 160977,
+    "name": "Bates College",
+    "category": "reach",
+    "why": "Strong biology, small town; meets full need"
+   },
+   {
+    "unitid": 191515,
+    "name": "Hamilton College",
+    "category": "reach",
+    "why": "Biology in a rural setting; meets full need"
+   },
+   {
+    "unitid": 161086,
+    "name": "Colby College",
+    "category": "reach",
+    "why": "Biology with environmental focus; meets full need; very selective"
+   },
+   {
+    "unitid": 231174,
+    "name": "University of Vermont",
+    "category": "match",
+    "why": "Home-state public with strong biology and environmental science; net ~$21K"
+   },
+   {
+    "unitid": 195216,
+    "name": "St Lawrence University",
+    "category": "match",
+    "why": "Rural NY, biology and environmental studies; need + merit may reach $25K"
+   },
+   {
+    "unitid": 196103,
+    "name": "SUNY College of Environmental Science and Forestry",
+    "category": "match",
+    "why": "Environmental biology specialist; net ~$21K"
+   },
+   {
+    "unitid": 191630,
+    "name": "Hobart William Smith Colleges",
+    "category": "match",
+    "why": "Biology on Seneca Lake; merit common"
+   },
+   {
+    "unitid": 161253,
+    "name": "University of Maine",
+    "category": "likely",
+    "why": "Flagship Match prices VT students at UVM in-state tuition; strong biology/ecology"
+   },
+   {
+    "unitid": 231059,
+    "name": "Saint Michael's College",
+    "category": "likely",
+    "why": "Small VT college near home; biology; merit common"
+   },
+   {
+    "unitid": 231165,
+    "name": "Vermont State University",
+    "category": "likely",
+    "why": "In-state, rural campuses, low cost; biology/environmental programs"
+   },
+   {
+    "unitid": 190044,
+    "name": "Clarkson University",
+    "category": "likely",
+    "why": "Biology and environmental science in rural NY; merit common"
+   }
+  ],
+  "rated": [
+   {
+    "unitid": 230959,
+    "name": "Middlebury College",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 160977,
+    "name": "Bates College",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 191515,
+    "name": "Hamilton College",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 161086,
+    "name": "Colby College",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 231174,
+    "name": "University of Vermont",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 195216,
+    "name": "St Lawrence University",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 196103,
+    "name": "SUNY College of Environmental Science and Forestry",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 191630,
+    "name": "Hobart William Smith Colleges",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 161253,
+    "name": "University of Maine",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 231059,
+    "name": "Saint Michael's College",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 231165,
+    "name": "Vermont State University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 190044,
+    "name": "Clarkson University",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 182670,
+    "name": "Dartmouth College",
+    "category": "unrealistic",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 168342,
+    "name": "Williams College",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 161004,
+    "name": "Bowdoin College",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 190099,
+    "name": "Colgate University",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 195526,
+    "name": "Skidmore College",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 196866,
+    "name": "Union College",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 160959,
+    "name": "College of the Atlantic",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 183044,
+    "name": "University of New Hampshire-Main Campus",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 196167,
+    "name": "SUNY College at Geneseo",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 183062,
+    "name": "Keene State College",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 183080,
+    "name": "Plymouth State University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 161226,
+    "name": "University of Maine at Farmington",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 230816,
+    "name": "Bennington College",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 166939,
+    "name": "Mount Holyoke College",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 196079,
+    "name": "Binghamton University",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   }
+  ]
+ },
+ "P12": {
+  "recommended": [
+   {
+    "unitid": 139755,
+    "name": "Georgia Institute of Technology-Main Campus",
+    "category": "reach",
+    "why": "Elite engineering at ~$50K OOS; 16% admit"
+   },
+   {
+    "unitid": 145637,
+    "name": "University of Illinois Urbana-Champaign",
+    "category": "reach",
+    "why": "Top engineering; OOS engineering admission is selective"
+   },
+   {
+    "unitid": 110422,
+    "name": "California Polytechnic State University-San Luis Obispo",
+    "category": "reach",
+    "why": "Hands-on engineering; direct-to-major and selective for OOS"
+   },
+   {
+    "unitid": 126775,
+    "name": "Colorado School of Mines",
+    "category": "match",
+    "why": "Engineering-only school close to home; COA ~$65K"
+   },
+   {
+    "unitid": 243780,
+    "name": "Purdue University-Main Campus",
+    "category": "match",
+    "why": "Top-10 engineering at ~$44K OOS"
+   },
+   {
+    "unitid": 174066,
+    "name": "University of Minnesota-Twin Cities",
+    "category": "match",
+    "why": "Strong College of Science & Engineering; ~$53K"
+   },
+   {
+    "unitid": 233921,
+    "name": "Virginia Polytechnic Institute and State University",
+    "category": "match",
+    "why": "Top engineering; ~$58K"
+   },
+   {
+    "unitid": 126614,
+    "name": "University of Colorado Boulder",
+    "category": "match",
+    "why": "Strong engineering, regional fit; ~$63K"
+   },
+   {
+    "unitid": 240727,
+    "name": "University of Wyoming",
+    "category": "likely",
+    "why": "Home-state public with ABET engineering; ~$26K"
+   },
+   {
+    "unitid": 126818,
+    "name": "Colorado State University-Fort Collins",
+    "category": "likely",
+    "why": "Solid engineering 45 miles from home"
+   },
+   {
+    "unitid": 180461,
+    "name": "Montana State University",
+    "category": "likely",
+    "why": "Good engineering, western setting; ~$50K OOS"
+   },
+   {
+    "unitid": 153603,
+    "name": "Iowa State University",
+    "category": "likely",
+    "why": "Large, well-ranked engineering college; ~$41K OOS"
+   }
+  ],
+  "rated": [
+   {
+    "unitid": 139755,
+    "name": "Georgia Institute of Technology-Main Campus",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 145637,
+    "name": "University of Illinois Urbana-Champaign",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 110422,
+    "name": "California Polytechnic State University-San Luis Obispo",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 126775,
+    "name": "Colorado School of Mines",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 243780,
+    "name": "Purdue University-Main Campus",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 174066,
+    "name": "University of Minnesota-Twin Cities",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 233921,
+    "name": "Virginia Polytechnic Institute and State University",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 126614,
+    "name": "University of Colorado Boulder",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 240727,
+    "name": "University of Wyoming",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 126818,
+    "name": "Colorado State University-Fort Collins",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 180461,
+    "name": "Montana State University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 153603,
+    "name": "Iowa State University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 166683,
+    "name": "Massachusetts Institute of Technology",
+    "category": "unrealistic",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 243744,
+    "name": "Stanford University",
+    "category": "unrealistic",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 170976,
+    "name": "University of Michigan-Ann Arbor",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 115409,
+    "name": "Harvey Mudd College",
+    "category": "unrealistic",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 152318,
+    "name": "Rose-Hulman Institute of Technology",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 236948,
+    "name": "University of Washington-Seattle Campus",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 240444,
+    "name": "University of Wisconsin-Madison",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 228723,
+    "name": "Texas A&M University-College Station",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 230764,
+    "name": "University of Utah",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 104151,
+    "name": "Arizona State University Campus Immersion",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 181464,
+    "name": "University of Nebraska-Lincoln",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 219347,
+    "name": "South Dakota School of Mines and Technology",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 230038,
+    "name": "Brigham Young University",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 201645,
+    "name": "Case Western Reserve University",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 194824,
+    "name": "Rensselaer Polytechnic Institute",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   }
+  ]
+ },
+ "P13": {
+  "recommended": [
+   {
+    "unitid": 174066,
+    "name": "University of Minnesota-Twin Cities",
+    "category": "reach",
+    "why": "Top regional BSN; ND-MN reciprocity keeps cost low; ACT 22 well below range"
+   },
+   {
+    "unitid": 173647,
+    "name": "Gustavus Adolphus College",
+    "category": "reach",
+    "why": "Small-college BSN with strong aid (net ~$14K); ACT 22 below range"
+   },
+   {
+    "unitid": 200332,
+    "name": "North Dakota State University-Main Campus",
+    "category": "match",
+    "why": "Home-town BSN, net ~$12K; nursing progression is competitive"
+   },
+   {
+    "unitid": 200280,
+    "name": "University of North Dakota",
+    "category": "match",
+    "why": "In-state flagship BSN, net ~$15K"
+   },
+   {
+    "unitid": 200217,
+    "name": "University of Mary",
+    "category": "match",
+    "why": "Well-regarded BSN, net ~$13K"
+   },
+   {
+    "unitid": 174358,
+    "name": "Minnesota State University Moorhead",
+    "category": "match",
+    "why": "BSN across the river; reciprocity pricing; net ~$14K"
+   },
+   {
+    "unitid": 173300,
+    "name": "Concordia College at Moorhead",
+    "category": "match",
+    "why": "Strong BSN; merit could bring it near $16K"
+   },
+   {
+    "unitid": 175272,
+    "name": "Winona State University",
+    "category": "match",
+    "why": "One of the region's best BSN programs; reciprocity; net ~$14K"
+   },
+   {
+    "unitid": 200253,
+    "name": "Minot State University",
+    "category": "likely",
+    "why": "In-state BSN, net ~$11K"
+   },
+   {
+    "unitid": 173124,
+    "name": "Bemidji State University",
+    "category": "likely",
+    "why": "BSN within 100 miles, reciprocity pricing"
+   },
+   {
+    "unitid": 173920,
+    "name": "Minnesota State University-Mankato",
+    "category": "likely",
+    "why": "Large BSN program; reciprocity; net ~$15K"
+   },
+   {
+    "unitid": 200156,
+    "name": "University of Jamestown",
+    "category": "likely",
+    "why": "Small in-state BSN; merit common"
+   }
+  ],
+  "rated": [
+   {
+    "unitid": 174066,
+    "name": "University of Minnesota-Twin Cities",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 173647,
+    "name": "Gustavus Adolphus College",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 200332,
+    "name": "North Dakota State University-Main Campus",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 200280,
+    "name": "University of North Dakota",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 200217,
+    "name": "University of Mary",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 174358,
+    "name": "Minnesota State University Moorhead",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 173300,
+    "name": "Concordia College at Moorhead",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 175272,
+    "name": "Winona State University",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 200253,
+    "name": "Minot State University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 173124,
+    "name": "Bemidji State University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 173920,
+    "name": "Minnesota State University-Mankato",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 200156,
+    "name": "University of Jamestown",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 174844,
+    "name": "St Olaf College",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 174783,
+    "name": "Saint Cloud State University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 219356,
+    "name": "South Dakota State University",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 219471,
+    "name": "University of South Dakota",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 219000,
+    "name": "Augustana University",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 175005,
+    "name": "St Catherine University",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 174899,
+    "name": "The College of Saint Scholastica",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 173160,
+    "name": "Bethel University",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 200059,
+    "name": "Dickinson State University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 175078,
+    "name": "Southwest Minnesota State University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 174020,
+    "name": "Metropolitan State University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 175014,
+    "name": "Rasmussen University-Minnesota",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 174154,
+    "name": "Herzing University-Minneapolis",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 153603,
+    "name": "Iowa State University",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 240107,
+    "name": "Viterbo University",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   }
+  ]
+ },
+ "P14": {
+  "recommended": [
+   {
+    "unitid": 156295,
+    "name": "Berea College",
+    "category": "reach",
+    "why": "No-tuition college for low-income students; strong psychology; 33% admit"
+   },
+   {
+    "unitid": 178697,
+    "name": "College of the Ozarks",
+    "category": "reach",
+    "why": "Work college with no tuition; psychology; very low admit rate due to need-based mission"
+   },
+   {
+    "unitid": 174844,
+    "name": "St Olaf College",
+    "category": "reach",
+    "why": "Psychology; meets full need (avg net ~$10K at this income); QuestBridge partner"
+   },
+   {
+    "unitid": 130590,
+    "name": "Trinity College",
+    "category": "reach",
+    "why": "Psychology; QuestBridge partner with full-need aid; 1150 below range"
+   },
+   {
+    "unitid": 187985,
+    "name": "University of New Mexico-Main Campus",
+    "category": "match",
+    "why": "In-state flagship psychology; NM Opportunity + Lottery scholarships cover tuition"
+   },
+   {
+    "unitid": 239017,
+    "name": "Lawrence University",
+    "category": "match",
+    "why": "Psychology at a small college with strong aid (net ~$10K at this income)"
+   },
+   {
+    "unitid": 206589,
+    "name": "The College of Wooster",
+    "category": "match",
+    "why": "Psychology with mentored research; net ~$12.5K for lowest income band"
+   },
+   {
+    "unitid": 188030,
+    "name": "New Mexico State University-Main Campus",
+    "category": "likely",
+    "why": "In-state psychology; net ~$6.6K"
+   },
+   {
+    "unitid": 187648,
+    "name": "Eastern New Mexico University-Main Campus",
+    "category": "likely",
+    "why": "In-state psychology; net ~$3.7K"
+   },
+   {
+    "unitid": 187967,
+    "name": "New Mexico Institute of Mining and Technology",
+    "category": "likely",
+    "why": "Small in-state public with psychology; net ~$5K"
+   },
+   {
+    "unitid": 188304,
+    "name": "Western New Mexico University",
+    "category": "likely",
+    "why": "In-state psychology, low cost"
+   },
+   {
+    "unitid": 187532,
+    "name": "Central New Mexico Community College",
+    "category": "likely",
+    "why": "Albuquerque community college, tuition-free with NM Opportunity Scholarship; transfer to UNM psychology"
+   }
+  ],
+  "rated": [
+   {
+    "unitid": 156295,
+    "name": "Berea College",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 178697,
+    "name": "College of the Ozarks",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 174844,
+    "name": "St Olaf College",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 130590,
+    "name": "Trinity College",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 187985,
+    "name": "University of New Mexico-Main Campus",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 239017,
+    "name": "Lawrence University",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 206589,
+    "name": "The College of Wooster",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 188030,
+    "name": "New Mexico State University-Main Campus",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 187648,
+    "name": "Eastern New Mexico University-Main Campus",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 187967,
+    "name": "New Mexico Institute of Mining and Technology",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 188304,
+    "name": "Western New Mexico University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 187532,
+    "name": "Central New Mexico Community College",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 164465,
+    "name": "Amherst College",
+    "category": "unrealistic",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 121345,
+    "name": "Pomona College",
+    "category": "unrealistic",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 130697,
+    "name": "Wesleyan University",
+    "category": "unrealistic",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 153384,
+    "name": "Grinnell College",
+    "category": "unrealistic",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 126678,
+    "name": "Colorado College",
+    "category": "unrealistic",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 173902,
+    "name": "Macalester College",
+    "category": "unrealistic",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 197133,
+    "name": "Vassar College",
+    "category": "unrealistic",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 127060,
+    "name": "University of Denver",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 126614,
+    "name": "University of Colorado Boulder",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 126818,
+    "name": "Colorado State University-Fort Collins",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 104179,
+    "name": "University of Arizona",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 104151,
+    "name": "Arizona State University Campus Immersion",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 127185,
+    "name": "Fort Lewis College",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 150455,
+    "name": "Earlham College",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 146427,
+    "name": "Knox College",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 238333,
+    "name": "Beloit College",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 107080,
+    "name": "Hendrix College",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 187897,
+    "name": "New Mexico Highlands University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   }
+  ]
+ },
+ "P15": {
+  "recommended": [
+   {
+    "unitid": 195003,
+    "name": "Rochester Institute of Technology",
+    "category": "reach",
+    "why": "Top-tier graphic design (College of Art & Design); TO; merit common but COA ~$75K"
+   },
+   {
+    "unitid": 165699,
+    "name": "Endicott College",
+    "category": "match",
+    "why": "Graphic design with required internships; merit common"
+   },
+   {
+    "unitid": 196176,
+    "name": "State University of New York at New Paltz",
+    "category": "match",
+    "why": "Strong graphic design BFA; OOS COA ~$39K"
+   },
+   {
+    "unitid": 196219,
+    "name": "SUNY at Purchase College",
+    "category": "match",
+    "why": "Art & design focus; OOS COA ~$39K"
+   },
+   {
+    "unitid": 230852,
+    "name": "Champlain College",
+    "category": "match",
+    "why": "Graphic design & digital media; merit often large"
+   },
+   {
+    "unitid": 161509,
+    "name": "Maine College of Art & Design",
+    "category": "match",
+    "why": "Home-city art college with graphic design; merit typical; COA ~$60K"
+   },
+   {
+    "unitid": 183062,
+    "name": "Keene State College",
+    "category": "likely",
+    "why": "Graphic design; New England tuition break may apply since Maine publics lack this major"
+   },
+   {
+    "unitid": 487524,
+    "name": "Husson University",
+    "category": "likely",
+    "why": "In-state graphic design, COA ~$37K before aid"
+   },
+   {
+    "unitid": 165866,
+    "name": "Framingham State University",
+    "category": "likely",
+    "why": "Graphic design; COA ~$35K"
+   },
+   {
+    "unitid": 165820,
+    "name": "Fitchburg State University",
+    "category": "likely",
+    "why": "Communications media / design; COA ~$35K"
+   },
+   {
+    "unitid": 166391,
+    "name": "Lasell University",
+    "category": "likely",
+    "why": "Graphic design; COA ~$43K, merit common"
+   },
+   {
+    "unitid": 196006,
+    "name": "SUNY College of Technology at Alfred",
+    "category": "likely",
+    "why": "Graphic/digital design; COA ~$34K"
+   }
+  ],
+  "rated": [
+   {
+    "unitid": 195003,
+    "name": "Rochester Institute of Technology",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 165699,
+    "name": "Endicott College",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 196176,
+    "name": "State University of New York at New Paltz",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 196219,
+    "name": "SUNY at Purchase College",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 230852,
+    "name": "Champlain College",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 161509,
+    "name": "Maine College of Art & Design",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 183062,
+    "name": "Keene State College",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 487524,
+    "name": "Husson University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 165866,
+    "name": "Framingham State University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 165820,
+    "name": "Fitchburg State University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 166391,
+    "name": "Lasell University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 196006,
+    "name": "SUNY College of Technology at Alfred",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 217493,
+    "name": "Rhode Island School of Design",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 196413,
+    "name": "Syracuse University",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 166674,
+    "name": "Massachusetts College of Art and Design",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 140951,
+    "name": "Savannah College of Art and Design",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 197151,
+    "name": "School of Visual Arts",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 129525,
+    "name": "University of Hartford",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 168227,
+    "name": "Wentworth Institute of Technology",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 166452,
+    "name": "Lesley University",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 167729,
+    "name": "Salem State University",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 196194,
+    "name": "State University of New York at Oswego",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 196121,
+    "name": "SUNY Brockport",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 167987,
+    "name": "University of Massachusetts-Dartmouth",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 161554,
+    "name": "University of Southern Maine",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 161253,
+    "name": "University of Maine",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 164988,
+    "name": "Boston University",
+    "category": "unrealistic",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 194578,
+    "name": "Pratt Institute-Main",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   }
+  ]
+ },
+ "P16": {
+  "recommended": [
+   {
+    "unitid": 104179,
+    "name": "University of Arizona",
+    "category": "reach",
+    "why": "Arizona Promise covers tuition for Pell students; BSN progression is highly competitive"
+   },
+   {
+    "unitid": 181002,
+    "name": "Creighton University",
+    "category": "reach",
+    "why": "Nursing campus in Phoenix plus Omaha BSN; strong aid for low income but may exceed $10K"
+   },
+   {
+    "unitid": 104151,
+    "name": "Arizona State University Campus Immersion",
+    "category": "match",
+    "why": "Edson BSN; Arizona Promise; net ~$11K before Promise"
+   },
+   {
+    "unitid": 105330,
+    "name": "Northern Arizona University",
+    "category": "match",
+    "why": "BSN with statewide campuses; Arizona Promise; net ~$10K"
+   },
+   {
+    "unitid": 104717,
+    "name": "Grand Canyon University",
+    "category": "match",
+    "why": "Large BSN in Phoenix; low private tuition, but likely above $10K"
+   },
+   {
+    "unitid": 188030,
+    "name": "New Mexico State University-Main Campus",
+    "category": "match",
+    "why": "BSN; WUE rate + Pell may approach budget"
+   },
+   {
+    "unitid": 187985,
+    "name": "University of New Mexico-Main Campus",
+    "category": "match",
+    "why": "BSN; WUE pricing possible; nursing admission competitive"
+   },
+   {
+    "unitid": 105154,
+    "name": "Mesa Community College",
+    "category": "likely",
+    "why": "Maricopa nursing (ADN) with concurrent ASU/NAU BSN enrollment: lowest-cost route to a BSN"
+   },
+   {
+    "unitid": 105525,
+    "name": "Pima Community College",
+    "category": "likely",
+    "why": "Pima nursing ADN with BSN partner pathway; near-zero cost with Pell"
+   },
+   {
+    "unitid": 105145,
+    "name": "GateWay Community College",
+    "category": "likely",
+    "why": "GateWay is Maricopa's health-careers campus; concurrent BSN route"
+   },
+   {
+    "unitid": 187648,
+    "name": "Eastern New Mexico University-Main Campus",
+    "category": "likely",
+    "why": "Low-cost BSN; out-of-state rate still modest"
+   },
+   {
+    "unitid": 188304,
+    "name": "Western New Mexico University",
+    "category": "likely",
+    "why": "Low tuition for non-residents; BSN offered"
+   }
+  ],
+  "rated": [
+   {
+    "unitid": 104179,
+    "name": "University of Arizona",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 181002,
+    "name": "Creighton University",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 104151,
+    "name": "Arizona State University Campus Immersion",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 105330,
+    "name": "Northern Arizona University",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 104717,
+    "name": "Grand Canyon University",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 188030,
+    "name": "New Mexico State University-Main Campus",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 187985,
+    "name": "University of New Mexico-Main Campus",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 105154,
+    "name": "Mesa Community College",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 105525,
+    "name": "Pima Community College",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 105145,
+    "name": "GateWay Community College",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 187648,
+    "name": "Eastern New Mexico University-Main Campus",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 188304,
+    "name": "Western New Mexico University",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 230038,
+    "name": "Brigham Young University",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 230764,
+    "name": "University of Utah",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 230782,
+    "name": "Weber State University",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 230171,
+    "name": "Utah Tech University",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 230603,
+    "name": "Southern Utah University",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 142115,
+    "name": "Boise State University",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 240727,
+    "name": "University of Wyoming",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 180461,
+    "name": "Montana State University",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 142276,
+    "name": "Idaho State University",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 228796,
+    "name": "The University of Texas at El Paso",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 182281,
+    "name": "University of Nevada-Las Vegas",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 495457,
+    "name": "Arizona College of Nursing-Phoenix",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 454245,
+    "name": "Chamberlain University-Arizona",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 484613,
+    "name": "University of Phoenix-Arizona",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 104090,
+    "name": "Brookline College-Phoenix",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   }
+  ]
+ },
+ "P17": {
+  "recommended": [
+   {
+    "unitid": 216287,
+    "name": "Swarthmore College",
+    "category": "reach",
+    "why": "Elite economics; meets full need; best ED candidate if affordability confirmed"
+   },
+   {
+    "unitid": 168342,
+    "name": "Williams College",
+    "category": "reach",
+    "why": "Top economics; meets full need"
+   },
+   {
+    "unitid": 215062,
+    "name": "University of Pennsylvania",
+    "category": "reach",
+    "why": "Economics + Wharton options; tuition-free under $200K"
+   },
+   {
+    "unitid": 164465,
+    "name": "Amherst College",
+    "category": "reach",
+    "why": "Strong economics; meets full need"
+   },
+   {
+    "unitid": 212911,
+    "name": "Haverford College",
+    "category": "reach",
+    "why": "Economics; meets full need; Swarthmore/Bryn Mawr cross-registration"
+   },
+   {
+    "unitid": 213385,
+    "name": "Lafayette College",
+    "category": "match",
+    "why": "Economics, 1480 above median; ED boost; merit possible"
+   },
+   {
+    "unitid": 211291,
+    "name": "Bucknell University",
+    "category": "match",
+    "why": "Strong economics; merit possible"
+   },
+   {
+    "unitid": 195030,
+    "name": "University of Rochester",
+    "category": "match",
+    "why": "Well-regarded economics department"
+   },
+   {
+    "unitid": 212577,
+    "name": "Franklin and Marshall College",
+    "category": "match",
+    "why": "Economics; merit for top applicants"
+   },
+   {
+    "unitid": 215293,
+    "name": "University of Pittsburgh-Pittsburgh Campus",
+    "category": "likely",
+    "why": "In-state, home city; Honors College; COA ~$38K"
+   },
+   {
+    "unitid": 212009,
+    "name": "Dickinson College",
+    "category": "likely",
+    "why": "Economics; generous merit for this profile"
+   },
+   {
+    "unitid": 212674,
+    "name": "Gettysburg College",
+    "category": "likely",
+    "why": "Economics; generous merit"
+   }
+  ],
+  "rated": [
+   {
+    "unitid": 216287,
+    "name": "Swarthmore College",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 168342,
+    "name": "Williams College",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 215062,
+    "name": "University of Pennsylvania",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 164465,
+    "name": "Amherst College",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 212911,
+    "name": "Haverford College",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 213385,
+    "name": "Lafayette College",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 211291,
+    "name": "Bucknell University",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 195030,
+    "name": "University of Rochester",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 212577,
+    "name": "Franklin and Marshall College",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 215293,
+    "name": "University of Pittsburgh-Pittsburgh Campus",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 212009,
+    "name": "Dickinson College",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 212674,
+    "name": "Gettysburg College",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 186131,
+    "name": "Princeton University",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 166027,
+    "name": "Harvard University",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 211440,
+    "name": "Carnegie Mellon University",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 131496,
+    "name": "Georgetown University",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 190099,
+    "name": "Colgate University",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 191515,
+    "name": "Hamilton College",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 198385,
+    "name": "Davidson College",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 234207,
+    "name": "Washington and Lee University",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 230959,
+    "name": "Middlebury College",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 161004,
+    "name": "Bowdoin College",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 216597,
+    "name": "Villanova University",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 201645,
+    "name": "Case Western Reserve University",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 213543,
+    "name": "Lehigh University",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 214777,
+    "name": "Pennsylvania State University-Main Campus",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 216524,
+    "name": "Ursinus College",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 210669,
+    "name": "Allegheny College",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 214175,
+    "name": "Muhlenberg College",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   }
+  ]
+ },
+ "P18": {
+  "recommended": [
+   {
+    "unitid": 199120,
+    "name": "University of North Carolina at Chapel Hill",
+    "category": "reach",
+    "why": "In-state flagship with neuroscience BS; ~$16K net, but still a reach even in-state"
+   },
+   {
+    "unitid": 198385,
+    "name": "Davidson College",
+    "category": "reach",
+    "why": "Neuroscience; meets full need with no loans, so affordable at $90K income"
+   },
+   {
+    "unitid": 139658,
+    "name": "Emory University",
+    "category": "reach",
+    "why": "Neuroscience & Behavioral Biology; meets full need"
+   },
+   {
+    "unitid": 199193,
+    "name": "North Carolina State University at Raleigh",
+    "category": "match",
+    "why": "In-state; neuroscience via biology or psychology concentration (no 26.15 in data)"
+   },
+   {
+    "unitid": 221351,
+    "name": "Rhodes College",
+    "category": "match",
+    "why": "Neuroscience with St. Jude research access; merit likely for ACT 30"
+   },
+   {
+    "unitid": 218070,
+    "name": "Furman University",
+    "category": "match",
+    "why": "Neuroscience program, merit-friendly; nearby"
+   },
+   {
+    "unitid": 221519,
+    "name": "The University of the South",
+    "category": "match",
+    "why": "Neuroscience at a residential LAC; merit common"
+   },
+   {
+    "unitid": 199218,
+    "name": "University of North Carolina Wilmington",
+    "category": "likely",
+    "why": "In-state, ~$24K net; biology/psychology route to neuroscience"
+   },
+   {
+    "unitid": 197869,
+    "name": "Appalachian State University",
+    "category": "likely",
+    "why": "In-state financial safety; psychology/biology route"
+   },
+   {
+    "unitid": 199139,
+    "name": "University of North Carolina at Charlotte",
+    "category": "likely",
+    "why": "In-state, ~$20K net, honors college likely"
+   },
+   {
+    "unitid": 140447,
+    "name": "Mercer University",
+    "category": "likely",
+    "why": "Neuroscience major; large merit for ACT 30"
+   },
+   {
+    "unitid": 199148,
+    "name": "University of North Carolina at Greensboro",
+    "category": "likely",
+    "why": "In-state, ~$17K net; low-risk financial safety"
+   }
+  ],
+  "rated": [
+   {
+    "unitid": 199120,
+    "name": "University of North Carolina at Chapel Hill",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 198385,
+    "name": "Davidson College",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 139658,
+    "name": "Emory University",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 199193,
+    "name": "North Carolina State University at Raleigh",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 221351,
+    "name": "Rhodes College",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 218070,
+    "name": "Furman University",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 221519,
+    "name": "The University of the South",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 199218,
+    "name": "University of North Carolina Wilmington",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 197869,
+    "name": "Appalachian State University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 199139,
+    "name": "University of North Carolina at Charlotte",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 140447,
+    "name": "Mercer University",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 199148,
+    "name": "University of North Carolina at Greensboro",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 198419,
+    "name": "Duke University",
+    "category": "unrealistic",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 221999,
+    "name": "Vanderbilt University",
+    "category": "unrealistic",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 234207,
+    "name": "Washington and Lee University",
+    "category": "unrealistic",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 162928,
+    "name": "Johns Hopkins University",
+    "category": "unrealistic",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 199847,
+    "name": "Wake Forest University",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 231624,
+    "name": "William & Mary",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 139755,
+    "name": "Georgia Institute of Technology-Main Campus",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 234076,
+    "name": "University of Virginia-Main Campus",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 170976,
+    "name": "University of Michigan-Ann Arbor",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 198516,
+    "name": "Elon University",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 198695,
+    "name": "High Point University",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 198464,
+    "name": "East Carolina University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 200004,
+    "name": "Western Carolina University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 218663,
+    "name": "University of South Carolina-Columbia",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 233921,
+    "name": "Virginia Polytechnic Institute and State University",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 221759,
+    "name": "The University of Tennessee-Knoxville",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 217882,
+    "name": "Clemson University",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 139940,
+    "name": "Georgia State University",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   }
+  ]
+ },
+ "P19": {
+  "recommended": [
+   {
+    "unitid": 171100,
+    "name": "Michigan State University",
+    "category": "reach",
+    "why": "In-state CS, net ~$17K; 2.9 GPA is well below typical admits despite 1450"
+   },
+   {
+    "unitid": 171128,
+    "name": "Michigan Technological University",
+    "category": "reach",
+    "why": "Respected computing programs, net ~$6K; GPA is the risk"
+   },
+   {
+    "unitid": 171137,
+    "name": "University of Michigan-Dearborn",
+    "category": "match",
+    "why": "Close to home CS/engineering; net ~$8K; 1450 helps offset GPA"
+   },
+   {
+    "unitid": 170082,
+    "name": "Grand Valley State University",
+    "category": "match",
+    "why": "Strong CS with internships; net ~$13K"
+   },
+   {
+    "unitid": 172699,
+    "name": "Western Michigan University",
+    "category": "match",
+    "why": "ABET CS; net ~$14K; high score earns merit"
+   },
+   {
+    "unitid": 172644,
+    "name": "Wayne State University",
+    "category": "match",
+    "why": "Detroit CS; net ~$12K; commutable"
+   },
+   {
+    "unitid": 170532,
+    "name": "Kalamazoo College",
+    "category": "match",
+    "why": "Small college that weighs the whole record; need aid brings net ~$15K"
+   },
+   {
+    "unitid": 171571,
+    "name": "Oakland University",
+    "category": "likely",
+    "why": "CS near Detroit; net ~$7K"
+   },
+   {
+    "unitid": 169248,
+    "name": "Central Michigan University",
+    "category": "likely",
+    "why": "CS offered; merit for 1450; net ~$14K"
+   },
+   {
+    "unitid": 169798,
+    "name": "Eastern Michigan University",
+    "category": "likely",
+    "why": "CS close to home; net ~$14K"
+   },
+   {
+    "unitid": 169910,
+    "name": "Ferris State University",
+    "category": "likely",
+    "why": "CS/IT, low net ~$8K"
+   },
+   {
+    "unitid": 170675,
+    "name": "Lawrence Technological University",
+    "category": "likely",
+    "why": "Tech-focused private; merit for 1450 may bring it near budget"
+   }
+  ],
+  "rated": [
+   {
+    "unitid": 171100,
+    "name": "Michigan State University",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 171128,
+    "name": "Michigan Technological University",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 171137,
+    "name": "University of Michigan-Dearborn",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 170082,
+    "name": "Grand Valley State University",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 172699,
+    "name": "Western Michigan University",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 172644,
+    "name": "Wayne State University",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 170532,
+    "name": "Kalamazoo College",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 171571,
+    "name": "Oakland University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 169248,
+    "name": "Central Michigan University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 169798,
+    "name": "Eastern Michigan University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 169910,
+    "name": "Ferris State University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 170675,
+    "name": "Lawrence Technological University",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 170976,
+    "name": "University of Michigan-Ann Arbor",
+    "category": "unrealistic",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 243780,
+    "name": "Purdue University-Main Campus",
+    "category": "unrealistic",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 145637,
+    "name": "University of Illinois Urbana-Champaign",
+    "category": "unrealistic",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 169983,
+    "name": "Kettering University",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 170301,
+    "name": "Hope College",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 169080,
+    "name": "Calvin University",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 172051,
+    "name": "Saginaw Valley State University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 171146,
+    "name": "University of Michigan-Flint",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 171456,
+    "name": "Northern Michigan University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 206084,
+    "name": "University of Toledo",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 170639,
+    "name": "Lake Superior State University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 139755,
+    "name": "Georgia Institute of Technology-Main Campus",
+    "category": "unrealistic",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 204796,
+    "name": "Ohio State University-Main Campus",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   }
+  ]
+ },
+ "P20": {
+  "recommended": [
+   {
+    "unitid": 174844,
+    "name": "St Olaf College",
+    "category": "reach",
+    "why": "One of the nation's great undergrad music programs; audition plus ACT 27 at the low end"
+   },
+   {
+    "unitid": 240444,
+    "name": "University of Wisconsin-Madison",
+    "category": "reach",
+    "why": "Mead Witter School of Music; MN reciprocity keeps cost near in-state"
+   },
+   {
+    "unitid": 204501,
+    "name": "Oberlin College",
+    "category": "reach",
+    "why": "Conservatory or college music; meets full need; audition-driven"
+   },
+   {
+    "unitid": 174066,
+    "name": "University of Minnesota-Twin Cities",
+    "category": "match",
+    "why": "In-state School of Music; net ~$16K"
+   },
+   {
+    "unitid": 239017,
+    "name": "Lawrence University",
+    "category": "match",
+    "why": "Conservatory within a liberal arts college; aid generous"
+   },
+   {
+    "unitid": 173647,
+    "name": "Gustavus Adolphus College",
+    "category": "match",
+    "why": "Strong choral/instrumental tradition; merit and music scholarships"
+   },
+   {
+    "unitid": 153834,
+    "name": "Luther College",
+    "category": "match",
+    "why": "Major music college (choirs, orchestra); music scholarships common"
+   },
+   {
+    "unitid": 173300,
+    "name": "Concordia College at Moorhead",
+    "category": "likely",
+    "why": "Renowned choir program; merit plus music awards; COA ~$46K before aid"
+   },
+   {
+    "unitid": 240268,
+    "name": "University of Wisconsin-Eau Claire",
+    "category": "likely",
+    "why": "Strong music/jazz; MN reciprocity; net ~$18K"
+   },
+   {
+    "unitid": 174233,
+    "name": "University of Minnesota-Duluth",
+    "category": "likely",
+    "why": "In-state music; net ~$17K"
+   },
+   {
+    "unitid": 174783,
+    "name": "Saint Cloud State University",
+    "category": "likely",
+    "why": "In-state music; net ~$15K"
+   },
+   {
+    "unitid": 174358,
+    "name": "Minnesota State University Moorhead",
+    "category": "likely",
+    "why": "In-state music; low cost"
+   }
+  ],
+  "rated": [
+   {
+    "unitid": 174844,
+    "name": "St Olaf College",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 240444,
+    "name": "University of Wisconsin-Madison",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 204501,
+    "name": "Oberlin College",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 174066,
+    "name": "University of Minnesota-Twin Cities",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 239017,
+    "name": "Lawrence University",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 173647,
+    "name": "Gustavus Adolphus College",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 153834,
+    "name": "Luther College",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 173300,
+    "name": "Concordia College at Moorhead",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 240268,
+    "name": "University of Wisconsin-Eau Claire",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 174233,
+    "name": "University of Minnesota-Duluth",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 174783,
+    "name": "Saint Cloud State University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 174358,
+    "name": "Minnesota State University Moorhead",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 147767,
+    "name": "Northwestern University",
+    "category": "unrealistic",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 170976,
+    "name": "University of Michigan-Ann Arbor",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 151351,
+    "name": "Indiana University-Bloomington",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 195030,
+    "name": "University of Rochester",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 173258,
+    "name": "Carleton College",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 173902,
+    "name": "Macalester College",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 153658,
+    "name": "University of Iowa",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 154095,
+    "name": "University of Northern Iowa",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 173045,
+    "name": "Augsburg University",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 174914,
+    "name": "University of St Thomas",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 173665,
+    "name": "Hamline University",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 174792,
+    "name": "Saint Johns University",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 174747,
+    "name": "College of Saint Benedict",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 219000,
+    "name": "Augustana University",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 153269,
+    "name": "Drake University",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 154527,
+    "name": "Wartburg College",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 191968,
+    "name": "Ithaca College",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 150400,
+    "name": "DePauw University",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": false
+   }
+  ]
+ },
+ "P21": {
+  "recommended": [
+   {
+    "unitid": 187134,
+    "name": "The College of New Jersey",
+    "category": "reach",
+    "why": "Excellent public BSN; selective nursing admission; COA ~$46K"
+   },
+   {
+    "unitid": 164076,
+    "name": "Towson University",
+    "category": "reach",
+    "why": "Strong BSN but competitive secondary admission; COA ~$48K before merit"
+   },
+   {
+    "unitid": 130943,
+    "name": "University of Delaware",
+    "category": "match",
+    "why": "Home-state flagship, top BSN; COA ~$34K; nursing is its most competitive major"
+   },
+   {
+    "unitid": 163851,
+    "name": "Salisbury University",
+    "category": "match",
+    "why": "Well-regarded BSN, NCLEX strong; OOS COA ~$40K"
+   },
+   {
+    "unitid": 216764,
+    "name": "West Chester University of Pennsylvania",
+    "category": "match",
+    "why": "Solid BSN 16 miles away; COA ~$41K"
+   },
+   {
+    "unitid": 216366,
+    "name": "Thomas Jefferson University",
+    "category": "match",
+    "why": "Health-sciences specialist BSN; merit typically brings it near $45K"
+   },
+   {
+    "unitid": 186876,
+    "name": "Stockton University",
+    "category": "match",
+    "why": "BSN; COA ~$47K, merit likely"
+   },
+   {
+    "unitid": 216852,
+    "name": "Widener University",
+    "category": "likely",
+    "why": "Direct-admit BSN 14 miles away; big merit at 1260"
+   },
+   {
+    "unitid": 213011,
+    "name": "Immaculata University",
+    "category": "likely",
+    "why": "Direct-admit BSN; COA ~$46K before merit"
+   },
+   {
+    "unitid": 130934,
+    "name": "Delaware State University",
+    "category": "likely",
+    "why": "In-state BSN, COA ~$30K"
+   },
+   {
+    "unitid": 212197,
+    "name": "Elizabethtown College",
+    "category": "likely",
+    "why": "Small-college BSN; merit typically lands under $45K"
+   },
+   {
+    "unitid": 214272,
+    "name": "Neumann University",
+    "category": "likely",
+    "why": "Direct-admit BSN near home; merit common"
+   }
+  ],
+  "rated": [
+   {
+    "unitid": 187134,
+    "name": "The College of New Jersey",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 164076,
+    "name": "Towson University",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 130943,
+    "name": "University of Delaware",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 163851,
+    "name": "Salisbury University",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 216764,
+    "name": "West Chester University of Pennsylvania",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 216366,
+    "name": "Thomas Jefferson University",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 186876,
+    "name": "Stockton University",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 216852,
+    "name": "Widener University",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 213011,
+    "name": "Immaculata University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 130934,
+    "name": "Delaware State University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 212197,
+    "name": "Elizabethtown College",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 214272,
+    "name": "Neumann University",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 215062,
+    "name": "University of Pennsylvania",
+    "category": "unrealistic",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 216597,
+    "name": "Villanova University",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 214777,
+    "name": "Pennsylvania State University-Main Campus",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 186380,
+    "name": "Rutgers University-New Brunswick",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 212054,
+    "name": "Drexel University",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 216339,
+    "name": "Temple University",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 184782,
+    "name": "Rowan University",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 213996,
+    "name": "Messiah University",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 214041,
+    "name": "Millersville University of Pennsylvania",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 131113,
+    "name": "Wilmington University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 213367,
+    "name": "La Salle University",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 212984,
+    "name": "Holy Family University",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 164173,
+    "name": "Stevenson University",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 214157,
+    "name": "Moravian University",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 210739,
+    "name": "DeSales University",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 163259,
+    "name": "University of Maryland Baltimore",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   }
+  ]
+ },
+ "P22": {
+  "recommended": [
+   {
+    "unitid": 221759,
+    "name": "The University of Tennessee-Knoxville",
+    "category": "reach",
+    "why": "In-state flagship, Haslam business; 1120 below typical admits; HOPE applies"
+   },
+   {
+    "unitid": 219709,
+    "name": "Belmont University",
+    "category": "reach",
+    "why": "Massey business in Nashville; merit possible; net ~$28K"
+   },
+   {
+    "unitid": 219976,
+    "name": "Lipscomb University",
+    "category": "match",
+    "why": "AACSB business in Nashville; net ~$24K before merit"
+   },
+   {
+    "unitid": 221847,
+    "name": "Tennessee Technological University",
+    "category": "match",
+    "why": "AACSB business, net ~$14K with HOPE"
+   },
+   {
+    "unitid": 221740,
+    "name": "The University of Tennessee-Chattanooga",
+    "category": "match",
+    "why": "Gary W. Rollins College of Business; net ~$13.6K"
+   },
+   {
+    "unitid": 176017,
+    "name": "University of Mississippi",
+    "category": "match",
+    "why": "Large public with strong business and generous OOS merit"
+   },
+   {
+    "unitid": 220978,
+    "name": "Middle Tennessee State University",
+    "category": "likely",
+    "why": "Large AACSB business school near Nashville; net ~$13K"
+   },
+   {
+    "unitid": 220862,
+    "name": "University of Memphis",
+    "category": "likely",
+    "why": "Large AACSB Fogelman college; net ~$14K"
+   },
+   {
+    "unitid": 220075,
+    "name": "East Tennessee State University",
+    "category": "likely",
+    "why": "AACSB business; net ~$16K"
+   },
+   {
+    "unitid": 219602,
+    "name": "Austin Peay State University",
+    "category": "likely",
+    "why": "AACSB business; net ~$10K"
+   },
+   {
+    "unitid": 157401,
+    "name": "Murray State University",
+    "category": "likely",
+    "why": "AACSB business; non-resident tuition near in-state; net ~$8K"
+   },
+   {
+    "unitid": 157951,
+    "name": "Western Kentucky University",
+    "category": "likely",
+    "why": "AACSB Gordon Ford College; tuition incentive for TN residents"
+   }
+  ],
+  "rated": [
+   {
+    "unitid": 221759,
+    "name": "The University of Tennessee-Knoxville",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 219709,
+    "name": "Belmont University",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 219976,
+    "name": "Lipscomb University",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 221847,
+    "name": "Tennessee Technological University",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 221740,
+    "name": "The University of Tennessee-Chattanooga",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 176017,
+    "name": "University of Mississippi",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 220978,
+    "name": "Middle Tennessee State University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 220862,
+    "name": "University of Memphis",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 220075,
+    "name": "East Tennessee State University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 219602,
+    "name": "Austin Peay State University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 157401,
+    "name": "Murray State University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 157951,
+    "name": "Western Kentucky University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 221999,
+    "name": "Vanderbilt University",
+    "category": "unrealistic",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 100858,
+    "name": "Auburn University",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 100751,
+    "name": "The University of Alabama",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 157085,
+    "name": "University of Kentucky",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 100663,
+    "name": "University of Alabama at Birmingham",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 106397,
+    "name": "University of Arkansas",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 176080,
+    "name": "Mississippi State University",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 139940,
+    "name": "Georgia State University",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 486840,
+    "name": "Kennesaw State University",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 221768,
+    "name": "The University of Tennessee-Martin",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 221838,
+    "name": "Tennessee State University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 221971,
+    "name": "Union University",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 218663,
+    "name": "University of South Carolina-Columbia",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 217882,
+    "name": "Clemson University",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 101879,
+    "name": "University of North Alabama",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   }
+  ]
+ },
+ "P23": {
+  "recommended": [
+   {
+    "unitid": 162928,
+    "name": "Johns Hopkins University",
+    "category": "reach",
+    "why": "The benchmark BME program; very low international admit rate"
+   },
+   {
+    "unitid": 198419,
+    "name": "Duke University",
+    "category": "reach",
+    "why": "Top-3 BME; 7% admit"
+   },
+   {
+    "unitid": 139755,
+    "name": "Georgia Institute of Technology-Main Campus",
+    "category": "reach",
+    "why": "Top BME (joint with Emory); OOS/international admission is tight"
+   },
+   {
+    "unitid": 227757,
+    "name": "Rice University",
+    "category": "reach",
+    "why": "Excellent bioengineering; 8% admit"
+   },
+   {
+    "unitid": 164988,
+    "name": "Boston University",
+    "category": "reach",
+    "why": "Large, highly regarded BME; 11% admit"
+   },
+   {
+    "unitid": 201645,
+    "name": "Case Western Reserve University",
+    "category": "match",
+    "why": "Top-15 BME with medical-center access"
+   },
+   {
+    "unitid": 195030,
+    "name": "University of Rochester",
+    "category": "match",
+    "why": "BME with strong medical center ties"
+   },
+   {
+    "unitid": 243780,
+    "name": "Purdue University-Main Campus",
+    "category": "match",
+    "why": "Weldon BME; strong odds at 1540"
+   },
+   {
+    "unitid": 240444,
+    "name": "University of Wisconsin-Madison",
+    "category": "match",
+    "why": "Respected BME with design focus"
+   },
+   {
+    "unitid": 215293,
+    "name": "University of Pittsburgh-Pittsburgh Campus",
+    "category": "likely",
+    "why": "Bioengineering tied to UPMC; well above range"
+   },
+   {
+    "unitid": 194824,
+    "name": "Rensselaer Polytechnic Institute",
+    "category": "likely",
+    "why": "BME in a tech-focused school; above range"
+   },
+   {
+    "unitid": 174066,
+    "name": "University of Minnesota-Twin Cities",
+    "category": "likely",
+    "why": "Strong BME near the medical-device industry"
+   }
+  ],
+  "rated": [
+   {
+    "unitid": 162928,
+    "name": "Johns Hopkins University",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 198419,
+    "name": "Duke University",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 139755,
+    "name": "Georgia Institute of Technology-Main Campus",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 227757,
+    "name": "Rice University",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 164988,
+    "name": "Boston University",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 201645,
+    "name": "Case Western Reserve University",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 195030,
+    "name": "University of Rochester",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 243780,
+    "name": "Purdue University-Main Campus",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 240444,
+    "name": "University of Wisconsin-Madison",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 215293,
+    "name": "University of Pittsburgh-Pittsburgh Campus",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 194824,
+    "name": "Rensselaer Polytechnic Institute",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 174066,
+    "name": "University of Minnesota-Twin Cities",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 166683,
+    "name": "Massachusetts Institute of Technology",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 243744,
+    "name": "Stanford University",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 215062,
+    "name": "University of Pennsylvania",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 190150,
+    "name": "Columbia University in the City of New York",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 179867,
+    "name": "Washington University in St Louis",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 147767,
+    "name": "Northwestern University",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 221999,
+    "name": "Vanderbilt University",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 110680,
+    "name": "University of California-San Diego",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 170976,
+    "name": "University of Michigan-Ann Arbor",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 234076,
+    "name": "University of Virginia-Main Campus",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 190415,
+    "name": "Cornell University",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 217156,
+    "name": "Brown University",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 160755,
+    "name": "Tulane University of Louisiana",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 213543,
+    "name": "Lehigh University",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 110653,
+    "name": "University of California-Irvine",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 228723,
+    "name": "Texas A&M University-College Station",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 168421,
+    "name": "Worcester Polytechnic Institute",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 196413,
+    "name": "Syracuse University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 153658,
+    "name": "University of Iowa",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 230764,
+    "name": "University of Utah",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 104151,
+    "name": "Arizona State University Campus Immersion",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   }
+  ]
+ },
+ "P24": {
+  "recommended": [
+   {
+    "unitid": 100751,
+    "name": "The University of Alabama",
+    "category": "reach",
+    "why": "Flagship 47 mi away with broad majors; ACT 19 is below range and net ~$20K far exceeds $6K"
+   },
+   {
+    "unitid": 100706,
+    "name": "University of Alabama in Huntsville",
+    "category": "reach",
+    "why": "Good outcomes; ACT 19 below range; net ~$16.5K"
+   },
+   {
+    "unitid": 100663,
+    "name": "University of Alabama at Birmingham",
+    "category": "match",
+    "why": "Home city: living at home cuts net (~$15.5K on campus) toward budget"
+   },
+   {
+    "unitid": 101709,
+    "name": "University of Montevallo",
+    "category": "match",
+    "why": "Public liberal arts 29 mi away; net ~$16K, commuting possible"
+   },
+   {
+    "unitid": 101480,
+    "name": "Jacksonville State University",
+    "category": "match",
+    "why": "Broad majors; net ~$12.6K"
+   },
+   {
+    "unitid": 101879,
+    "name": "University of North Alabama",
+    "category": "likely",
+    "why": "Lowest-net 4-year in range (~$10K)"
+   },
+   {
+    "unitid": 102368,
+    "name": "Troy University",
+    "category": "likely",
+    "why": "Broad majors; net ~$12K"
+   },
+   {
+    "unitid": 100830,
+    "name": "Auburn University at Montgomery",
+    "category": "likely",
+    "why": "Broad majors; net ~$12.3K"
+   },
+   {
+    "unitid": 176035,
+    "name": "Mississippi University for Women",
+    "category": "likely",
+    "why": "No out-of-state surcharge; net ~$10.4K"
+   },
+   {
+    "unitid": 101505,
+    "name": "Jefferson State Community College",
+    "category": "likely",
+    "why": "Birmingham community college; live at home, transfer guaranteed via Alabama STARS: fits $6K"
+   },
+   {
+    "unitid": 101569,
+    "name": "Lawson State Community College",
+    "category": "likely",
+    "why": "Birmingham community college; near-zero cost with Pell; transfer pathway"
+   },
+   {
+    "unitid": 102429,
+    "name": "Bevill State Community College",
+    "category": "likely",
+    "why": "Community college with low net price and transfer pathways"
+   }
+  ],
+  "rated": [
+   {
+    "unitid": 100751,
+    "name": "The University of Alabama",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": true
+   },
+   {
+    "unitid": 100706,
+    "name": "University of Alabama in Huntsville",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": true
+   },
+   {
+    "unitid": 100663,
+    "name": "University of Alabama at Birmingham",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 101709,
+    "name": "University of Montevallo",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 101480,
+    "name": "Jacksonville State University",
+    "category": "match",
+    "affordable": "no",
+    "recommend": true
+   },
+   {
+    "unitid": 101879,
+    "name": "University of North Alabama",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": true
+   },
+   {
+    "unitid": 102368,
+    "name": "Troy University",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": true
+   },
+   {
+    "unitid": 100830,
+    "name": "Auburn University at Montgomery",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": true
+   },
+   {
+    "unitid": 176035,
+    "name": "Mississippi University for Women",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": true
+   },
+   {
+    "unitid": 101505,
+    "name": "Jefferson State Community College",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 101569,
+    "name": "Lawson State Community College",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 102429,
+    "name": "Bevill State Community College",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 100858,
+    "name": "Auburn University",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 102049,
+    "name": "Samford University",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 101912,
+    "name": "Oakwood University",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 100724,
+    "name": "Alabama State University",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 101587,
+    "name": "University of West Alabama",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 100654,
+    "name": "Alabama A & M University",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 101675,
+    "name": "Miles College",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 101435,
+    "name": "Huntingdon College",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 101189,
+    "name": "Faulkner University",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 102377,
+    "name": "Tuskegee University",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 221740,
+    "name": "The University of Tennessee-Chattanooga",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 176080,
+    "name": "Mississippi State University",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 486840,
+    "name": "Kennesaw State University",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 141334,
+    "name": "University of West Georgia",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 450377,
+    "name": "Strayer University-Alabama",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   }
+  ]
+ },
+ "P25": {
+  "recommended": [
+   {
+    "unitid": 230038,
+    "name": "Brigham Young University",
+    "category": "reach",
+    "why": "Marriott School finance is a top program and very affordable; finance major is competitive; LDS-affiliated"
+   },
+   {
+    "unitid": 127060,
+    "name": "University of Denver",
+    "category": "reach",
+    "why": "Daniels College finance; large merit for this profile, may still exceed $15K"
+   },
+   {
+    "unitid": 230764,
+    "name": "University of Utah",
+    "category": "match",
+    "why": "In-state Eccles School finance, at home in SLC; merit likely"
+   },
+   {
+    "unitid": 230807,
+    "name": "Westminster University",
+    "category": "match",
+    "why": "Small SLC private with business; merit often brings it near in-state cost"
+   },
+   {
+    "unitid": 240727,
+    "name": "University of Wyoming",
+    "category": "match",
+    "why": "Finance; WUE + merit for ACT 28/3.8"
+   },
+   {
+    "unitid": 142285,
+    "name": "University of Idaho",
+    "category": "match",
+    "why": "Finance; WUE + merit"
+   },
+   {
+    "unitid": 230728,
+    "name": "Utah State University",
+    "category": "likely",
+    "why": "Huntsman School finance; big automatic merit for ACT 28/3.8"
+   },
+   {
+    "unitid": 230782,
+    "name": "Weber State University",
+    "category": "likely",
+    "why": "Goddard School business, low cost"
+   },
+   {
+    "unitid": 230737,
+    "name": "Utah Valley University",
+    "category": "likely",
+    "why": "Woodbury School finance; lowest cost"
+   },
+   {
+    "unitid": 230603,
+    "name": "Southern Utah University",
+    "category": "likely",
+    "why": "Finance; generous merit"
+   },
+   {
+    "unitid": 230171,
+    "name": "Utah Tech University",
+    "category": "likely",
+    "why": "Low-cost in-state option with finance"
+   },
+   {
+    "unitid": 142276,
+    "name": "Idaho State University",
+    "category": "likely",
+    "why": "Finance/business; WUE pricing keeps cost low"
+   }
+  ],
+  "rated": [
+   {
+    "unitid": 230038,
+    "name": "Brigham Young University",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 127060,
+    "name": "University of Denver",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 230764,
+    "name": "University of Utah",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 230807,
+    "name": "Westminster University",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 240727,
+    "name": "University of Wyoming",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 142285,
+    "name": "University of Idaho",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 230728,
+    "name": "Utah State University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 230782,
+    "name": "Weber State University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 230737,
+    "name": "Utah Valley University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 230603,
+    "name": "Southern Utah University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 230171,
+    "name": "Utah Tech University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 142276,
+    "name": "Idaho State University",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 215062,
+    "name": "University of Pennsylvania",
+    "category": "unrealistic",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 152080,
+    "name": "University of Notre Dame",
+    "category": "unrealistic",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 170976,
+    "name": "University of Michigan-Ann Arbor",
+    "category": "unrealistic",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 123961,
+    "name": "University of Southern California",
+    "category": "unrealistic",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 193900,
+    "name": "New York University",
+    "category": "unrealistic",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 104179,
+    "name": "University of Arizona",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 104151,
+    "name": "Arizona State University Campus Immersion",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 105330,
+    "name": "Northern Arizona University",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 182290,
+    "name": "University of Nevada-Reno",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 182281,
+    "name": "University of Nevada-Las Vegas",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 180461,
+    "name": "Montana State University",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 142522,
+    "name": "Brigham Young University-Idaho",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 104717,
+    "name": "Grand Canyon University",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 142115,
+    "name": "Boise State University",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   }
+  ]
+ },
+ "P26": {
+  "recommended": [
+   {
+    "unitid": 209922,
+    "name": "Reed College",
+    "category": "reach",
+    "why": "In-state, rigorous neuroscience and thesis; 27% admit; need aid may fall short of $45K"
+   },
+   {
+    "unitid": 173902,
+    "name": "Macalester College",
+    "category": "reach",
+    "why": "Neuroscience, test-optional, meets full need; 28% admit"
+   },
+   {
+    "unitid": 126678,
+    "name": "Colorado College",
+    "category": "reach",
+    "why": "Block plan neuroscience; TO; 20% admit"
+   },
+   {
+    "unitid": 212009,
+    "name": "Dickinson College",
+    "category": "match",
+    "why": "Neuroscience, TO, generous merit; 43% admit"
+   },
+   {
+    "unitid": 221351,
+    "name": "Rhodes College",
+    "category": "match",
+    "why": "Neuroscience + St. Jude; typical net ~$32K at this income"
+   },
+   {
+    "unitid": 206589,
+    "name": "The College of Wooster",
+    "category": "match",
+    "why": "Neuroscience with required senior research; net ~$32K"
+   },
+   {
+    "unitid": 239017,
+    "name": "Lawrence University",
+    "category": "match",
+    "why": "Neuroscience at a TO small college; net ~$33K"
+   },
+   {
+    "unitid": 218070,
+    "name": "Furman University",
+    "category": "match",
+    "why": "Neuroscience; TO; net ~$39K"
+   },
+   {
+    "unitid": 236328,
+    "name": "University of Puget Sound",
+    "category": "likely",
+    "why": "Northwest small college with neuroscience; TO; merit generous"
+   },
+   {
+    "unitid": 107080,
+    "name": "Hendrix College",
+    "category": "likely",
+    "why": "Neuroscience; TO; net ~$27K"
+   },
+   {
+    "unitid": 210669,
+    "name": "Allegheny College",
+    "category": "likely",
+    "why": "Neuroscience; TO; net ~$30K"
+   },
+   {
+    "unitid": 150455,
+    "name": "Earlham College",
+    "category": "likely",
+    "why": "Neuroscience at a small Quaker college; net ~$31K"
+   }
+  ],
+  "rated": [
+   {
+    "unitid": 209922,
+    "name": "Reed College",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 173902,
+    "name": "Macalester College",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 126678,
+    "name": "Colorado College",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 212009,
+    "name": "Dickinson College",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 221351,
+    "name": "Rhodes College",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 206589,
+    "name": "The College of Wooster",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 239017,
+    "name": "Lawrence University",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 218070,
+    "name": "Furman University",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 236328,
+    "name": "University of Puget Sound",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 107080,
+    "name": "Hendrix College",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 210669,
+    "name": "Allegheny College",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 150455,
+    "name": "Earlham College",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 182670,
+    "name": "Dartmouth College",
+    "category": "unrealistic",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 166683,
+    "name": "Massachusetts Institute of Technology",
+    "category": "unrealistic",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 121345,
+    "name": "Pomona College",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 161004,
+    "name": "Bowdoin College",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 216287,
+    "name": "Swarthmore College",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 121257,
+    "name": "Pitzer College",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 204501,
+    "name": "Oberlin College",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 203535,
+    "name": "Kenyon College",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 195526,
+    "name": "Skidmore College",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 160977,
+    "name": "Bates College",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 173258,
+    "name": "Carleton College",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 153384,
+    "name": "Grinnell College",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 237057,
+    "name": "Whitman College",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 229267,
+    "name": "Trinity University",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 150400,
+    "name": "DePauw University",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 146427,
+    "name": "Knox College",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 216524,
+    "name": "Ursinus College",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 209056,
+    "name": "Lewis & Clark College",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 210401,
+    "name": "Willamette University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 209825,
+    "name": "University of Portland",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 209551,
+    "name": "University of Oregon",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   }
+  ]
+ },
+ "P27": {
+  "recommended": [
+   {
+    "unitid": 152080,
+    "name": "University of Notre Dame",
+    "category": "reach",
+    "why": "Strong EE; meets full need (net ~$11K at this income); 1350 below range"
+   },
+   {
+    "unitid": 201645,
+    "name": "Case Western Reserve University",
+    "category": "reach",
+    "why": "Top EE/ECE; generous need aid (~$21K net) but 1350 below range"
+   },
+   {
+    "unitid": 243780,
+    "name": "Purdue University-Main Campus",
+    "category": "match",
+    "why": "In-state, top-10 ECE (~$9K net); entry via competitive First-Year Engineering"
+   },
+   {
+    "unitid": 152318,
+    "name": "Rose-Hulman Institute of Technology",
+    "category": "match",
+    "why": "Elite undergraduate EE; merit plus need may not reach $24K"
+   },
+   {
+    "unitid": 171128,
+    "name": "Michigan Technological University",
+    "category": "match",
+    "why": "Strong EE; OOS merit makes it affordable"
+   },
+   {
+    "unitid": 178411,
+    "name": "Missouri University of Science and Technology",
+    "category": "match",
+    "why": "EE-focused technical university; OOS merit; ~$13K net"
+   },
+   {
+    "unitid": 202480,
+    "name": "University of Dayton",
+    "category": "match",
+    "why": "Solid EE with co-op; merit brings it near budget"
+   },
+   {
+    "unitid": 151111,
+    "name": "Indiana University-Indianapolis",
+    "category": "likely",
+    "why": "In-state EE (Purdue engineering in Indianapolis); net ~$11K"
+   },
+   {
+    "unitid": 151102,
+    "name": "Purdue University Fort Wayne",
+    "category": "likely",
+    "why": "In-state ABET EE, low cost"
+   },
+   {
+    "unitid": 152600,
+    "name": "Valparaiso University",
+    "category": "likely",
+    "why": "ABET EE at a small college; merit common; ~$15K net"
+   },
+   {
+    "unitid": 152567,
+    "name": "Trine University",
+    "category": "likely",
+    "why": "Small engineering school, big merit; ~$19K net"
+   },
+   {
+    "unitid": 157085,
+    "name": "University of Kentucky",
+    "category": "likely",
+    "why": "EE; OOS merit for 1350 may land near budget"
+   }
+  ],
+  "rated": [
+   {
+    "unitid": 152080,
+    "name": "University of Notre Dame",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 201645,
+    "name": "Case Western Reserve University",
+    "category": "reach",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 243780,
+    "name": "Purdue University-Main Campus",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 152318,
+    "name": "Rose-Hulman Institute of Technology",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 171128,
+    "name": "Michigan Technological University",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 178411,
+    "name": "Missouri University of Science and Technology",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 202480,
+    "name": "University of Dayton",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 151111,
+    "name": "Indiana University-Indianapolis",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 151102,
+    "name": "Purdue University Fort Wayne",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 152600,
+    "name": "Valparaiso University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 152567,
+    "name": "Trine University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 157085,
+    "name": "University of Kentucky",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 145637,
+    "name": "University of Illinois Urbana-Champaign",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 170976,
+    "name": "University of Michigan-Ann Arbor",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 139755,
+    "name": "Georgia Institute of Technology-Main Campus",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 147767,
+    "name": "Northwestern University",
+    "category": "unrealistic",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 204796,
+    "name": "Ohio State University-Main Campus",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 201885,
+    "name": "University of Cincinnati-Main Campus",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 157289,
+    "name": "University of Louisville",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 204635,
+    "name": "Ohio Northern University",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 151351,
+    "name": "Indiana University-Bloomington",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 151324,
+    "name": "Indiana State University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 150534,
+    "name": "University of Evansville",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 169983,
+    "name": "Kettering University",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 143358,
+    "name": "Bradley University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 239318,
+    "name": "Milwaukee School of Engineering",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   }
+  ]
+ },
+ "P28": {
+  "recommended": [
+   {
+    "unitid": 236948,
+    "name": "University of Washington-Seattle Campus",
+    "category": "reach",
+    "why": "Strong education college; OOS cost high; 1050/3.3 below typical admits"
+   },
+   {
+    "unitid": 237011,
+    "name": "Western Washington University",
+    "category": "match",
+    "why": "Top teacher-prep program; WUE-eligible"
+   },
+   {
+    "unitid": 236939,
+    "name": "Washington State University",
+    "category": "match",
+    "why": "Large College of Education; WUE-eligible"
+   },
+   {
+    "unitid": 236230,
+    "name": "Pacific Lutheran University",
+    "category": "match",
+    "why": "Respected teacher education; private aid"
+   },
+   {
+    "unitid": 237066,
+    "name": "Whitworth University",
+    "category": "match",
+    "why": "Elementary education; merit common"
+   },
+   {
+    "unitid": 180461,
+    "name": "Montana State University",
+    "category": "match",
+    "why": "Elementary education; WUE pricing"
+   },
+   {
+    "unitid": 102553,
+    "name": "University of Alaska Anchorage",
+    "category": "likely",
+    "why": "In-state, home city, lowest price; elementary education; AK Performance Scholarship"
+   },
+   {
+    "unitid": 102632,
+    "name": "University of Alaska Southeast",
+    "category": "likely",
+    "why": "UA's designated teacher-education campus; low cost"
+   },
+   {
+    "unitid": 102614,
+    "name": "University of Alaska Fairbanks",
+    "category": "likely",
+    "why": "In-state elementary education; low cost"
+   },
+   {
+    "unitid": 127741,
+    "name": "University of Northern Colorado",
+    "category": "likely",
+    "why": "Historic teachers college; WUE pricing"
+   },
+   {
+    "unitid": 105330,
+    "name": "Northern Arizona University",
+    "category": "likely",
+    "why": "Large teacher-education program; WUE pricing"
+   },
+   {
+    "unitid": 142285,
+    "name": "University of Idaho",
+    "category": "likely",
+    "why": "Elementary education; WUE pricing"
+   }
+  ],
+  "rated": [
+   {
+    "unitid": 236948,
+    "name": "University of Washington-Seattle Campus",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 237011,
+    "name": "Western Washington University",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 236939,
+    "name": "Washington State University",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 236230,
+    "name": "Pacific Lutheran University",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 237066,
+    "name": "Whitworth University",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 180461,
+    "name": "Montana State University",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 102553,
+    "name": "University of Alaska Anchorage",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 102632,
+    "name": "University of Alaska Southeast",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 102614,
+    "name": "University of Alaska Fairbanks",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 127741,
+    "name": "University of Northern Colorado",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 105330,
+    "name": "Northern Arizona University",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 142285,
+    "name": "University of Idaho",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 240727,
+    "name": "University of Wyoming",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 142115,
+    "name": "Boise State University",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 180489,
+    "name": "The University of Montana",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 182290,
+    "name": "University of Nevada-Reno",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 235097,
+    "name": "Eastern Washington University",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 234827,
+    "name": "Central Washington University",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 210146,
+    "name": "Southern Oregon University",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 230782,
+    "name": "Weber State University",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 230728,
+    "name": "Utah State University",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 209542,
+    "name": "Oregon State University",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 104151,
+    "name": "Arizona State University Campus Immersion",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 126818,
+    "name": "Colorado State University-Fort Collins",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 180179,
+    "name": "Montana State University Billings",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 230038,
+    "name": "Brigham Young University",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 102669,
+    "name": "Alaska Pacific University",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   }
+  ]
+ },
+ "P29": {
+  "recommended": [
+   {
+    "unitid": 139658,
+    "name": "Emory University",
+    "category": "reach",
+    "why": "Strong pre-health advising and research; need aid at $110K may approach $30K"
+   },
+   {
+    "unitid": 195030,
+    "name": "University of Rochester",
+    "category": "reach",
+    "why": "Biology with medical-center access; aid uncertain vs budget"
+   },
+   {
+    "unitid": 201645,
+    "name": "Case Western Reserve University",
+    "category": "reach",
+    "why": "Pre-med powerhouse next to Cleveland Clinic; need + merit uncertain"
+   },
+   {
+    "unitid": 186380,
+    "name": "Rutgers University-New Brunswick",
+    "category": "match",
+    "why": "In-state flagship biology with large pre-health program; net ~$35K on campus"
+   },
+   {
+    "unitid": 187134,
+    "name": "The College of New Jersey",
+    "category": "match",
+    "why": "Selective in-state public with strong med-school placement; merit likely for 1390"
+   },
+   {
+    "unitid": 185828,
+    "name": "New Jersey Institute of Technology",
+    "category": "match",
+    "why": "Commutable from Newark; biology plus BS/MD pathways; net ~$27K"
+   },
+   {
+    "unitid": 165015,
+    "name": "Brandeis University",
+    "category": "match",
+    "why": "Biology and strong pre-health record; aid uncertain"
+   },
+   {
+    "unitid": 184782,
+    "name": "Rowan University",
+    "category": "likely",
+    "why": "Biology; two on-campus medical schools; merit for 1390"
+   },
+   {
+    "unitid": 186876,
+    "name": "Stockton University",
+    "category": "likely",
+    "why": "Biology with pre-health support; merit likely"
+   },
+   {
+    "unitid": 186201,
+    "name": "Ramapo College of New Jersey",
+    "category": "likely",
+    "why": "Biology at a small public; net ~$26K"
+   },
+   {
+    "unitid": 185590,
+    "name": "Montclair State University",
+    "category": "likely",
+    "why": "Biology; net ~$25.6K; commutable"
+   },
+   {
+    "unitid": 186399,
+    "name": "Rutgers University-Newark",
+    "category": "likely",
+    "why": "Commute from home to Rutgers biology; Honors Living-Learning Community"
+   }
+  ],
+  "rated": [
+   {
+    "unitid": 139658,
+    "name": "Emory University",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 195030,
+    "name": "University of Rochester",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 201645,
+    "name": "Case Western Reserve University",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 186380,
+    "name": "Rutgers University-New Brunswick",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 187134,
+    "name": "The College of New Jersey",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 185828,
+    "name": "New Jersey Institute of Technology",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 165015,
+    "name": "Brandeis University",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 184782,
+    "name": "Rowan University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 186876,
+    "name": "Stockton University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 186201,
+    "name": "Ramapo College of New Jersey",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 185590,
+    "name": "Montclair State University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 186399,
+    "name": "Rutgers University-Newark",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 186131,
+    "name": "Princeton University",
+    "category": "unrealistic",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 215062,
+    "name": "University of Pennsylvania",
+    "category": "unrealistic",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 162928,
+    "name": "Johns Hopkins University",
+    "category": "unrealistic",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 168148,
+    "name": "Tufts University",
+    "category": "unrealistic",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 167358,
+    "name": "Northeastern University",
+    "category": "unrealistic",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 164988,
+    "name": "Boston University",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 213543,
+    "name": "Lehigh University",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 216597,
+    "name": "Villanova University",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 186867,
+    "name": "Stevens Institute of Technology",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 191241,
+    "name": "Fordham University",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 196079,
+    "name": "Binghamton University",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 214777,
+    "name": "Pennsylvania State University-Main Campus",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 215293,
+    "name": "University of Pittsburgh-Pittsburgh Campus",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 130943,
+    "name": "University of Delaware",
+    "category": "likely",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 129020,
+    "name": "University of Connecticut",
+    "category": "match",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 186584,
+    "name": "Seton Hall University",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 184348,
+    "name": "Drew University",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 185262,
+    "name": "Kean University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 185572,
+    "name": "Monmouth University",
+    "category": "likely",
+    "affordable": "unknown",
+    "recommend": false
+   }
+  ]
+ },
+ "P30": {
+  "recommended": [
+   {
+    "unitid": 202523,
+    "name": "Denison University",
+    "category": "reach",
+    "why": "Small-town liberal arts with broad majors; generous merit; good ED candidate"
+   },
+   {
+    "unitid": 203535,
+    "name": "Kenyon College",
+    "category": "reach",
+    "why": "Rural Ohio liberal arts; COA ~$88K, merit uncertain"
+   },
+   {
+    "unitid": 145637,
+    "name": "University of Illinois Urbana-Champaign",
+    "category": "match",
+    "why": "In-state flagship; undecided entry via general studies; COA ~$34K"
+   },
+   {
+    "unitid": 174844,
+    "name": "St Olaf College",
+    "category": "match",
+    "why": "Small-town liberal arts; COA ~$72K"
+   },
+   {
+    "unitid": 150400,
+    "name": "DePauw University",
+    "category": "match",
+    "why": "Small-town liberal arts with big merit; COA ~$74K before merit"
+   },
+   {
+    "unitid": 156408,
+    "name": "Centre College",
+    "category": "match",
+    "why": "Small-town KY liberal arts with excellent outcomes; COA ~$68K"
+   },
+   {
+    "unitid": 243780,
+    "name": "Purdue University-Main Campus",
+    "category": "match",
+    "why": "Exploratory studies option; college town; OOS ~$44K"
+   },
+   {
+    "unitid": 145646,
+    "name": "Illinois Wesleyan University",
+    "category": "likely",
+    "why": "Small-town liberal arts near home; merit likely"
+   },
+   {
+    "unitid": 146427,
+    "name": "Knox College",
+    "category": "likely",
+    "why": "Galesburg liberal arts with broad majors; merit"
+   },
+   {
+    "unitid": 204024,
+    "name": "Miami University-Oxford",
+    "category": "likely",
+    "why": "Classic college town; strong undergrad focus; OOS ~$61K"
+   },
+   {
+    "unitid": 151351,
+    "name": "Indiana University-Bloomington",
+    "category": "likely",
+    "why": "College town, huge range of majors; merit for ACT 30"
+   },
+   {
+    "unitid": 178615,
+    "name": "Truman State University",
+    "category": "likely",
+    "why": "Small-town public liberal arts; low cost"
+   }
+  ],
+  "rated": [
+   {
+    "unitid": 202523,
+    "name": "Denison University",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 203535,
+    "name": "Kenyon College",
+    "category": "reach",
+    "affordable": "unknown",
+    "recommend": true
+   },
+   {
+    "unitid": 145637,
+    "name": "University of Illinois Urbana-Champaign",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 174844,
+    "name": "St Olaf College",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 150400,
+    "name": "DePauw University",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 156408,
+    "name": "Centre College",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 243780,
+    "name": "Purdue University-Main Campus",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 145646,
+    "name": "Illinois Wesleyan University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 146427,
+    "name": "Knox College",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 204024,
+    "name": "Miami University-Oxford",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 151351,
+    "name": "Indiana University-Bloomington",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 178615,
+    "name": "Truman State University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": true
+   },
+   {
+    "unitid": 152080,
+    "name": "University of Notre Dame",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 153384,
+    "name": "Grinnell College",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 173258,
+    "name": "Carleton College",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 190099,
+    "name": "Colgate University",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 191515,
+    "name": "Hamilton College",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 190415,
+    "name": "Cornell University",
+    "category": "reach",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 182670,
+    "name": "Dartmouth College",
+    "category": "unrealistic",
+    "affordable": "no",
+    "recommend": false
+   },
+   {
+    "unitid": 211291,
+    "name": "Bucknell University",
+    "category": "match",
+    "affordable": "unknown",
+    "recommend": false
+   },
+   {
+    "unitid": 221519,
+    "name": "The University of the South",
+    "category": "match",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 239017,
+    "name": "Lawrence University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 173647,
+    "name": "Gustavus Adolphus College",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 153834,
+    "name": "Luther College",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 238333,
+    "name": "Beloit College",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 143084,
+    "name": "Augustana College",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 143358,
+    "name": "Bradley University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 145813,
+    "name": "Illinois State University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 153658,
+    "name": "University of Iowa",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 153603,
+    "name": "Iowa State University",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 170301,
+    "name": "Hope College",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   },
+   {
+    "unitid": 150455,
+    "name": "Earlham College",
+    "category": "likely",
+    "affordable": "yes",
+    "recommend": false
+   }
+  ]
+ }
+}
