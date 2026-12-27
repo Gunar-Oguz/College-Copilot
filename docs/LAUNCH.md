@@ -178,13 +178,15 @@ Redirect URLs, the Stripe webhook URL, and the Google consent screen links.
   `PRODUCTION_DATABASE_URL` secret and run the workflow by hand with "Copy to production" ticked. See
   "Data refresh" in `docs/DATA_SOURCES.md`. Update `data/school_deadlines.csv` each admissions cycle.
 - **Security checks after deploy:**
-  - The pages send a Content-Security-Policy that allows scripts only from this site and jsDelivr (supabase-js) and
-    network calls only to this site and `SUPABASE_URL`. If you change `SUPABASE_URL`, redeploy so the policy follows.
-  - TODO: add Subresource Integrity to the supabase-js `<script>` tags (`chat`, `compare`, `landing`, `pricing`,
-    `school` pages). It couldn't be computed offline. On a machine with internet access run
-    `curl -s https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js | openssl dgst -sha384 -binary | openssl base64 -A`
-    and add `integrity="sha384-<output>"` next to `crossorigin="anonymous"` (or copy the file to `frontend/static/`
-    and drop jsDelivr from the policy in `backend/main.py`).
+  - The pages send a Content-Security-Policy that allows scripts only from this site (page scripts live in
+    `frontend/static/pages/`, no inline scripts, no `'unsafe-inline'` for scripts) and the pinned supabase-js folder on
+    jsDelivr, and network calls only to this site and `SUPABASE_URL`. If you change `SUPABASE_URL`, redeploy so the
+    policy follows. Every page loads supabase-js 2.49.4 as `dist/umd/supabase.js` (the file published on npm, not
+    jsDelivr's generated `supabase.min.js`, whose bytes may change) with
+    `integrity="sha384-rwykjmWNwVxboyFmvK9OXN0wj9hnMHA2aAHtits54DuACyCq0M2PrSNxhRb+hvXT"`, computed from the file
+    fetched from that exact URL on 2026-12-27 and matching jsDelivr's published SHA-256 for it. To upgrade supabase-js,
+    change the version in all 7 pages and in `SUPABASE_JS_SOURCE` (backend/main.py) and recompute:
+    `curl -s https://cdn.jsdelivr.net/npm/@supabase/supabase-js@<version>/dist/umd/supabase.js | openssl dgst -sha384 -binary | openssl base64 -A`.
   - Logs: the server logs never contain questions or IP addresses (access logs are off). Questions are kept only in
     the `query_logs` table for `/admin`.
   - Planner SQL runs as the `planner_ro` database role, created at startup, which can read only the college-data
@@ -194,3 +196,21 @@ Redirect URLs, the Stripe webhook URL, and the Google consent screen links.
   overrides), each with up to `DB_POOL_MAX` (4) database connections, so 12 in total, under the 15 that
   Supabase's session pooler allows. If the database passes ~400 MB,
   lower `PROGRAM_YEARS` to 2 when copying, or move to Supabase Pro.
+
+## Polish v4: production steps for the lead (not run by the agent)
+
+1. **School name search index** (search p50 27 ms -> 15 ms per query locally). The app also tries this at startup;
+   run it by hand on Supabase if the log says "School name search index is missing":
+   ```sql
+   CREATE EXTENSION IF NOT EXISTS pg_trgm;
+   CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_schools_name_norm_trgm ON schools
+       USING gin ((regexp_replace(lower(name), '[^a-z0-9]+', ' ', 'g')) gin_trgm_ops);
+   ANALYZE schools;
+   ```
+   (`CONCURRENTLY` must run outside a transaction; the next `copy_to_production.sh` also carries the index, since it
+   exists on the local `schools` table.)
+2. **Degrees awarded per college and major** (`program_awards`, 205,407 rows, ~28 MB, needed for "most computer
+   science graduates in Massachusetts"): already loaded locally with `cd backend && python load_program_awards.py`
+   (College Scorecard API key; it is also a step in `scripts/refresh_data.py`). Copy it with
+   `scripts/copy_to_production.sh` (new data tables are picked up automatically). Until then the live site answers
+   those questions "I don't know".
