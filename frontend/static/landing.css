@@ -201,6 +201,7 @@
 .price-btn { margin-top: auto; width: 100%; }
 .price-btn.coming-soon { background: var(--bg-sunken); color: var(--text-muted); border: 1px dashed var(--border-strong); box-shadow: none; cursor: default; }
 .price-fine { text-align: center; font-size: var(--fs-sm); color: var(--text-muted); margin-top: calc(var(--sp-3) * -1); }
+.pricing .price-sub { margin-top: calc(var(--sp-3) * -1); font-size: var(--fs-sm); color: var(--text-muted); }
 .pricing-more { margin-top: var(--sp-8); text-align: center; font-size: var(--fs-sm); color: var(--text-muted); }
 
 /* FAQ */

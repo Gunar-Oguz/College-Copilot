@@ -34,8 +34,20 @@ services:
         sync: false
       - key: STRIPE_WEBHOOK_SECRET
         sync: false
-      - key: STRIPE_PRICE_ID    # price_... of the Pro price; required in production (the app never creates live prices)
+      # Price ids (price_...) per plan, printed by scripts/stripe_setup.py (docs/PAYMENTS.md). The three below are
+      # required in production; the app never creates live prices. Old name STRIPE_PRICE_ID still works for Pro monthly.
+      - key: STRIPE_PRO_MONTHLY_PRICE_ID          # Pro $29.99/month
         sync: false
+      - key: STRIPE_PRO_YEARLY_PRICE_ID           # Pro $199/year
+        sync: false
+      - key: STRIPE_PROFESSIONAL_MONTHLY_PRICE_ID # Professional $99/month (the app adds the 14-day trial at checkout)
+        sync: false
+      - key: STRIPE_PROFESSIONAL_YEARLY_PRICE_ID  # optional, leave empty until the owner sets a yearly price (suggested $990)
+        sync: false
+      - key: STRIPE_PORTAL_CONFIGURATION_ID       # optional bpc_...: Customer Portal settings made by stripe_setup.py --portal
+        sync: false
+      - key: STRIPE_AUTOMATIC_TAX                 # "on" after Stripe Tax is set up in the Dashboard (adds tax at checkout)
+        value: "off"
       - key: SENTRY_DSN         # optional: error alerts by email (personal data scrubbed, backend/monitoring.py)
         sync: false
       - key: TURNSTILE_SITE_KEY     # optional: Cloudflare Turnstile bot check for signed-out questions (docs/LIMITS.md);
@@ -44,8 +56,6 @@ services:
         sync: false
       - key: SUPABASE_CAPTCHA       # "on" only after Supabase Auth's CAPTCHA (Turnstile) is turned on with the same secret
         value: "off"
-      - key: STRIPE_PROFESSIONAL_PRICE_IDS   # price_... ids (comma-separated) of the Professional prices ($99/month, yearly)
-        sync: false
       - key: ADMIN_TOKEN        # open /admin and paste this value into the sign-in form (never put it in a URL)
         generateValue: true
       - key: PROFILE_ENCRYPTION_KEY   # encrypts GPA, scores, income, budget in user_profiles (docs/SECURITY.md).

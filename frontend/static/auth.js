@@ -368,19 +368,62 @@ function isPro() {  // any paid plan (Pro or Professional) unlocks the Pro featu
   return plan.plan === "pro" || plan.plan === "professional";
 }
 
-// "$9/month", from the price /api/subscription reports (the amount checkout charges); "" until it loads.
+// "$29.99", "$199": whole dollars without cents.
+function formatMoney(cents, currency = "usd") {
+  const amount = cents / 100;
+  return amount.toLocaleString("en-US", { style: "currency", currency: (currency || "usd").toUpperCase(),
+    minimumFractionDigits: Number.isInteger(amount) ? 0 : 2, maximumFractionDigits: 2 });
+}
+
+// A plan's price for "month" or "year" from /api/subscription (the amounts checkout charges), or null.
+function planPrice(planName, interval) {
+  const price = plan.prices?.[planName]?.[interval];
+  if (price && price.amount_cents != null) return price;
+  if (planName === "pro" && interval === "month" && plan.pro_price?.amount_cents != null) return plan.pro_price;
+  return null;
+}
+
+// "$29.99/month" (for buttons), from the price /api/subscription reports; "" until it loads.
 function proPriceText() {
-  const price = plan.pro_price;
-  if (!price || price.amount_cents == null) return "";
-  const amount = price.amount_cents / 100;
-  const text = amount.toLocaleString("en-US", { style: "currency", currency: (price.currency || "usd").toUpperCase(),
-    minimumFractionDigits: Number.isInteger(amount) ? 0 : 2 });
-  return `${text}/${price.interval || "month"}`;
+  const month = planPrice("pro", "month");
+  return month ? `${formatMoney(month.amount_cents, month.currency)}/month` : "";
+}
+
+// "$29.99/month or $199/year", for sentences.
+function proPricesText() {
+  const month = planPrice("pro", "month");
+  const year = planPrice("pro", "year");
+  const parts = [month, year].filter(Boolean).map(p => `${formatMoney(p.amount_cents, p.currency)}/${p.interval}`);
+  return parts.join(" or ");
 }
 
 function proCtaText() {
-  const price = proPriceText();
-  return price ? `See Pro for ${price} →` : "See what Pro includes →";
+  const month = planPrice("pro", "month");
+  return month ? `See Pro from ${formatMoney(month.amount_cents, month.currency)}/month →` : "See what Pro includes →";
+}
+
+function formatPlanDay(value) {
+  return value ? new Date(value).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" }) : "";
+}
+
+// One plain line about the subscription for the account menu and the pricing page ("" on Free).
+function billingStatusText() {
+  const label = (plan.plan === "professional" || plan.subscribed_plan === "professional") ? "Professional" : "Pro";
+  if (plan.status === "past_due") {
+    return isPro() ? `Your last ${label} payment didn't go through. Update your card in Manage billing to keep ${label}.`
+      : `Your ${label} payment didn't go through, so you're on Free. Update your card in Manage billing.`;
+  }
+  if (plan.status === "unpaid") return "Your last payment couldn't be collected, so you're on Free. Update your card in Manage billing.";
+  if (!isPro()) return "";
+  const every = plan.interval === "year" ? "Billed yearly" : plan.interval === "month" ? "Billed monthly" : "";
+  if (plan.status === "trialing" && plan.trial_end) {
+    return `Free trial until ${formatPlanDay(plan.trial_end)}.${plan.cancel_at_period_end ? " It won't renew." : " Your card is charged after that unless you cancel."}`;
+  }
+  if (plan.cancel_at_period_end) return `${label} ends on ${formatPlanDay(plan.current_period_end)}. Renew any time in Manage billing.`;
+  const renews = plan.current_period_end ? formatPlanDay(plan.current_period_end) : "";
+  if (every && renews) return `${every}, renews on ${renews}.`;
+  if (renews) return `Renews on ${renews}.`;
+  return every ? `${every}.` : "";
 }
 
 // What each plan includes, from /api/subscription (null = unlimited).
@@ -399,13 +442,14 @@ function applyPlanValues() {
       if (value !== undefined) el.textContent = value == null ? "Unlimited" : String(value);
     });
   }
-  const price = plan.pro_price;
-  if (price && price.amount_cents != null) {
-    const amount = price.amount_cents / 100;
-    const text = amount.toLocaleString("en-US", { style: "currency", currency: (price.currency || "usd").toUpperCase(),
-      minimumFractionDigits: Number.isInteger(amount) ? 0 : 2 });
-    document.querySelectorAll("[data-pro-price]").forEach(el => { el.textContent = text; });
-  }
+  // data-price="pro.month": the live amount of that plan and interval (landing page and pricing page).
+  document.querySelectorAll("[data-price]").forEach(el => {
+    const [name, interval] = el.dataset.price.split(".");
+    const price = planPrice(name, interval);
+    if (price) el.textContent = formatMoney(price.amount_cents, price.currency);
+  });
+  const price = planPrice("pro", "month");
+  if (price) document.querySelectorAll("[data-pro-price]").forEach(el => { el.textContent = formatMoney(price.amount_cents, price.currency); });
 }
 
 function renderUpgradeList() {
@@ -476,7 +520,9 @@ function syncUpgradeDialog() {
 function showUpgrade(message) {
   document.getElementById("upgrade-reason").textContent =
     (message || "Get more questions and every tool for building your college list.")
-    + (proComingSoon() ? " Pro isn't available yet; everything on the Free plan keeps working." : "");
+    + (proPricesText() && !proComingSoon() ? ` Pro is ${proPricesText()}.` : "")
+    + (proComingSoon() ? " Pro isn't available yet; everything on the Free plan keeps working."
+      : plan.can_purchase === false ? " Paid plans are bought by a parent or guardian, with their own account." : "");
   renderUpgradeList();
   syncUpgradeDialog();
   showDialog(document.getElementById("upgrade-dialog"));
@@ -538,10 +584,22 @@ function updatePlanUI() {
   const avatar = document.getElementById("avatar-btn");
   if (avatar) avatar.classList.toggle("pro", isPro());
   const badge = document.getElementById("menu-plan");
-  if (badge) badge.innerHTML = isPro()
-    ? `<span class="pro-badge">PRO</span> ${plan.plan === "professional" ? "Professional" : "Pro"} plan` : "Free plan";
+  if (badge) {
+    const every = isPro() && plan.interval ? ` · ${plan.interval === "year" ? "yearly" : "monthly"}` : "";
+    const trial = isPro() && plan.status === "trialing" ? " · trial" : "";
+    badge.innerHTML = isPro()
+      ? `<span class="pro-badge">PRO</span> ${plan.plan === "professional" ? "Professional" : "Pro"} plan${every}${trial}` : "Free plan";
+  }
+  const status = document.getElementById("menu-billing-status");
+  if (status) {
+    status.textContent = billingStatusText();
+    status.hidden = !status.textContent;
+    status.classList.toggle("warn", ["past_due", "unpaid"].includes(plan.status));
+  }
   const billing = document.getElementById("menu-billing");
-  if (billing) billing.textContent = isPro() ? "Manage billing" : "Upgrade to Pro";
+  if (billing) billing.textContent = plan.has_billing ? "Manage billing" : "See plans and pricing";
+  const plans = document.getElementById("menu-plans");
+  if (plans) plans.hidden = !plan.has_billing;
 }
 
 function setAuthMode(mode) {
@@ -621,8 +679,13 @@ function ensureAccountMenu(box) {
       <div class="user-menu" id="user-menu" role="menu" hidden>
         <div class="user-menu-name" id="user-menu-name"></div>
         <div class="user-menu-email" id="user-menu-email"></div>
-        <div class="user-menu-plan" id="menu-plan">Free plan</div>
-        <button type="button" role="menuitem" id="menu-billing">Upgrade to Pro</button>
+        <div class="user-menu-billing" aria-label="Billing">
+          <div class="user-menu-label">Billing</div>
+          <div class="user-menu-plan" id="menu-plan">Free plan</div>
+          <p class="user-menu-status" id="menu-billing-status" hidden></p>
+        </div>
+        <button type="button" role="menuitem" id="menu-billing">See plans and pricing</button>
+        <a role="menuitem" class="user-menu-link" id="menu-plans" href="/pricing" hidden>Compare plans</a>
         <button type="button" role="menuitem" id="menu-sign-out">Sign out</button>
         <button type="button" role="menuitem" id="menu-delete">Delete my account</button>
       </div>
@@ -638,7 +701,7 @@ function ensureAccountMenu(box) {
   document.getElementById("menu-delete").addEventListener("click", () => { openDeleteAccount(); setOpen(false); });
   document.getElementById("menu-billing").addEventListener("click", () => {
     setOpen(false);
-    if (isPro()) openBillingPortal();
+    if (plan.has_billing) openBillingPortal();  // card, invoices, switch plan or period, cancel (Stripe portal)
     else location.href = "/pricing";
   });
   updatePlanUI();

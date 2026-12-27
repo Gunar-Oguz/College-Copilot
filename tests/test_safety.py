@@ -480,7 +480,8 @@ def test_pages_have_consent_deletion_and_review_safety():
     assert "age_confirmed_at" in auth_js and "age_group" in auth_js and "updateUser" in auth_js
     assert "Delete my account" in auth_js and '"/me/account", { method: "DELETE" }' in auth_js
     pricing = (frontend / "pricing.html").read_text()
-    assert "I'm 18 or older, or I have my parent's or guardian's permission" in pricing
+    # Paid plans are adults-only (checked on the server from the sign-up age answer); minors are told to ask a parent.
+    assert "Ask a parent or guardian" in pricing and "data-minor-note" in pricing
     school = (frontend / "school.html").read_text()
     assert "Reviews are public. Don't include names, contact details or anything personal." in school
     assert "/report" in school and "Thanks, we'll review it" in school
