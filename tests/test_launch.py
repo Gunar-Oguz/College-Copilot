@@ -145,7 +145,7 @@ def test_shared_footer_offers_a_support_email_only_when_one_is_set(client, monke
     footer = client.get("/compare").text.split('class="site-footer"')[1].split("</footer>")[0]
     assert 'href="mailto:help@example.org"' in footer and "support@collegecopilot.com" not in footer
     monkeypatch.delenv("SUPPORT_EMAIL")
-    assert 'const SUPPORT_EMAIL = "";' in client.get("/pricing").text
+    assert '<meta name="support-email" content="">' in client.get("/pricing").text
 
 
 def test_health_and_home_answer_head_requests(client, monkeypatch):

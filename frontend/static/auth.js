@@ -4,6 +4,13 @@
  * Pages can define window.onAuthChanged(event) to react to sign-in and sign-out.
  */
 
+// Teens never see Upgrade buttons (see guardUpgrades): these words, as on the pricing page and checkout, instead.
+const GUARDIAN_TEXT = "Ask a parent or guardian";
+const GUARDIAN_TITLE = "Paid plans are bought by a parent or guardian, with their own account.";
+// Upgrade links and buttons anywhere on a page (header, limit messages, locked features, compare, lists).
+const UPGRADE_SELECTOR = '#upgrade-btn, .upgrade-cta:not([data-auth]), .locked-feature a[href="/pricing"], '
+  + 'a[data-upgrade], button[data-action="upgrade"], #pro-cta';
+
 document.body.insertAdjacentHTML("beforeend", `
   <dialog class="auth" id="auth-dialog" aria-labelledby="auth-title" aria-describedby="auth-reason">
     <div class="auth-body">
@@ -355,6 +362,7 @@ async function api(path, options = {}) {
     const detail = typeof data.detail === "object" && data.detail ? data.detail : { message: data.detail };
     const err = new Error(detail.message || "Something went wrong");
     err.upgrade = Boolean(detail.upgrade);
+    err.status = res.status;  // callers show a kind note instead of a raw server message for 5xx
     err.field = detail.field || null;  // the form field a validation message is about (workspace forms)
     throw err;
   }
@@ -507,11 +515,12 @@ function setUpgradeCta(link, normalText) {
 // While payments are off the dialog says so in its title and offers the plan comparison instead of checkout.
 function syncUpgradeDialog() {
   const soon = proComingSoon();
+  const minor = isMinorAccount();
   const title = document.getElementById("upgrade-title-text");
-  if (title) title.textContent = soon ? "Pro is coming soon" : "Upgrade to Pro";
+  if (title) title.textContent = minor ? "Pro is for adults" : soon ? "Pro is coming soon" : "Upgrade to Pro";
   const cta = document.getElementById("upgrade-cta");
   setUpgradeCta(cta, proCtaText());
-  if (cta) cta.hidden = soon;
+  if (cta) cta.hidden = soon || minor;
   const compare = document.getElementById("upgrade-compare");
   if (compare) compare.hidden = !soon;
   const later = document.getElementById("upgrade-later");
@@ -521,9 +530,9 @@ function syncUpgradeDialog() {
 function showUpgrade(message) {
   document.getElementById("upgrade-reason").textContent =
     (message || "Get more questions and every tool for building your college list.")
-    + (proPricesText() && !proComingSoon() ? ` Pro is ${proPricesText()}.` : "")
+    + (proPricesText() && !proComingSoon() && !isMinorAccount() ? ` Pro is ${proPricesText()}.` : "")
     + (proComingSoon() ? " Pro isn't available yet; everything on the Free plan keeps working."
-      : plan.can_purchase === false ? " Paid plans are bought by a parent or guardian, with their own account." : "");
+      : plan.can_purchase === false ? ` ${GUARDIAN_TEXT}: ${GUARDIAN_TITLE.charAt(0).toLowerCase()}${GUARDIAN_TITLE.slice(1)}` : "");
   renderUpgradeList();
   syncUpgradeDialog();
   showDialog(document.getElementById("upgrade-dialog"));
@@ -567,6 +576,37 @@ function updateWorkspaceTab() {
   if (tab) tab.hidden = !(plan.workspace?.allowed || location.pathname === "/workspace");
 }
 
+// Teens (the server's can_purchase false, which also covers an account that once answered "13-17") never see an
+// Upgrade button: the same words as the pricing page and checkout, "Ask a parent or guardian", stand in its place.
+function isMinorAccount() {
+  return Boolean(session) && plan.can_purchase === false && !isPro();
+}
+
+function guardUpgrades(root = document) {
+  if (!isMinorAccount() || !root.querySelectorAll) return;
+  const found = [...(root.matches?.(UPGRADE_SELECTOR) ? [root] : []), ...root.querySelectorAll(UPGRADE_SELECTOR)];
+  for (const el of found) {
+    if (el.id === "upgrade-btn") { el.hidden = true; continue; }  // no room in the header: just no button
+    if (el.closest("#upgrade-dialog")) continue;  // the dialog has its own minor wording (syncUpgradeDialog)
+    const note = document.createElement("span");
+    note.className = "guardian-note";
+    note.textContent = GUARDIAN_TEXT;
+    note.title = GUARDIAN_TITLE;
+    el.replaceWith(note);
+  }
+}
+
+let upgradeObserver = null;
+function watchUpgrades() {
+  guardUpgrades();
+  if (upgradeObserver || !isMinorAccount() || typeof MutationObserver === "undefined") return;
+  // Answers, limit messages and locked sections are drawn after the plan loads: check what each one adds.
+  upgradeObserver = new MutationObserver(records => {
+    for (const record of records) record.addedNodes.forEach(node => { if (node.nodeType === 1) guardUpgrades(node); });
+  });
+  upgradeObserver.observe(document.body, { childList: true, subtree: true });
+}
+
 function updatePlanUI() {
   updateWorkspaceTab();
   document.body.classList.toggle("is-pro", isPro());
@@ -578,7 +618,8 @@ function updatePlanUI() {
       `<a class="header-btn upgrade-btn" id="upgrade-btn" href="/pricing" aria-label="Upgrade to Pro"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/></svg><span class="btn-label">Upgrade</span></a>`);
   }
   const upgrade = document.getElementById("upgrade-btn");
-  if (upgrade) upgrade.hidden = isPro();
+  if (upgrade) upgrade.hidden = isPro() || isMinorAccount();
+  watchUpgrades();
   syncUpgradeDialog();
   renderUpgradeList();
   applyPlanValues();

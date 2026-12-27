@@ -27,6 +27,7 @@ import psycopg2
 from psycopg2.extras import RealDictCursor
 
 import federal_oversight
+from clock import eastern_today
 import field_crypto
 import list_health
 import school_list
@@ -193,7 +194,7 @@ def _deadlines(ids: list[int]) -> dict[int, list[dict]]:
 
 def build(payload: dict, today: date | None = None) -> dict:
     """Everything the report page shows, from data only (no AI)."""
-    today = today or date.today()
+    today = today or eastern_today()
     ids = payload["school_ids"]
     profile = {k: payload.get(k) for k in ("family_income", "budget", "home_state", "sat", "act")}
     schools = school_list.schools_for_ids(ids, profile)

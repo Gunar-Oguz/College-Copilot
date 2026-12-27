@@ -14,18 +14,7 @@
   <meta name="description" content="College answers you can check. Ask about 6,273 U.S. colleges in plain English: cost at your income, admissions, outcomes, deadlines and financial health, with the official source and year on every number. No ads. No college pays us.">
   <meta property="og:title" content="CollegeCopilot · College answers you can check">
   <meta property="og:description" content="Every college number with its official source and year attached. No ads. No college pays us. We never sell student data.">
-  <script>
-    // Signed-in visitors (or ones just back from Google / an email link) go straight to the chat.
-    (function () {
-      try {
-        var params = new URLSearchParams(location.search);
-        var signedIn = Object.keys(localStorage).some(function (key) {
-          return /^sb-.+-auth-token$/.test(key) && localStorage.getItem(key);
-        });
-        if (signedIn || params.has("code")) location.replace("/chat" + location.search + location.hash);
-      } catch (e) { /* storage blocked: show the landing page */ }
-    })();
-  </script>
+  <script src="/static/pages/landing-1.js"></script>
   <link rel="stylesheet" href="/static/common.css">
   <link rel="stylesheet" href="/static/landing.css">
 </head>
@@ -537,43 +526,9 @@
 
   <!--#include site-footer-->
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js" integrity="sha384-rwykjmWNwVxboyFmvK9OXN0wj9hnMHA2aAHtits54DuACyCq0M2PrSNxhRb+hvXT" crossorigin="anonymous"></script>
   <script src="/static/human-check.js"></script>
   <script src="/static/auth.js"></script>
-  <script>
-    // Sign-up buttons open the sign-up form; without sign-in configured, go straight to the chat.
-    const authLoaded = initAuth();
-    document.querySelectorAll("[data-signup]").forEach(button => button.addEventListener("click", async () => {
-      await authLoaded;
-      if (authReady) openAuth("signup", "Create a free account to save schools, keep notes and build school lists.");
-      else location.href = "/chat";
-    }));
-
-    // An empty question box opens the chat instead of sending nothing.
-    document.querySelector(".hero-ask").addEventListener("submit", event => {
-      const box = document.getElementById("hero-q");
-      if (!box.value.trim()) { event.preventDefault(); location.href = "/chat"; }
-    });
-
-    // Payments turned off: the Pro card says "coming soon" instead of linking to checkout.
-    window.onPlanChanged = () => {
-      setUpgradeCta(document.getElementById("pro-cta"), proPriceText() ? `Upgrade to Pro - ${proPriceText()}` : "Upgrade to Pro");
-      document.getElementById("pro-fine").textContent = proComingSoon()
-        ? "Paid plans open soon. Everything on Free works today."
-        : "Cancel anytime. Secure payment by Stripe.";
-    };
-
-    // Anyone who signs in here continues to the chat.
-    window.onAuthChanged = () => { if (session) location.replace("/chat"); };
-
-    // Live counts from the database (the page ships with the latest known values).
-    fetch("/api/stats").then(r => (r.ok ? r.json() : null)).then(stats => {
-      if (!stats) return;
-      const set = (el, value) => { if (value) el.textContent = Number(value).toLocaleString("en-US"); };
-      document.querySelectorAll("[data-stat]").forEach(el => set(el, stats[el.dataset.stat]));
-      set(document.getElementById("stat-ranked"), stats.ranked);
-      set(document.getElementById("stat-deadlines"), stats.deadlines);
-    }).catch(() => {});
-  </script>
+  <script src="/static/pages/landing-2.js"></script>
 </body>
 </html>

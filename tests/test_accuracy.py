@@ -8,7 +8,6 @@ Run from the repo root:
 """
 
 from datetime import date, timedelta
-from pathlib import Path
 from types import SimpleNamespace
 
 import psycopg2
@@ -21,6 +20,7 @@ import pro_features
 import school_profile
 from planner import Answer, build_prompt
 from presentation import build_blocks, column_meta, format_value, mark_deadlines, unsupported_numbers
+from pages import page_source  # noqa: E402
 
 TODAY = date(2026, 12, 25)
 UCLA = {"id": 110662, "name": "University of California-Los Angeles", "admission_rate": 0.0897,
@@ -274,7 +274,7 @@ def test_best_value_requires_a_real_net_price():
 # ---------- 5, 8. Page text ----------
 
 def page(name):
-    return (Path(__file__).resolve().parents[1] / "frontend" / name).read_text(encoding="utf-8")
+    return page_source(name)
 
 
 def test_score_explanation_and_landing_wording():

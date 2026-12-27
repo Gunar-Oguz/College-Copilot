@@ -26,6 +26,8 @@ import site_feedback
 import user_data
 from conftest import UCLA, UW_MADISON, UW_SEATTLE, build_tiny_db
 from database import get_db_connection
+from clock import eastern_today  # noqa: E402
+from pages import page_source  # noqa: E402
 
 CONFIRMED = {"age_confirmed_at": "2026-12-01T00:00:00Z", "age_group": "13_17"}
 
@@ -185,7 +187,7 @@ def test_counts_are_aggregates_kept_in_memory_until_flushed(monkeypatch):
     analytics.count("list_built", "/lists")
     analytics.count("made_up_event", "/lists")  # ignored
     analytics.count("page_view", "/school/123")  # not a group: stored without a page
-    today = date.today()
+    today = eastern_today()  # the same Eastern day the limits use
     assert analytics.pending() == {(today, "page_view", "/lists"): 2, (today, "list_built", "/lists"): 1,
                                    (today, "page_view", ""): 1}
     summary = analytics.summary(days=3)
@@ -212,7 +214,7 @@ def test_flush_adds_to_the_daily_table(monkeypatch):
     analytics.count("feedback_sent", "/terms")
     analytics.flush()
     assert sql("SELECT count FROM daily_metrics WHERE event = 'feedback_sent' AND page = '/terms' "
-               "AND day = CURRENT_DATE") == [(3,)]
+               f"AND day = '{eastern_today().isoformat()}'") == [(3,)]  # the Eastern day, not the server's
     columns = {r[0] for r in sql("SELECT column_name FROM information_schema.columns WHERE table_name = 'daily_metrics'")}  # noqa: E501
     assert columns == {"day", "event", "page", "count"}  # nothing personal
     sql("DELETE FROM daily_metrics WHERE event = 'feedback_sent' AND page = '/terms'")
@@ -617,7 +619,7 @@ def test_every_page_offers_feedback():
     root = Path(__file__).resolve().parents[1] / "frontend"
     footer = (root / "partials" / "site-footer.html").read_text()
     assert "data-feedback" in footer and "/static/product.js" in footer
-    chat = (root / "chat.html").read_text()
+    chat = page_source("chat.html")
     assert "data-feedback" in chat and "/static/product.js" in chat and "decidePrompt" in chat
     for page in ("landing.html", "lists.html", "compare.html", "pricing.html", "privacy.html", "terms.html",
                  "school.html", "404.html", "report.html"):

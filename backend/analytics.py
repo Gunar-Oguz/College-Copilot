@@ -17,6 +17,7 @@ import time
 from collections import Counter
 from datetime import date, timedelta
 
+from clock import eastern_today
 from database import execute_sql, get_db_connection
 
 logger = logging.getLogger(__name__)
@@ -79,7 +80,7 @@ def count(event: str, page: str = "") -> None:
         return
     page = page if page in PAGE_GROUPS else ""
     with _lock:
-        _pending[(date.today(), event, page)] += 1
+        _pending[(eastern_today(), event, page)] += 1
         due = time.monotonic() - _last_flush["at"] >= FLUSH_EVERY_SEC
     if due:
         threading.Thread(target=flush, daemon=True, name="analytics-flush").start()
@@ -123,7 +124,7 @@ def summary(days: int = 14) -> dict:
 
     Includes counts this process hasn't saved yet, so the numbers are current.
     """
-    since = date.today() - timedelta(days=days - 1)
+    since = eastern_today() - timedelta(days=days - 1)
     try:
         rows = execute_sql("SELECT day, event, page, count FROM daily_metrics WHERE day >= %s", (since,))
     except Exception as e:  # noqa: BLE001

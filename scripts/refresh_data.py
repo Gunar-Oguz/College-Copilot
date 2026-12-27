@@ -76,6 +76,8 @@ STEPS: tuple[Step, ...] = (
     Step("load_careers", ("load_careers.py",), "BLS wages and projections, O*NET, CIP-to-SOC crosswalk"),
     Step("load_census", ("load_census.py",), "Census ACS demographics per campus ZIP (~400 MB download)"),
     Step("load_designations", ("load_designations.py",), "AACSB, Phi Beta Kappa, CTCL, QuestBridge, Posse lists"),
+    Step("load_program_awards", ("load_program_awards.py",),
+         "College Scorecard / IPEDS degrees awarded per college and field of study (needs the Scorecard API key)"),
     Step("load_pseo", ("load_pseo.py",), "Census PSEO graduate earnings by degree and field (~14 MB download)"),
     Step("load_fsa_oversight", ("load_fsa_oversight.py",), "FSA Heightened Cash Monitoring and composite scores"),
     Step("load_closed_schools", ("load_closed_schools.py",), "FSA cumulative closed school list"),

@@ -22,11 +22,10 @@ import os
 import threading
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
-from zoneinfo import ZoneInfo
-
+from clock import EASTERN, eastern_today
 from database import execute_sql, get_db_connection
 
-EASTERN = ZoneInfo("America/New_York")  # daily limits reset at midnight Eastern (needs tzdata on slim images)
+# Daily limits reset at midnight Eastern (EASTERN lives in clock.py, shared with every date comparison).
 
 
 def _env_int(name: str, default: int) -> int:
@@ -129,7 +128,7 @@ def ensure_plan_tables() -> None:
 
 def usage_day(now: datetime | None = None) -> date:
     """Today in U.S. Eastern time: daily limits and site-wide pools reset at midnight Eastern."""
-    return (now or datetime.now(timezone.utc)).astimezone(EASTERN).date()
+    return eastern_today(now)
 
 
 utc_today = usage_day  # old name, kept for callers outside this module

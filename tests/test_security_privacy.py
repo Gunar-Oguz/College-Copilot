@@ -27,6 +27,7 @@ import school_list
 import user_data
 from database import get_db_connection
 from test_school_list import list_db, list_db_file  # noqa: F401 (fixtures)
+from pages import page_source  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 KEY = "k" * 40
@@ -413,7 +414,7 @@ def test_sign_up_asks_age_first_and_stores_no_birth_date():
     assert 'value="under_13"' in form and 'value="13_17"' in form and 'value="18_plus"' in form
     assert 'type="date"' not in auth_js and "birth_date" not in auth_js and "birthdate" not in auth_js.lower()
     assert "cc-age-blocked" in auth_js and "removeUnderageAccount" in auth_js
-    assert "age_check" in auth_js and "age_check" in (ROOT / "frontend" / "lists.html").read_text()
+    assert "age_check" in auth_js and "age_check" in page_source("lists.html")
 
 
 def test_privacy_policy_names_every_service_and_makes_no_legal_claims():

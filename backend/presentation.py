@@ -5,6 +5,8 @@ Every number shown is formatted here from the rows, never written by the model.
 
 import re
 from datetime import date
+
+from clock import eastern_today
 from decimal import ROUND_HALF_UP, Decimal
 
 HIDDEN_COLUMNS = {"id", "school_id", "unitid", "role", "year", "latitude", "longitude", "carnegie_class", "highest_degree",  # noqa: E501
@@ -385,8 +387,8 @@ def _deadline_date(row: dict) -> str:
 
 
 def today() -> date:
-    """The current date (a function so tests can fix it)."""
-    return date.today()
+    """Today in U.S. Eastern time, the same day the question limits use (a function so tests can fix it)."""
+    return eastern_today()
 
 
 def deadline_passed(day) -> bool:

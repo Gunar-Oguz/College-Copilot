@@ -134,14 +134,19 @@ def _supabase_origin() -> str:
     return match.group(0) if match else "https://*.supabase.co"
 
 
-# The pages use inline scripts and styles, and load supabase-js from jsDelivr (see docs/LAUNCH.md).
+# Scripts come only from this site (frontend/static, page scripts in static/pages/) and the pinned supabase-js file
+# on jsDelivr, which every page loads with a Subresource Integrity hash. No inline scripts, so no 'unsafe-inline' for
+# scripts (an injected <script> or onclick= can't run). Styles still allow inline style attributes.
 # Stripe Checkout and Google sign-in are full-page redirects, so they need no entries here.
 # Cloudflare Turnstile (bot check) needs its one origin in script-src and frame-src, only when it is configured.
+SUPABASE_JS_SOURCE = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/"  # the pinned version's folder only
+
+
 def content_security_policy(turnstile: bool = False) -> str:
     extra = f" {bot_check.TURNSTILE_ORIGIN}" if turnstile else ""
     return "; ".join([
         "default-src 'self'",
-        f"script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net{extra}",
+        f"script-src 'self' {SUPABASE_JS_SOURCE}{extra}",
         "style-src 'self' 'unsafe-inline'",
         "img-src 'self' data: https://upload.wikimedia.org https://thumb.wikimedia.org https://*.googleusercontent.com",
         f"connect-src 'self' {_supabase_origin()}",
@@ -1251,8 +1256,12 @@ def my_fit(unitid: int, authorization: str | None = Header(default=None)):
                 stats: dict = {}
                 try:
                     facts["summary"] = pro_features.fit_summary(facts, _get_client(), stats)
-                except anthropic.APIError as e:
+                except Exception as e:  # noqa: BLE001 - the checks below are still worth showing
+                    # Any AI failure (API error, timeout, missing key, an unexpected reply) gets a kind note,
+                    # never an error page: the checks come from data, not from the AI.
                     logger.error("Fit summary failed: %s", type(e).__name__)
+                    facts["summary"] = pro_features.FIT_SUMMARY_FALLBACK
+                    facts["summary_fallback"] = True
                 ai_costs.record(user_id, plans.plan_name(user_id),
                                 ai_costs.cost_usd(stats.get("usage"), stats.get("model")), question=False)
     facts["profile_complete"] = any(profile.get(k) for k in ("sat", "act", "family_income", "intended_major"))
