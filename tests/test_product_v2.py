@@ -605,6 +605,7 @@ def test_report_endpoints_end_to_end(report_db, monkeypatch):
 def test_deleting_the_account_deletes_its_reports(report_db):
     user_a, _ = report_db
     created = family_report.create(user_a, {"school_ids": [UCLA]})
+    accounts.ensure_account_tables()
     accounts.delete_app_data(user_a)
     assert family_report.find(created["token"]) is None
 

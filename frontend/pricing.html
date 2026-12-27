@@ -8,7 +8,7 @@
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#f7f5f0" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0c151c" media="(prefers-color-scheme: dark)">
-  <meta name="description" content="CollegeCopilot is free to start. Pro adds unlimited AI questions, a deadline calendar, fit analysis and more.">
+  <meta name="description" content="CollegeCopilot is free to start. Pro adds up to 60 AI questions a day, a deadline calendar, fit analysis and more.">
   <meta property="og:image" content="/static/og-image.png">
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary_large_image">
@@ -80,7 +80,7 @@
             <div class="price-amount"><b data-pro-price>$9</b><span>/ month</span></div>
             <p class="price-soon" id="pro-price-note" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span>Planned price. You can't be charged until payments open.</span></p>
             <ul class="price-list">
-              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span><b>Unlimited</b> AI questions</span></li>
+              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Up to <b><span data-plan-value="pro.daily_questions">60</span></b> AI questions a day (<span data-plan-value="pro.monthly_questions">800</span> a month)</span></li>
               <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Save unlimited schools</span></li>
               <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Compare up to <span data-plan-value="pro.compare_schools">10</span> schools side by side</span></li>
               <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>School lists with up to <span data-plan-value="pro.school_list_per_category">10</span> per group</span></li>
@@ -115,7 +115,7 @@
             <table class="data-table plan-table">
               <thead><tr><th scope="col">Feature</th><th scope="col">Free</th><th scope="col" class="pro-col">Pro</th></tr></thead>
               <tbody>
-                <tr><th scope="row">AI questions</th><td><span data-plan-value="free.daily_questions">10</span> per day</td><td class="pro-col">Unlimited</td></tr>
+                <tr><th scope="row">AI questions</th><td><span data-plan-value="free.daily_questions">10</span> per day, <span data-plan-value="free.monthly_questions">150</span> per month</td><td class="pro-col"><span data-plan-value="pro.daily_questions">60</span> per day, <span data-plan-value="pro.monthly_questions">800</span> per month</td></tr>
                 <tr><th scope="row">School search and profiles</th><td><span class="mark yes"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="sr-only">Included</span></td><td class="pro-col"><span class="mark yes"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="sr-only">Included</span></td></tr>
                 <tr><th scope="row">Reach, match and safety lists</th><td><span data-plan-value="free.school_list_per_category">2</span> per group</td><td class="pro-col">Up to <span data-plan-value="pro.school_list_per_category">10</span> per group</td></tr>
                 <tr><th scope="row">Saved schools</th><td><span data-plan-value="free.saved_schools">3</span></td><td class="pro-col">Unlimited</td></tr>
@@ -185,6 +185,7 @@
   <!--#include site-footer-->
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
+  <script src="/static/human-check.js"></script>
   <script src="/static/auth.js"></script>
   <script>
     const params = new URLSearchParams(location.search);
@@ -297,7 +298,7 @@
       updatePlanUI();
       if (isPro()) {
         banner.className = "callout success";
-        banner.textContent = "Payment confirmed. Welcome to Pro: unlimited questions and every Pro tool are now unlocked.";
+        banner.textContent = "Payment confirmed. Welcome to Pro: more questions and every Pro tool are now unlocked.";
       } else {
         const link = document.createElement("a");
         link.href = `mailto:${SUPPORT_EMAIL}`;

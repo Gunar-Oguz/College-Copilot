@@ -269,6 +269,20 @@ def _period(subscription, field: str = "current_period_end") -> datetime | None:
     return datetime.fromtimestamp(value, tz=timezone.utc).replace(tzinfo=None) if value else None
 
 
+def paid_plan_for(subscription: dict) -> str:
+    """'professional' when the subscription's price is a Professional price, else 'pro'.
+
+    A Professional price is one listed in STRIPE_PROFESSIONAL_PRICE_IDS (comma-separated price_... ids) or one whose
+    lookup key starts with collegecopilot_professional (docs/finance/PRICING_AND_AI_ACCESS.md section 5.1)."""
+    professional_ids = {p.strip() for p in os.getenv("STRIPE_PROFESSIONAL_PRICE_IDS", "").split(",") if p.strip()}
+    for item in (subscription.get("items") or {}).get("data") or []:
+        price = item.get("price") or {}
+        if price.get("id") in professional_ids or str(price.get("lookup_key") or "").startswith(
+                "collegecopilot_professional"):
+            return "professional"
+    return "pro"
+
+
 def _store_subscription(subscription, user_id: str | None = None) -> None:
     subscription = _plain(subscription)
     customer_id = subscription.get("customer")
@@ -280,7 +294,7 @@ def _store_subscription(subscription, user_id: str | None = None) -> None:
     plans.save_subscription(
         user_id, customer_id, subscription["id"], subscription["status"],
         _period(subscription), bool(subscription.get("cancel_at_period_end")),
-        _period(subscription, "current_period_start"),
+        _period(subscription, "current_period_start"), paid_plan_for(subscription),
     )
 
 

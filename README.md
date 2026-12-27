@@ -410,18 +410,20 @@ is robust to outliers, unlike min-max scaling; open-admission schools count as a
 
 ### Plans and payments (Stripe)
 
-| | Free | Pro ($9/month) |
+| | Free | Pro |
 |---|---|---|
-| AI questions | 10 per day (reset at midnight UTC) | Unlimited, answered first when busy |
+| AI questions | 10 per day, 150 per month (visitors 3 per day) | 60 per day, 800 per month, answered first when busy (Professional: 200 / 2,000) |
 | Saved schools | 3 | Unlimited |
 | Compare | 3 schools | 10 schools |
 | Reviews | Latest 2 per school | All |
 | Reach / match / safety school list | 2 schools per group | 5 per group (up to 10) |
 | Deadline calendar (.ics), CSV export, application checklists, "Why this school?" fit analysis | Locked | Included |
 
-- `plans.py`: `user_plans` (plan, Stripe ids, status, period end), `usage_tracking` (questions per user or
-  per signed-out visitor's hashed IP per UTC day; the limit check and increment are one atomic statement),
-  and the priority queue for AI requests (`AI_CONCURRENCY`, default 4; Pro first).
+- `plans.py`: `user_plans` (plan `pro` or `professional`, Stripe ids, status, period end), `usage_tracking` /
+  `usage_monthly` (questions per user or per signed-out visitor's hashed IP per Eastern day and calendar month; each
+  limit check and increment is one atomic statement), limit messages, and the priority queue for AI requests
+  (`AI_CONCURRENCY`, default 4; paid plans first). Limits, burst limits, the spend hard stop, the answer cache, the
+  cost dashboard and bot protection: **[docs/LIMITS.md](docs/LIMITS.md)**.
 - `billing.py`: Stripe Checkout (subscription), Customer Portal, cancel at period end, and webhooks
   (`POST /api/webhook`, signature and live/test mode verified, each event processed once; an event that
   fails answers 500 and is processed again when Stripe retries). Events only trigger a sync: the
@@ -511,13 +513,19 @@ Production settings (all optional locally):
 | `PROFILE_RETENTION_DAYS` / `INACTIVE_ACCOUNT_DAYS` | Retention: delete student profiles after 365 days, and all saved data after 730 days, without a sign-in (defaults match the privacy policy) |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server only, used for one call: deleting the user's own sign-in on "Delete my account" (`accounts.py`). See [docs/SECURITY.md](docs/SECURITY.md) |
 | `CLIENT_IP_HEADER` | Header the host's edge proxy sets with the visitor IP (`cf-connecting-ip` on Render) |
-| `FREE_QUESTIONS_DAILY_CAP` | **The budget dial**: free AI questions per day for all visitors together (launch default 100, about $30/month at most; 0 = no cap). Defined in `backend/plans.py` |
-| `ANON_QUESTIONS_DAILY_CAP` | Of those, questions from signed-out visitors together per day (default 10; past it they're asked to sign in free; 0 = no cap) |
-| `FREE_DAILY_QUESTIONS` | Free questions per person per day (default 10) |
+| `FREE_QUESTIONS_DAILY_CAP` | **The budget dial**: free AI questions per Eastern day for Free accounts and visitors together (launch default 150; 0 = no cap). Defined in `backend/plans.py` |
+| `ANON_QUESTIONS_DAILY_CAP` | Of those, questions from signed-out visitors together per day (default 40; past it they're asked to sign in free; 0 = no cap) |
+| `VISITOR_DAILY_QUESTIONS`, `FREE_DAILY_QUESTIONS`, `FREE_MONTHLY_QUESTIONS`, `PRO_DAILY_QUESTIONS`, `PRO_MONTHLY_QUESTIONS`, `PROFESSIONAL_DAILY_QUESTIONS`, `PROFESSIONAL_MONTHLY_QUESTIONS` | AI questions per plan (defaults 3; 10 and 150; 60 and 800; 200 and 2,000). See [docs/LIMITS.md](docs/LIMITS.md) |
+| `AI_BURST_PER_MINUTE` / `AI_BURST_PER_MINUTE_IP` | AI questions per minute per account and visitor IP (default 6) / per IP for signed-in traffic (default 30) |
+| `AI_SPEND_DAILY_LIMIT_USD` | Global hard stop: new AI answers pause for everyone when today's estimated spend reaches it (default 15; 0 = off) |
+| `AI_MONTHLY_BUDGET_USD` / `AI_BUDGET_WARN_PCT` | /admin cost dashboard warns at this percent (80) of the monthly budget (150) |
+| `ANSWER_CACHE` / `ANSWER_CACHE_TTL_SEC` | Reuse checked answers to common public questions for the day (on; 86400). Cached answers don't count toward limits |
+| `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | Optional Cloudflare Turnstile bot check for signed-out questions; `SUPABASE_CAPTCHA=on` adds it to sign-up (with Supabase's CAPTCHA setting). `HUMAN_PASS_HOURS` (12) |
+| `STRIPE_PROFESSIONAL_PRICE_IDS` | Comma-separated Stripe price ids that make a subscription Professional |
 | `FEEDBACK_SECRET` | Signs the vote token `/ask` returns, which `/feedback` requires (falls back to `USAGE_SALT`) |
 | `RATE_LIMIT_PER_MINUTE` | Requests per IP per minute to `/ask`, `/feedback`, school, search, compare and review writes (default 20; search gets 3x; 0 = off) |
 | `SUPPORT_EMAIL` | Contact address shown on the Terms and Privacy pages |
-| `SENTRY_DSN` | Error alerts |
+| `SENTRY_DSN` / `SENTRY_ENVIRONMENT` | Optional error alerts; personal data scrubbed (`backend/monitoring.py`) |
 | `DB_POOL_SIZE` | Database connections kept open for reuse, per worker (default 8; 4 in `render.yaml`) |
 | `DB_POOL_MAX` | Database connections open at once per worker; more requests wait (default 10; 4 in `render.yaml`). Keep workers x this under the database's limit |
 | `DB_POOL_TIMEOUT` | Seconds a request waits for a database connection (default 10) |
@@ -529,7 +537,8 @@ Production settings (all optional locally):
 Security and privacy design, threat model and what still needs a human: **[docs/SECURITY.md](docs/SECURITY.md)**.
 
 Also in production: security headers, `/robots.txt`, `/sitemap.xml` (every ranked school page),
-per-school page titles and descriptions, a 404 page, and `/health` answering 503 when the database is down.
+per-school page titles and descriptions, a 404 page, `/health` answering 503 when the database is down, and
+`/health/deep` for uptime monitors (database, planner role, Redis; no details leaked).
 
 ---
 

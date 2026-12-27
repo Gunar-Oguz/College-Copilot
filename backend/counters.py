@@ -102,6 +102,13 @@ class RedisStore:
     def clear(self) -> None:
         self._fallback.clear()
 
+    def ping(self) -> bool:
+        """True when Redis answers (for /health/deep)."""
+        try:
+            return bool(self._redis.ping())
+        except Exception:
+            return False
+
 
 _store: CounterStore | None = None
 _store_lock = threading.Lock()

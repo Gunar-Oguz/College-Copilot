@@ -22,8 +22,10 @@ and what still needs a person.
 | Supabase service-role key | Leak = full project access | Read in exactly one function (`accounts._service_role_key`), used for one call (see below); never sent to browsers; `/config` refuses to publish a service-role/`sb_secret_` key placed in `SUPABASE_ANON_KEY` |
 | Database | SQL injection via the AI planner | `validate_select` (single SELECT, blocklist of schemas/functions/app tables), read-only transaction, 5 s timeout, 500-row cap, and the `planner_ro` role that can only read college-data tables. School-list SQL is fully parameterised (the price column comes from a fixed list) |
 | Payments | Forged/replayed webhooks, double charges | Stripe signature check, live/test mode check, event-id claim table for idempotency (released if processing fails so Stripe retries), state re-read from Stripe; idempotency keys on customer and checkout creation; errors return "Webhook rejected" without details |
-| Availability / cost | Abuse of AI and endpoints | Per-IP rate limits (Redis when set), daily per-user and site-wide AI caps, Pro priority queue |
-| Logs / error reports | Leaking personal data | Uvicorn access logs off; questions only in `query_logs` without user id (90 days); Sentry scrubs body, cookies, query string, auth headers, no local variables |
+| Availability / cost | Abuse of AI and endpoints; bots; one scripted paid account | Per-IP rate limits and per-account/per-IP AI burst limits (Redis when set); daily and monthly AI limits for every plan including paid; site-wide free pools; a global daily AI spend hard stop (`AI_SPEND_DAILY_LIMIT_USD`); Cloudflare Turnstile for signed-out questions when keys are set (server-side verification, signed pass bound to the hashed IP); paid priority queue (docs/LIMITS.md) |
+| Logs / error reports | Leaking personal data | Uvicorn access logs off; questions only in `query_logs` without user id (90 days), with AI tokens and cost; Sentry (`monitoring.py`) drops body, cookies, query string, user, breadcrumbs, extra data and local variables, keeps only harmless headers, and scrubs emails/phones/addresses/SSNs from messages |
+| Personal details typed in chat | A student's name, email, phone, address or birth date reaching the AI or logs | Removed in code before the AI call and before logging (`personal_details.py`); chances questions get a list-builder pointer without calling the AI |
+| Answer cache | One person's answer shown to another | Only stand-alone questions with no first-person/family words or identifiers; `/ask` never uses profiles; key is a hash (no question text stored) |
 | Browser | XSS, clickjacking | CSP (`default-src 'self'`, scripts from self + jsDelivr), `frame-ancestors 'none'`, nosniff, COOP same-origin, HSTS on https; CORS limited to `APP_URL`, methods GET/POST/PUT/DELETE, headers Authorization/Content-Type |
 
 ## Which code needs the Supabase service-role key
@@ -70,6 +72,9 @@ Run daily by `accounts.run_cleanup()` (on when `APP_URL` is set, or `RETENTION_C
 | Shared family reports (`shared_reports`: token hash, owner id, school ids/groups, encrypted income/budget/state) | until the link expires (30 days), the owner turns it off, or the account is deleted; only the SHA-256 of the link token is stored |
 | Usage counts (`daily_metrics`: day, event, page group, count) | 2 years; aggregate counts only, no user, IP or question text |
 | Daily AI limits (`usage_tracking`) | 2 days; rate-limit counters about 1 minute |
+| Monthly AI limits (`usage_monthly`: account id or hashed visitor key, month, count) | about 70 days; deleted with the account |
+| AI cost ledger (`ai_usage_daily`: day, account id or hashed visitor key, plan, answers, cost; no question text) | 90 days; deleted with the account |
+| Answer cache (`answer_cache`: hashed key, public answer) | until it expires (24 hours at most); no personal data |
 | Review reports | 1 year |
 | Everything for an account | removed on "Delete my account" (app rows, `user_activity`, Stripe customer, Supabase sign-in) |
 | Backups | manual dumps: delete after 30 days (docs/LAUNCH.md) |
@@ -77,7 +82,10 @@ Run daily by `accounts.run_cleanup()` (on when `APP_URL` is set, or `RETENTION_C
 Not automatic: deleting the Supabase sign-in (email) of long-inactive accounts. Decide with legal review whether to
 add it (it needs the service-role key).
 
-All three new tables (`site_feedback`, `shared_reports`, `daily_metrics`) are app tables: listed in
+The limits tables (`usage_monthly`, `ai_usage_daily`, `answer_cache`) are app tables too, listed in
+`database.APP_TABLES` and in the copy script's exclusions.
+
+All three product-v2 tables (`site_feedback`, `shared_reports`, `daily_metrics`) are app tables: listed in
 `database.APP_TABLES`, unreadable by the planner role and `validate_select`, locked from Supabase's public API, and
 never copied by `scripts/copy_to_production.sh`. The release-v2 data tables (`cds_admissions`, `cds_aid`,
 `pseo_earnings`, `heightened_cash_monitoring`, `financial_responsibility_scores`, `closed_schools`,
@@ -97,4 +105,13 @@ never copied by `scripts/copy_to_production.sh`. The release-v2 data tables (`cd
 
 `PROFILE_ENCRYPTION_KEY` (required at launch), `PROFILE_ENCRYPTION_OLD_KEYS`, `ADMIN_TOKEN`, `SUPABASE_SERVICE_ROLE_KEY`
 (server only), `USAGE_SALT`, `FEEDBACK_SECRET`, `STRIPE_WEBHOOK_SECRET`, `CLIENT_IP_HEADER`, `PROFILE_RETENTION_DAYS`,
-`INACTIVE_ACCOUNT_DAYS`, `RETENTION_CLEANUP`.
+`INACTIVE_ACCOUNT_DAYS`, `RETENTION_CLEANUP`, `TURNSTILE_SECRET_KEY` (server only), `TURNSTILE_SITE_KEY` (public),
+`SUPABASE_CAPTCHA`, `HUMAN_PASS_HOURS`, `SENTRY_DSN`, `AI_SPEND_DAILY_LIMIT_USD`.
+
+## CSP and third parties added on branch reliability-limits
+
+- Cloudflare Turnstile: `https://challenges.cloudflare.com` in `script-src` and `frame-src`, only when both Turnstile
+  keys are set. The widget runs on visitors' first question (and sign-up when `SUPABASE_CAPTCHA=on`). Cloudflare sees the
+  visitor's IP and browser signals for the check; the privacy policy should name Cloudflare as a processor before it is
+  turned on (lawyer review item).
+- Sentry: server-side only (no browser script, no CSP change).

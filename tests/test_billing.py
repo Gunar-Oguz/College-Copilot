@@ -55,6 +55,7 @@ def _cleanup():
     with get_db_connection() as conn, conn.cursor() as cursor:
         cursor.execute("DELETE FROM user_plans WHERE user_id LIKE 'test-bill-%'")
         cursor.execute("DELETE FROM usage_tracking WHERE user_id LIKE 'test-bill-%' OR user_id LIKE 'pytest:%'")
+        cursor.execute("DELETE FROM usage_monthly WHERE user_id LIKE 'test-bill-%' OR user_id LIKE 'pytest:%'")
         cursor.execute("DELETE FROM stripe_events WHERE id LIKE 'evt_test_%'")
         cursor.execute("DELETE FROM query_logs WHERE question LIKE '[billing-test]%'")
         for uid in ("test-bill-free", "test-bill-pro"):
@@ -76,7 +77,7 @@ def client(monkeypatch):
         age = {"age_confirmed_at": "2026-12-01T00:00:00Z", "age_group": "18_plus"}  # answered the age question
         return {"user_metadata": age, **USERS[token]}
 
-    def fake_answer(question, history=None):
+    def fake_answer(question, history=None, summary_stats=None):
         return main.AskResponse(question=question, kind="result", response="ok"), [], "SELECT 1"
 
     monkeypatch.setattr(user_data, "get_user", fake_get_user)
@@ -107,19 +108,36 @@ def test_daily_limit_is_atomic():
     execute_sql_write("DELETE FROM usage_tracking WHERE user_id = %s", (key,))
 
 
-def test_signed_out_and_free_users_hit_the_daily_limit(client):
-    for i in range(plans.FREE_DAILY_QUESTIONS):
+def test_signed_out_visitors_hit_the_visitor_limit(client):
+    for i in range(plans.VISITOR_DAILY_QUESTIONS):
         assert client.post("/ask", json={"question": f"[billing-test] q{i}"}).json()["kind"] == "result"
     blocked = client.post("/ask", json={"question": "[billing-test] one more"}).json()
-    assert blocked["kind"] == "limit" and "Upgrade to Pro" in blocked["response"]
-    assert blocked["usage"] == {"used": 10, "limit": 10, "plan": "free", "signed_in": False}
+    assert blocked["kind"] == "limit" and "Create a free account" in blocked["response"]
+    usage = blocked["usage"]
+    assert (usage["used"], usage["limit"], usage["plan"], usage["signed_in"]) == (3, 3, "visitor", False)
+    assert usage["reason"] == "daily" and usage["upgrade"] == "signup" and usage["resets_at"]
 
 
-def test_pro_has_no_daily_limit(client):
-    for i in range(plans.FREE_DAILY_QUESTIONS + 2):
+def test_free_users_hit_the_daily_limit(client):
+    for i in range(plans.FREE_DAILY_QUESTIONS):
+        data = client.post("/ask", json={"question": f"[billing-test] f{i}"}, headers=auth("tok-free")).json()
+        assert data["kind"] == "result"
+    assert data["usage"]["month_used"] == plans.FREE_DAILY_QUESTIONS and data["usage"]["month_limit"] == 150
+    blocked = client.post("/ask", json={"question": "[billing-test] f more"}, headers=auth("tok-free")).json()
+    assert blocked["kind"] == "limit" and "today's 10 free questions" in blocked["response"]
+    assert "midnight Eastern" in blocked["response"] and blocked["usage"]["upgrade"] == "pro"
+    assert plans.questions_this_month("test-bill-free") == plans.FREE_DAILY_QUESTIONS  # the refused one isn't kept
+
+
+def test_pro_counts_toward_its_own_fair_use_limit(client, monkeypatch):
+    monkeypatch.setitem(plans.QUESTION_LIMITS, "pro", {"daily": 3, "monthly": 800})
+    for i in range(3):
         data = client.post("/ask", json={"question": f"[billing-test] pro {i}"}, headers=auth("tok-pro")).json()
         assert data["kind"] == "result"
-    assert data["usage"]["limit"] is None and data["usage"]["plan"] == "pro"
+    assert data["usage"]["limit"] == 3 and data["usage"]["plan"] == "pro"
+    blocked = client.post("/ask", json={"question": "[billing-test] pro more"}, headers=auth("tok-pro")).json()
+    assert blocked["kind"] == "limit" and "fair-use limit of 3 questions" in blocked["response"]
+    assert "upgrade" not in blocked["usage"]
 
 
 def test_subscription_endpoint(client):
@@ -131,7 +149,10 @@ def test_subscription_endpoint(client):
     assert signed_out["signed_in"] is False
     # The upgrade screens read both plans and the price from here instead of hard-coding them.
     assert signed_out["plans"]["free"]["daily_questions"] == plans.FREE_DAILY_QUESTIONS
-    assert signed_out["plans"]["pro"]["daily_questions"] is None
+    pro_plan = signed_out["plans"]["pro"]
+    assert pro_plan["daily_questions"] == 60 and pro_plan["monthly_questions"] == 800
+    assert signed_out["plans"]["professional"]["daily_questions"] == 200
+    assert signed_out["limits"]["daily_questions"] == 3  # visitors see the visitor allowance
     assert signed_out["plans"]["free"]["school_list_per_category"] == plans.FREE_LIST_PER_CATEGORY
     assert signed_out["pro_price"] == {"amount_cents": billing.PRICE_CENTS, "currency": "usd", "interval": "month"}
 
@@ -541,7 +562,7 @@ def test_csv_export_and_injection_guard(client):
 
 
 def test_fit_analysis(client, monkeypatch):
-    monkeypatch.setattr(pro_features, "fit_summary", lambda facts, c: "Summary.")
+    monkeypatch.setattr(pro_features, "fit_summary", lambda facts, c, stats=None: "Summary.")
     client.put("/me/profile", json={"sat": 1500, "family_income": 60000, "budget": 20000,
                                     "intended_major": "Computer Science", "home_state": "ca"}, headers=auth("tok-pro"))
     fit = client.get(f"/me/fit/{MIT}", headers=auth("tok-pro")).json()

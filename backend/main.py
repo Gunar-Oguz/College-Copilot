@@ -1,6 +1,7 @@
 import hashlib
 import hmac
 import html
+import json
 import logging
 import os
 import re
@@ -26,15 +27,20 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 import accounts
 import admin_auth
 import admin_page
+import ai_costs
 import analytics
+import answer_cache
 import app_logs
 import billing
+import bot_check
 import counters
 import family_report
 import federal_oversight  # noqa: F401 (used by school_profile; imported here so tests can patch it)
 import field_crypto
 import list_health
 import moderation
+import monitoring
+import personal_details
 import photos
 import plans
 import pro_features
@@ -52,8 +58,9 @@ from answering import (  # noqa: F401 (re-exported: tests and evals use main.<na
     memory_of,
     vague_response,
 )
+from claude_models import default_model
 from database import ensure_planner_role, execute_sql, get_latest_year, restrict_public_api, startup_lock
-from guardrails import SUPPORT_MESSAGE, VAGUE_MESSAGE, is_crisis, is_vague  # noqa: F401
+from guardrails import QUICK_REPLIES, SUPPORT_MESSAGE, VAGUE_MESSAGE, is_crisis, is_vague, schools_named_in  # noqa: F401
 from school_profile import compare_schools, school_basics, school_profile, search_schools
 
 logging.basicConfig(level=logging.INFO)
@@ -67,24 +74,9 @@ load_dotenv(BASE_DIR / ".env")
 load_dotenv(ROOT_DIR / ".env")
 
 
-def scrub_sentry_event(event: dict, _hint=None) -> dict:
-    """Error reports carry the code location only: no request body, cookies, query string or sign-in token."""
-    request = event.get("request")
-    if isinstance(request, dict):
-        for key in ("data", "cookies", "query_string", "env"):
-            request.pop(key, None)
-        headers = request.get("headers")
-        if isinstance(headers, dict):
-            request["headers"] = {k: v for k, v in headers.items() if k.lower() not in ("authorization", "cookie")}
-    return event
-
-
-if os.getenv("SENTRY_DSN"):  # optional error alerts (Sentry's free plan is enough)
-    import sentry_sdk
-
-    sentry_sdk.init(dsn=os.environ["SENTRY_DSN"], send_default_pii=False, traces_sample_rate=0.0,
-                    include_local_variables=False, max_request_body_size="never", before_send=scrub_sentry_event,
-                    environment=os.getenv("SENTRY_ENVIRONMENT", "production"))
+# Optional error alerts (Sentry's free plan is enough): SENTRY_DSN on, personal data scrubbed (backend/monitoring.py).
+scrub_sentry_event = monitoring.scrub_event
+monitoring.init_sentry()
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -99,6 +91,8 @@ async def lifespan(_app: FastAPI):
             site_feedback.ensure_tables()
             analytics.ensure_tables()
             family_report.ensure_tables()
+            ai_costs.ensure_tables()
+            answer_cache.ensure_tables()
             restrict_public_api()
         except psycopg2.Error as e:
             logger.error("Could not create user or log tables: %s", e)
@@ -136,17 +130,24 @@ def _supabase_origin() -> str:
 
 # The pages use inline scripts and styles, and load supabase-js from jsDelivr (see docs/LAUNCH.md).
 # Stripe Checkout and Google sign-in are full-page redirects, so they need no entries here.
-CONTENT_SECURITY_POLICY = "; ".join([
-    "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
-    "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: https://upload.wikimedia.org https://thumb.wikimedia.org https://*.googleusercontent.com",
-    f"connect-src 'self' {_supabase_origin()}",
-    "frame-ancestors 'none'",
-    "base-uri 'none'",
-    "form-action 'self'",
-    "object-src 'none'",
-])
+# Cloudflare Turnstile (bot check) needs its one origin in script-src and frame-src, only when it is configured.
+def content_security_policy(turnstile: bool = False) -> str:
+    extra = f" {bot_check.TURNSTILE_ORIGIN}" if turnstile else ""
+    return "; ".join([
+        "default-src 'self'",
+        f"script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net{extra}",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data: https://upload.wikimedia.org https://thumb.wikimedia.org https://*.googleusercontent.com",
+        f"connect-src 'self' {_supabase_origin()}",
+        *([f"frame-src{extra}"] if turnstile else []),
+        "frame-ancestors 'none'",
+        "base-uri 'none'",
+        "form-action 'self'",
+        "object-src 'none'",
+    ])
+
+
+CONTENT_SECURITY_POLICY = content_security_policy(bot_check.enabled())
 
 SECURITY_HEADERS = {
     "Content-Security-Policy": CONTENT_SECURITY_POLICY,
@@ -235,6 +236,10 @@ class Turn(BaseModel):
     answer: str = Field(max_length=800)  # the "memory" text returned with that answer
 
 
+class HumanCheckRequest(BaseModel):
+    token: str = Field(max_length=2048)
+
+
 class AskRequest(BaseModel):
     question: str = Field(max_length=500)
     history: list[Turn] = Field(default=[], max_length=10)  # this chat's earlier turns, oldest first
@@ -254,27 +259,50 @@ def health():
     return {"status": "healthy", "schools_in_database": total}
 
 
-def _log(question: str, sql: str | None, answer: str, started: float, kind: str) -> int | None:
-    """Log a question; logging problems never break the answer."""
+@app.api_route("/health/deep", methods=["GET", "HEAD"])
+def health_deep(http: Request):
+    """For uptime monitors: database, the planner's read-only role and Redis (when REDIS_URL is set).
+
+    Answers only "ok" / "failed" / "off" per check: no error text, versions, counts or host names."""
+    _rate_limit(http, "health")
+    checks: dict[str, str] = {}
     try:
-        return app_logs.log_query(question, sql, answer, round((time.monotonic() - started) * 1000), kind)
+        execute_sql("SELECT 1 AS ok")
+        checks["database"] = "ok"
+    except Exception as e:
+        logger.error("Deep health: database failed: %s", type(e).__name__)
+        checks["database"] = "failed"
+    if checks["database"] == "ok":
+        try:  # the role every AI question runs as (SET ROLE planner_ro + SELECT on the college data)
+            from database import backend, planner_role_ready, run_readonly_query
+            ready = planner_role_ready() if backend() == "postgres" else True
+            run_readonly_query("SELECT id FROM schools LIMIT 1", max_rows=1)
+            checks["planner_role"] = "ok" if ready else "failed"
+        except Exception as e:
+            logger.error("Deep health: planner role failed: %s", type(e).__name__)
+            checks["planner_role"] = "failed"
+    else:
+        checks["planner_role"] = "failed"
+    store = counters.get_store()
+    checks["redis"] = ("ok" if store.ping() else "failed") if hasattr(store, "ping") else "off"
+    healthy = all(v in ("ok", "off") for v in checks.values())
+    body = {"status": "healthy" if healthy else "unhealthy", "checks": checks}
+    return Response(json.dumps(body), status_code=200 if healthy else 503, media_type="application/json",
+                    headers={"Cache-Control": "no-store"})
+
+
+def _log(question: str, sql: str | None, answer: str, started: float, kind: str, ai: dict | None = None) -> int | None:
+    """Log a question (with its AI tokens and cost when it used the AI); logging problems never break the answer."""
+    try:
+        return app_logs.log_query(question, sql, answer, round((time.monotonic() - started) * 1000), kind, ai)
     except psycopg2.Error as e:
         logger.error("Could not log query: %s", e)
         return None
 
 
-LIMIT_MESSAGE = (
-    "You've used your {limit} free questions for today. They reset at midnight UTC. "
-    "Upgrade to Pro for unlimited questions."
-)
-ANON_BUSY_MESSAGE = (
-    "Lots of visitors are asking questions today, so questions without an account are paused until "
-    "midnight UTC. Sign in free to keep asking."
-)
-BUSY_MESSAGE = (
-    "CollegeCopilot has answered all the free questions it can for today. Free questions come back at "
-    "midnight UTC. Pro members can keep asking."
-)
+def _env_int(name: str, default: int) -> int:
+    value = os.getenv(name, "").strip()
+    return int(value) if value.lstrip("-").isdigit() else default
 
 
 def _optional_user_id(authorization: str | None) -> str | None:
@@ -317,14 +345,61 @@ def _client_ip(http: Request) -> str | None:
     return forwarded.split(",")[0].strip() if forwarded else (http.client.host if http.client else None)
 
 
+# AI questions per minute: per account (default 6) and per IP address (6 for visitors, 30 when signed in, since a
+# whole school can share one address). Counted in Redis when REDIS_URL is set. 0 turns a limit off.
+def _ai_burst_ok(http: Request, user_id: str | None) -> bool:
+    per_account = _env_int("AI_BURST_PER_MINUTE", 6)
+    per_ip = _env_int("AI_BURST_PER_MINUTE_IP", 30) if user_id else per_account
+    ok_ip = per_ip <= 0 or rate_limiter.allow(f"ai-burst:ip:{_ip_key(http)}", per_ip)
+    ok_user = per_account <= 0 or not user_id or rate_limiter.allow(f"ai-burst:user:{user_id}", per_account)
+    return ok_ip and ok_user
+
+
+def _usage(plan: str, signed_in: bool, used: int, month_used: int | None = None) -> dict:
+    limits = plans.question_limits(plan)
+    return {"used": used, "limit": limits["daily"], "month_used": month_used, "month_limit": limits["monthly"],
+            "plan": plan, "signed_in": signed_in, "resets_at": plans.next_daily_reset().isoformat()}
+
+
+# usage.reason the chat page reads: its own limit ("daily"/"monthly") or something site-wide ("busy", "burst",
+# "paused"), which isn't about anything the person did.
+_REASON_SHOWN = {"anon_pool": "busy", "free_pool": "busy"}
+
+
+def _limit_response(question: str, reason: str, plan: str, usage: dict, started: float) -> AskResponse:
+    message = plans.limit_message(reason, plan, support_email=os.getenv("SUPPORT_EMAIL") or None)
+    usage["reason"] = _REASON_SHOWN.get(reason, reason)
+    if reason in ("daily", "monthly") and plan in ("visitor", "free"):
+        usage["upgrade"] = "signup" if plan == "visitor" else "pro"
+    response = AskResponse(question=question, kind="limit", response=message, usage=usage)
+    return _with_log(response, _log(question, None, message, started, "limit", {"plan": plan}))
+
+
+def _personal_list_response(question: str, removed: bool) -> AskResponse:
+    """Questions about one student's chances: point to the list builder, with factual questions they can ask."""
+    names = []
+    try:
+        names = [s["name"] for s in school_basics(schools_named_in(question)[:2])]
+    except Exception as e:  # suggestions are a nicety; never fail the reply
+        logger.info("No school suggestions: %s", type(e).__name__)
+    suggestions = [q for name in names for q in (
+        f"What SAT and ACT scores do admitted students at {name} have?", f"What is the acceptance rate at {name}?")]
+    suggestions = suggestions[:3] or ["Which colleges in Ohio are test-optional?",
+                                      "Compare acceptance rates at UCLA and UC Berkeley"]
+    text = personal_details.LIST_BUILDER_MESSAGE + (" " + personal_details.REMOVED_NOTE if removed else "")
+    return AskResponse(question=question, kind="clarify", response=text, link=personal_details.LIST_BUILDER_LINK,
+                       quick_replies=[{"label": s, "question": s} for s in suggestions])
+
+
 @app.post("/ask", response_model=AskResponse)
-def ask(request: AskRequest, http: Request, authorization: str | None = Header(default=None)):
+def ask(request: AskRequest, http: Request, authorization: str | None = Header(default=None),
+        x_human_pass: str | None = Header(default=None)):
     _rate_limit(http, "ask")
     question = request.question.strip()
     if not question:
         raise HTTPException(status_code=400, detail="Question cannot be empty")
 
-    # Questions are not written to the server log (they go to query_logs, kept 90 days).
+    # Questions are not written to the server log (they go to query_logs, scrubbed, kept 90 days).
     started = time.monotonic()
     if is_vague(question):  # answered without the AI, so it doesn't count toward the daily limit
         response = _with_log(vague_response(question), _log(question, None, VAGUE_MESSAGE, started, "clarify"))
@@ -333,51 +408,122 @@ def ask(request: AskRequest, http: Request, authorization: str | None = Header(d
     if is_crisis(question):  # crisis resources, without the AI or the daily limit; the text isn't stored
         _log("[support message]", None, "[support message]", started, "support")
         return AskResponse(question=question, kind="support", response=SUPPORT_MESSAGE)
+
+    # Personal details (names, emails, phones, addresses, birth dates) never reach the AI or the logs.
+    cleaned, removed = personal_details.remove_identifiers(question)
+    if personal_details.asks_for_personal_list(cleaned):
+        response = _personal_list_response(cleaned, removed)
+        _log(cleaned, None, response.response, started, "personal")
+        response.memory = response.response
+        return response
+    asked = personal_details.without_placeholders(cleaned) if removed else question
+    if removed and (not asked or is_vague(asked)):
+        response = AskResponse(question=question, kind="clarify", quick_replies=QUICK_REPLIES,
+                               response=f"{personal_details.REMOVED_NOTE} {VAGUE_MESSAGE}")
+        _log(cleaned, None, response.response, started, "clarify")
+        return response
+
     user_id = _optional_user_id(authorization)
-    pro = plans.is_pro(user_id)
-    limit = None if pro else plans.FREE_DAILY_QUESTIONS
+    plan = plans.plan_name(user_id)
+    paid = plan in plans.PAID_PLANS
     usage_key = user_id or plans.visitor_id(_client_ip(http))
-    allowed, used = plans.consume_question(usage_key, limit)
-    usage = {"used": used, "limit": limit, "plan": "pro" if pro else "free", "signed_in": bool(user_id)}
-    message = None if allowed else LIMIT_MESSAGE.format(limit=limit)
-    # Signed-out visitors share a smaller site-wide pool, so no one can use up everyone's free questions.
-    anon_counted = False
-    if allowed and not user_id:
-        if plans.consume_anon_budget():
-            anon_counted = True
-        else:
-            message = ANON_BUSY_MESSAGE
-    if allowed and not message and not pro and not plans.consume_free_budget():
-        if anon_counted:
-            plans.refund_question(plans.GLOBAL_ANON_KEY)
-        message = BUSY_MESSAGE
-    if allowed and message:  # counted for this visitor, then refused by a site-wide pool
-        plans.refund_question(usage_key)
-        usage["used"] = max(used - 1, 0)
-    if message:
-        if message != LIMIT_MESSAGE.format(limit=limit):  # a site-wide pool is full, not this person's limit
-            usage["reason"] = "busy"
-        response = AskResponse(question=question, kind="limit", response=message, usage=usage)
-        return _with_log(response, _log(question, None, message, started, "limit"))
+
+    # Bot check for signed-out visitors (Cloudflare Turnstile, only when configured).
+    if not user_id and bot_check.enabled() and not bot_check.pass_valid(x_human_pass, usage_key):
+        raise HTTPException(status_code=403, detail="verify_human")
+
+    # A common public question already answered today: no AI, and it doesn't count toward any limit.
+    history = request.history[-HISTORY_TURNS:]
+    cacheable = not removed and answer_cache.cacheable(question, history)
+    if cacheable and (hit := answer_cache.get(question)):
+        response = AskResponse(**{**hit["response"], "question": question})
+        text = " ".join([response.response, *response.notes])
+        _with_log(response, _log(question, response.source, text, started, response.kind,
+                                 {"plan": plan, "cached": True, "cost_usd": 0}))
+        ai_costs.record(usage_key, plan, 0.0, cached=True)
+        response.usage = _usage(plan, bool(user_id), plans.questions_today(usage_key))
+        response.memory = hit.get("memory")
+        return response
+
+    if not _ai_burst_ok(http, user_id):
+        return _limit_response(question, "burst", plan, _usage(plan, bool(user_id), 0), started)
+    if ai_costs.spending_paused():  # the site-wide daily AI spend hard stop (AI_SPEND_DAILY_LIMIT_USD)
+        return _limit_response(question, "paused", plan, _usage(plan, bool(user_id), 0), started)
+
+    quota = plans.consume_quota(usage_key, plan)
+    usage = _usage(plan, bool(user_id), quota.used_today, quota.used_month if plan != "visitor" else None)
+    if not quota.allowed:
+        return _limit_response(question, quota.reason, plan, usage, started)
+    # Free questions share site-wide pools (visitors a smaller one), so no one can use up everyone's.
+    pools: list[str] = []
+    refused = None
+    if not paid:
+        if not user_id:
+            if not plans.consume_anon_budget():
+                refused = "anon_pool"
+            elif plans.ANON_QUESTIONS_DAILY_CAP > 0:
+                pools.append(plans.GLOBAL_ANON_KEY)
+        if not refused:
+            if not plans.consume_free_budget():
+                refused = "free_pool"
+            elif plans.FREE_QUESTIONS_DAILY_CAP > 0:
+                pools.append(plans.GLOBAL_FREE_KEY)
+    if refused:
+        for key in pools:
+            plans.refund_question(key)
+        plans.refund_quota(usage_key, plan)
+        usage["used"] = max(quota.used_today - 1, 0)
+        return _limit_response(question, refused, plan, usage, started)
+
+    def give_back() -> None:  # the AI failed: the question doesn't count
+        plans.refund_quota(usage_key, plan)
+        for key in pools:
+            plans.refund_question(key)
+
+    stats: dict = {}
     try:
-        with plans.ai_gate.turn(pro):  # Pro requests are answered first when the AI is busy
-            history = [t.model_dump() for t in request.history[-HISTORY_TURNS:]]
-            response, rows, sql = answer_question(question, history)
+        with plans.ai_gate.turn(paid):  # paid plans are answered first when the AI is busy
+            turns = [t.model_dump() for t in history]
+            response, rows, sql = answer_question(asked, turns, stats)
     except psycopg2.Error as e:
-        logger.error("Database error: %s", e)
-        _log(question, None, f"Database error: {e}", started, "error")
+        logger.error("Database error: %s", type(e).__name__)
+        give_back()
+        _log(asked, None, f"Database error: {type(e).__name__}", started, "error")
         raise HTTPException(status_code=500, detail="Database error while answering the question")
     except anthropic.APIError as e:
-        logger.error("Claude API error: %s", e)
-        _log(question, None, f"Claude API error: {e}", started, "error")
+        logger.error("Claude API error: %s", type(e).__name__)
+        give_back()
+        _log(asked, None, f"Claude API error: {type(e).__name__}", started, "error")
         raise HTTPException(status_code=502, detail="AI service error, please try again")
 
+    tokens = ai_costs.merge_usage(stats.get("plan_usage"), stats.get("usage"))
+    model = stats.get("model") or default_model()
+    cost = ai_costs.cost_usd(tokens, model)
+    ai_costs.record(usage_key, plan, cost)
+    if removed:
+        response.question = question
+        response.notes = [personal_details.REMOVED_NOTE, *response.notes]
     text = " ".join([response.response, *response.notes])
-    _with_log(response, _log(question, sql, text, started, response.kind))
+    _with_log(response, _log(asked, sql, text, started, response.kind,
+                             {"model": model, "usage": tokens, "cost_usd": cost, "plan": plan}))
     analytics.count("question_asked", "/chat")
-    response.usage = usage
     response.memory = memory_of(response, rows)
+    if cacheable:
+        answer_cache.put(question, response.model_dump(), response.memory)
+    response.usage = usage
     return response
+
+
+@app.post("/api/verify-human")
+def verify_human(request: HumanCheckRequest, http: Request):
+    """Check a Cloudflare Turnstile token and return a short-lived pass for signed-out questions (bot_check.py)."""
+    _rate_limit(http, "verify-human")
+    if not bot_check.enabled():
+        return {"pass": None, "enabled": False}
+    if not bot_check.verify_token(request.token):
+        raise HTTPException(status_code=403, detail="We couldn't confirm the check. Please try again.")
+    return {"pass": bot_check.make_pass(plans.visitor_id(_client_ip(http))), "enabled": True,
+            "hours": bot_check.pass_hours()}
 
 
 class FeedbackRequest(BaseModel):
@@ -548,6 +694,12 @@ def admin(http: Request, authorization: str | None = Header(default=None)):
     except psycopg2.Error as e:
         logger.error("Moderation lists unavailable: %s", e)
     stats.update(_admin_feedback(http))
+    try:
+        stats["costs"] = ai_costs.admin_summary()
+        stats["costs"]["cache"] = answer_cache.stats()
+        stats["costs"]["cache_enabled"] = answer_cache.enabled()
+    except psycopg2.Error as e:
+        logger.error("Cost dashboard unavailable: %s", type(e).__name__)
     signed_in = session is not None
     return _no_store(HTMLResponse(admin_page.render(stats, admin_auth.csrf_token(session), signed_in)))
 
@@ -631,6 +783,15 @@ async def resolve_deletion_request(user_id: str, http: Request, authorization: s
     return _back_to_admin()
 
 
+@app.post("/admin/answer-cache/clear")
+async def clear_answer_cache(http: Request, authorization: str | None = Header(default=None)):
+    """Forget every cached answer (e.g. after fixing data by hand)."""
+    await _check_admin_post(http, authorization)
+    cleared = await run_in_threadpool(answer_cache.clear)
+    logger.info("Answer cache cleared: %d entries", cleared)
+    return _back_to_admin()
+
+
 def _is_local_request(http: Request) -> bool:
     host = http.client.host if http.client else ""
     proxied = any(h in http.headers for h in ("x-forwarded-for", "cf-connecting-ip", "x-real-ip"))
@@ -667,8 +828,9 @@ def _note_text(request: NoteRequest) -> str:
 
 @app.get("/config")
 def config():
-    """Public Supabase settings for the browser (the anon key is meant to be public)."""
-    return {"supabase": user_data.supabase_config()}
+    """Public Supabase settings for the browser (the anon key is meant to be public), and the bot check's
+    public site key when Turnstile is on."""
+    return {"supabase": user_data.supabase_config(), "turnstile": bot_check.public_config()}
 
 
 @app.get("/me/favorites")
@@ -867,8 +1029,13 @@ def subscription(http: Request, sync: bool = False, authorization: str | None = 
     user_id = _optional_user_id(authorization)
     plan = _billing_call(billing.sync_from_stripe, user_id) if (sync and user_id) else plans.get_plan(user_id)
     limits = plans.limits_for(user_id)
-    used = plans.questions_today(user_id or plans.visitor_id(_client_ip(http)))
-    return {**plan, "limits": limits, "questions_today": used, "signed_in": bool(user_id),
+    key = user_id or plans.visitor_id(_client_ip(http))
+    used = plans.questions_today(key)
+    month = plans.questions_this_month(key) if user_id else None
+    if not user_id:  # visitors see the visitor allowance
+        limits = {**limits, "daily_questions": plans.question_limits("visitor")["daily"], "monthly_questions": None}
+    return {**plan, "limits": limits, "questions_today": used, "questions_this_month": month,
+            "questions_reset_at": plans.next_daily_reset().isoformat(), "signed_in": bool(user_id),
             "payments_enabled": billing.configured(), "plans": plans.plan_catalog(),
             # The price the upgrade screens show: the Stripe price checkout charges (billing.display_price).
             "pro_price": billing.display_price()}
@@ -980,11 +1147,18 @@ def my_fit(unitid: int, authorization: str | None = Header(default=None)):
         facts = pro_features.fit_facts(unitid, profile)
         if not facts:
             raise HTTPException(status_code=404, detail="School not found")
-        try:
-            facts["summary"] = pro_features.fit_summary(facts, _get_client())
-        except anthropic.APIError as e:
-            logger.error("Fit summary failed: %s", e)
-            facts["summary"] = None
+        facts["summary"] = None
+        # The short AI note counts toward the per-minute AI limit and stops with the daily spend hard stop.
+        if _env_int("AI_BURST_PER_MINUTE", 6) <= 0 or rate_limiter.allow(
+                f"ai-burst:user:{user_id}", _env_int("AI_BURST_PER_MINUTE", 6)):
+            if not ai_costs.spending_paused():
+                stats: dict = {}
+                try:
+                    facts["summary"] = pro_features.fit_summary(facts, _get_client(), stats)
+                except anthropic.APIError as e:
+                    logger.error("Fit summary failed: %s", type(e).__name__)
+                ai_costs.record(user_id, plans.plan_name(user_id),
+                                ai_costs.cost_usd(stats.get("usage"), stats.get("model")), question=False)
     facts["profile_complete"] = any(profile.get(k) for k in ("sat", "act", "family_income", "intended_major"))
     return facts
 

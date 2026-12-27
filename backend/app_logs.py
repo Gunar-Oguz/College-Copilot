@@ -24,6 +24,15 @@ CREATE TABLE IF NOT EXISTS query_logs (
     kind TEXT
 );
 CREATE INDEX IF NOT EXISTS query_logs_created_idx ON query_logs (created_at);
+-- AI tokens and estimated cost per answer (admin cost dashboard). No user id: questions stay unlinked to accounts.
+ALTER TABLE query_logs ADD COLUMN IF NOT EXISTS model TEXT;
+ALTER TABLE query_logs ADD COLUMN IF NOT EXISTS input_tokens INTEGER;
+ALTER TABLE query_logs ADD COLUMN IF NOT EXISTS output_tokens INTEGER;
+ALTER TABLE query_logs ADD COLUMN IF NOT EXISTS cache_read_tokens INTEGER;
+ALTER TABLE query_logs ADD COLUMN IF NOT EXISTS cache_write_tokens INTEGER;
+ALTER TABLE query_logs ADD COLUMN IF NOT EXISTS cost_usd NUMERIC(12, 6);
+ALTER TABLE query_logs ADD COLUMN IF NOT EXISTS plan TEXT;
+ALTER TABLE query_logs ADD COLUMN IF NOT EXISTS cached BOOLEAN NOT NULL DEFAULT FALSE;
 
 CREATE TABLE IF NOT EXISTS feedback (
     id SERIAL PRIMARY KEY,
@@ -74,12 +83,19 @@ def _write(sql: str, params: tuple) -> dict | None:
         conn.close()
 
 
-def log_query(question: str, sql_generated: str | None, answer: str, response_time_ms: int, kind: str) -> int:
+def log_query(question: str, sql_generated: str | None, answer: str, response_time_ms: int, kind: str,
+              ai: dict | None = None) -> int:
+    """ai (optional): {'model', 'usage': token counts, 'cost_usd', 'plan', 'cached'} for the cost dashboard."""
+    ai = ai or {}
+    usage = ai.get("usage") or {}
     row = _write(
-        "INSERT INTO query_logs (question, sql_generated, answer, response_time_ms, kind) "
-        "VALUES (%s, %s, %s, %s, %s) RETURNING id",
+        "INSERT INTO query_logs (question, sql_generated, answer, response_time_ms, kind, model, input_tokens, "
+        "output_tokens, cache_read_tokens, cache_write_tokens, cost_usd, plan, cached) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
         (scrub_personal(question)[:MAX_TEXT], (sql_generated or "")[:MAX_TEXT] or None, answer[:MAX_TEXT],
-         response_time_ms, kind),
+         response_time_ms, kind, ai.get("model"), usage.get("input_tokens"), usage.get("output_tokens"),
+         usage.get("cache_read_input_tokens"), usage.get("cache_creation_input_tokens"), ai.get("cost_usd"),
+         ai.get("plan"), bool(ai.get("cached"))),
     )
     return row["id"]
 

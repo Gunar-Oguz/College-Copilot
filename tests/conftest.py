@@ -14,7 +14,14 @@ import pytest
 # test turns them on (tests/test_security.py).
 os.environ.setdefault("ANON_QUESTIONS_DAILY_CAP", "0")
 os.environ.setdefault("RATE_LIMIT_PER_MINUTE", "0")
-os.environ.setdefault("FREE_QUESTIONS_DAILY_CAP", "0")  # the launch default (100/day) would count across runs
+os.environ.setdefault("FREE_QUESTIONS_DAILY_CAP", "0")  # the launch default (150/day) would count across runs
+# Limits that would make unrelated tests depend on each other: on only in the tests about them (test_limits.py).
+os.environ.setdefault("AI_BURST_PER_MINUTE", "0")
+os.environ.setdefault("AI_SPEND_DAILY_LIMIT_USD", "0")
+os.environ.setdefault("ANSWER_CACHE", "off")
+os.environ.setdefault("TURNSTILE_SITE_KEY", "")
+os.environ.setdefault("TURNSTILE_SECRET_KEY", "")
+os.environ.setdefault("SENTRY_DSN", "")
 
 BACKEND_DIR = Path(__file__).resolve().parents[1] / "backend"
 sys.path.insert(0, str(BACKEND_DIR))

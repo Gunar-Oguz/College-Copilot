@@ -23,7 +23,9 @@ from datetime import date
 
 import requests
 
+import ai_costs
 import analytics
+import answer_cache
 import family_report
 import plans
 import pro_features
@@ -51,6 +53,9 @@ INACTIVE_ACCOUNT_DAYS = int(os.getenv("INACTIVE_ACCOUNT_DAYS", "730"))
 # Retention, matching frontend/privacy.html.
 RETENTION_SQL = [
     "DELETE FROM usage_tracking WHERE date < CURRENT_DATE - 2",
+    "DELETE FROM usage_monthly WHERE month < CURRENT_DATE - 70",   # this month's and last month's counts
+    "DELETE FROM ai_usage_daily WHERE day < CURRENT_DATE - 90",    # AI cost per day per account (admin costs)
+    "DELETE FROM answer_cache WHERE expires_at < NOW()",           # cached public answers (no personal data)
     "DELETE FROM feedback WHERE created_at < NOW() - INTERVAL '90 days'",
     "DELETE FROM query_logs WHERE created_at < NOW() - INTERVAL '90 days'",
     "DELETE FROM review_reports WHERE created_at < NOW() - INTERVAL '1 year'",
@@ -65,6 +70,9 @@ def ensure_account_tables() -> None:
     with get_db_connection() as conn, conn.cursor() as cursor:
         cursor.execute(SCHEMA_SQL)
     # Tables the retention cleanup and account deletion also cover.
+    plans.ensure_plan_tables()
+    ai_costs.ensure_tables()
+    answer_cache.ensure_tables()
     site_feedback.ensure_tables()
     family_report.ensure_tables()
     analytics.ensure_tables()
@@ -88,6 +96,8 @@ def delete_app_data(user_id: str) -> None:
     pro_features._run(user_id, "DELETE FROM user_profiles WHERE user_id = %s", (user_id,))
     plans.execute_write("DELETE FROM user_plans WHERE user_id = %s", (user_id,))
     plans.execute_write("DELETE FROM usage_tracking WHERE user_id = ANY(%s)", ([user_id, review_usage_key(user_id)],))
+    plans.execute_write("DELETE FROM usage_monthly WHERE user_id = %s", (user_id,))
+    plans.execute_write("DELETE FROM ai_usage_daily WHERE user_key = %s", (user_id,))
     _write("DELETE FROM user_activity WHERE user_id = %s", (user_id,))
     _seen.discard(user_id)
 

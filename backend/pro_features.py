@@ -444,7 +444,7 @@ honest; mention the biggest strength and the biggest concern. Don't use numbers.
 outside knowledge."""
 
 
-def fit_summary(facts: dict, client) -> str | None:
+def fit_summary(facts: dict, client, stats: dict | None = None) -> str | None:
     """A short AI summary of the fit checks, or None if it cites numbers.
 
     Only the qualitative results go to the AI (area, rating, Reach/Target/Likely): never the student's
@@ -458,6 +458,12 @@ def fit_summary(facts: dict, client) -> str | None:
         model=model, max_tokens=1200, system=FIT_PROMPT, **effort_options(model, "low"),
         messages=[{"role": "user", "content": f"SCHOOL: {facts['school']['name']}\nFACTS: {text}"}],
     )
+    if stats is not None:  # tokens for the cost ledger (ai_costs)
+        stats["model"] = model
+        usage = getattr(message, "usage", None)
+        stats["usage"] = {k: getattr(usage, k, 0) or 0 for k in ("input_tokens", "output_tokens",
+                                                                 "cache_creation_input_tokens",
+                                                                 "cache_read_input_tokens")}
     summary = response_text(message).split("\n\n")[0].strip()
     if not summary:
         return None

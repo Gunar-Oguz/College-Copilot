@@ -110,7 +110,8 @@ def ask_client(monkeypatch):
     logged = []
     monkeypatch.setattr(main, "answer_question", no_ai)
     monkeypatch.setattr(plans, "consume_question", no_limit)
-    monkeypatch.setattr(main, "_log", lambda question, sql, answer, started, kind: logged.append(
+    monkeypatch.setattr(plans, "consume_quota", no_limit)
+    monkeypatch.setattr(main, "_log", lambda question, sql, answer, started, kind, ai=None: logged.append(
         (question, sql, answer, kind)) or 1)
     client = TestClient(main.app)
     client.logged = logged
@@ -419,7 +420,8 @@ def test_cleanup_runs_every_statement_and_only_in_production(monkeypatch):
     monkeypatch.setattr(accounts, "_write", lambda sql, params=(): ran.append(sql) or 0)
     monkeypatch.setattr(accounts, "delete_stale_profiles", lambda: 0)
     monkeypatch.setattr(accounts, "delete_inactive_accounts", lambda: 0)
-    assert accounts.run_cleanup() == {"usage_tracking": 0, "feedback": 0, "query_logs": 0, "review_reports": 0,
+    assert accounts.run_cleanup() == {"usage_tracking": 0, "usage_monthly": 0, "ai_usage_daily": 0, "answer_cache": 0,
+                                      "feedback": 0, "query_logs": 0, "review_reports": 0,
                                       "site_feedback": 0, "shared_reports": 0, "daily_metrics": 0,
                                       "stale_profiles": 0, "inactive_accounts": 0}
     assert ran == accounts.RETENTION_SQL

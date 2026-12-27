@@ -157,7 +157,7 @@ def _cleanup():
 
 @pytest.fixture
 def client(monkeypatch):
-    def fake_answer(question, history=None):
+    def fake_answer(question, history=None, summary_stats=None):
         return main.AskResponse(question=question, kind="result", response="UCLA's graduation rate is 93.0%."), \
             [{"id": 110662, "name": "UCLA"}], "SELECT completion_rate FROM schools"
     monkeypatch.setattr(main, "answer_question", fake_answer)
@@ -199,7 +199,7 @@ def test_signed_out_pool_asks_visitors_to_sign_in(client, monkeypatch):
         data = client.post("/ask", json={"question": MARKER + "Q"}, headers={"x-forwarded-for": ip}).json()
         assert data["kind"] == "result"
     data = client.post("/ask", json={"question": MARKER + "Q"}, headers={"x-forwarded-for": "10.0.0.9"}).json()
-    assert data["kind"] == "limit" and "Sign in free" in data["response"]
+    assert data["kind"] == "limit" and "Sign in (free)" in data["response"]
     assert data["usage"]["reason"] == "busy"  # the chat shows "Sign in to keep asking", not the Pro upsell
     assert plans.questions_today("pytest-sec:visitor:10.0.0.9") == 0  # refunded: it wasn't answered
 

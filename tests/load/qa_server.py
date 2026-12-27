@@ -25,7 +25,7 @@ import school_profile  # noqa: E402
 FAKE_AI_SECONDS = int(os.getenv("QA_FAKE_AI_MS", "300")) / 1000
 
 
-def fake_answer(question, history=None):
+def fake_answer(question, history=None, summary_stats=None):
     time.sleep(FAKE_AI_SECONDS)
     return main.AskResponse(question=question, kind="result", response="(AI disabled for load test)"), [], "SELECT 1"
 

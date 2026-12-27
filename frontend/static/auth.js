@@ -85,7 +85,7 @@ document.body.insertAdjacentHTML("beforeend", `
       </div>
       <p class="auth-reason" id="upgrade-reason"></p>
       <ul class="upgrade-list" id="upgrade-list">
-        <li>Unlimited AI questions</li>
+        <li>Up to 60 AI questions a day (800 a month)</li>
         <li>Save unlimited schools and compare more side by side</li>
         <li>Bigger reach, match and safety lists</li>
         <li>Deadline calendar, CSV export and application checklists</li>
@@ -363,8 +363,8 @@ async function api(path, options = {}) {
 
 let plan = { plan: "free", limits: { daily_questions: 10, saved_schools: 3, compare_schools: 3 } };
 
-function isPro() {
-  return plan.plan === "pro";
+function isPro() {  // any paid plan (Pro or Professional) unlocks the Pro features
+  return plan.plan === "pro" || plan.plan === "professional";
 }
 
 // "$9/month", from the price /api/subscription reports (the amount checkout charges); "" until it loads.
@@ -413,7 +413,7 @@ function renderUpgradeList() {
   const compare = planLimit("pro", "compare_schools");
   const perGroup = planLimit("pro", "school_list_per_category");
   list.innerHTML = [
-    "Unlimited AI questions",
+    `Up to ${plan.plans?.pro?.daily_questions || 60} AI questions a day (${plan.plans?.pro?.monthly_questions || 800} a month)`,
     `Save unlimited schools${compare ? ` and compare up to ${compare} side by side` : ""}`,
     perGroup ? `Reach, match and safety lists with up to ${perGroup} schools per group` : "Bigger reach, match and safety lists",
     "Deadline calendar, CSV export and application checklists",
@@ -474,7 +474,7 @@ function syncUpgradeDialog() {
 
 function showUpgrade(message) {
   document.getElementById("upgrade-reason").textContent =
-    (message || "Get unlimited questions and every tool for building your college list.")
+    (message || "Get more questions and every tool for building your college list.")
     + (proComingSoon() ? " Pro isn't available yet; everything on the Free plan keeps working." : "");
   renderUpgradeList();
   syncUpgradeDialog();
@@ -530,7 +530,8 @@ function updatePlanUI() {
   const avatar = document.getElementById("avatar-btn");
   if (avatar) avatar.classList.toggle("pro", isPro());
   const badge = document.getElementById("menu-plan");
-  if (badge) badge.innerHTML = isPro() ? `<span class="pro-badge">PRO</span> Pro plan` : "Free plan";
+  if (badge) badge.innerHTML = isPro()
+    ? `<span class="pro-badge">PRO</span> ${plan.plan === "professional" ? "Professional" : "Pro"} plan` : "Free plan";
   const billing = document.getElementById("menu-billing");
   if (billing) billing.textContent = isPro() ? "Manage billing" : "Upgrade to Pro";
 }
@@ -725,6 +726,7 @@ async function submitAuth(event) {
   const submit = document.getElementById("auth-submit");
   submit.disabled = true;
   try {
+    const captchaToken = await signupCaptcha();
     if (signup) {
       const { data, error } = await sb.auth.signUp({
         email,
@@ -732,6 +734,7 @@ async function submitAuth(event) {
         options: {
           emailRedirectTo: location.origin + location.pathname,
           data: consentData(chosenAge()),
+          ...(captchaToken ? { captchaToken } : {}),
         },
       });
       if (error) throw error;
@@ -739,7 +742,7 @@ async function submitAuth(event) {
         setAuthMessage(`Check ${email} for a link to confirm your account, then sign in.`, "info");
       }
     } else {
-      const { error } = await sb.auth.signInWithPassword({ email, password });
+      const { error } = await sb.auth.signInWithPassword({ email, password, options: captchaToken ? { captchaToken } : {} });
       if (error) throw error;
     }
   } catch (err) {
@@ -750,6 +753,15 @@ async function submitAuth(event) {
 }
 
 const TERMS_VERSION = "2026-12";
+
+// When the owner turns on Supabase's CAPTCHA (Turnstile) setting, sign-up, sign-in and password resets need a
+// token (SUPABASE_CAPTCHA=on on the server). Otherwise this resolves null and nothing is loaded.
+async function signupCaptcha() {
+  if (!window.humanCheck) return null;
+  const config = await window.humanCheck.getConfig();
+  if (!config.enabled || !config.signup) return null;
+  return window.humanCheck.getToken("Please confirm you're a person to continue. It keeps fake accounts out.");
+}
 
 // "Forgot password?": Supabase emails a link back to /chat, which fires PASSWORD_RECOVERY.
 async function sendPasswordReset() {
@@ -762,7 +774,9 @@ async function sendPasswordReset() {
   const button = document.getElementById("forgot-btn");
   button.disabled = true;
   try {
-    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + "/chat" });
+    const captchaToken = await signupCaptcha();
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + "/chat",
+      ...(captchaToken ? { captchaToken } : {}) });
     if (error) throw error;
     setAuthMessage("Check your email for a reset link.", "info");
   } catch (err) {

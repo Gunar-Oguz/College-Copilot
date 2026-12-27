@@ -43,6 +43,7 @@ class AskResponse(BaseModel):
     quick_replies: list[dict] = []  # [{"label", "question"}] buttons for vague questions
     memory: str | None = None  # short summary the chat sends back with follow-up questions
     source_links: list[dict] = []  # [{"label", "url"}]: each college's own file (CDS) or official page behind the rows
+    link: dict | None = None  # {"label", "url"}: a page that answers better, e.g. the list builder
 
 
 SUMMARY_SYSTEM_PROMPT = """You are CollegeCopilot. Write a one- or two-sentence summary that
@@ -78,6 +79,9 @@ RULES:
 - A row with "deadline_passed": true is a deadline that has already passed for this cycle: say so.
 - TODAY is given with the question. A closed_date on or before TODAY means the school has already closed:
   say it closed on that date, never that it is open, "has not closed" or "scheduled to close".
+- Write for families, in plain English. Never use database words: never say "row", "rows", "column", "table",
+  "dataset", "record", "field", "null", "query", "SQL", "CIP code", "UNITID" or a column name with underscores.
+  Say "schools", "results", "not reported" and "field of study" instead.
 - No advice, opinions, markdown, or lists."""
 
 NO_ANSWER_MESSAGE = (
@@ -149,6 +153,39 @@ def school_aliases(rows: list[dict]) -> dict[int, list[str]]:
     for row in execute_sql("SELECT school_id, alias FROM school_aliases WHERE school_id = ANY(%s)", (ids,)):
         aliases.setdefault(row["school_id"], []).append(row["alias"])
     return aliases
+
+
+# Database words a family shouldn't see in a summary (the data words in the prompt are for the model only).
+_JARGON = re.compile(r"\b(?:rows?|columns?|null|nulls|dataset|datasets|SQL|quer(?:y|ies) results?|CIP(?: codes?)?|"
+                     r"unitids?|fields? (?:is|are) (?:empty|missing)|in the database|[a-z]+_[a-z0-9_]+)\b",
+                     re.IGNORECASE)
+# Last resort if the rewrite still has one: a plain word in its place.
+_PLAIN_WORDS = [
+    (re.compile(r"\bCIP codes?\b", re.IGNORECASE), "field-of-study code"),
+    (re.compile(r"\b(?:these|the) (\d+ )?rows\b", re.IGNORECASE), lambda m: f"these {m.group(1) or ''}results"),
+    (re.compile(r"\brows\b", re.IGNORECASE), "results"),
+    (re.compile(r"\brow\b", re.IGNORECASE), "result"),
+    (re.compile(r"\bcolumns?\b", re.IGNORECASE), "measure"),
+    (re.compile(r"\b(?:is|are) null\b", re.IGNORECASE), "is not reported"),
+    (re.compile(r"\bnull\b", re.IGNORECASE), "not reported"),
+    (re.compile(r"\bdataset\b", re.IGNORECASE), "data"),
+]
+
+
+def jargon_problems(summary: str) -> list[str]:
+    """Database words in a summary (rows, columns, null, CIP code, snake_case names...)."""
+    found = sorted({m.group(0) for m in _JARGON.finditer(summary)})
+    if not found:
+        return []
+    return [f"it uses database words ({', '.join(found)}): write in plain English for a family, say schools or "
+            "results, not reported, field of study"]
+
+
+def plain_english(text: str) -> str:
+    """Swap the most common database words for plain ones (a safety net after the rewrite)."""
+    for pattern, plain in _PLAIN_WORDS:
+        text = pattern.sub(plain, text)
+    return text
 
 
 def summary_problems(summary: str, rows: list[dict], context: str, aliases: dict[int, list[str]]) -> list[str]:
@@ -238,13 +275,18 @@ def write_summary(question: str, rows: list[dict], context: str, order: str | No
             break
         # Keep only the first paragraph: the data is shown below, so a table or list is redundant.
         summary = response_text(message).split("\n\n")[0].strip()
-        problems = (["no summary text"] if not summary else []) or count_claim_problems(summary, question, capped) or \
+        factual = (["no summary text"] if not summary else []) or count_claim_problems(summary, question, capped) or \
             closure_problems(summary, rows) or \
             summary_problems(summary, rows, f"{question} {context}", aliases)
+        problems = factual or jargon_problems(summary)
         if not problems:
             if stats is not None:
                 stats["outcome"] = "passed_first" if attempt == 0 else "passed_retry"
             return summary
+        if not factual and attempt == 1 and not jargon_problems(plain := plain_english(summary)):
+            if stats is not None:  # right numbers, one database word left: swap the word rather than drop it
+                stats["outcome"] = "passed_plain"
+            return plain
         logger.warning("Summary rejected (attempt %d): %s | %s", attempt + 1, problems, summary)
         messages += [{"role": "assistant", "content": summary},
                      {"role": "user", "content": "That summary has errors: " + "; ".join(problems)
@@ -394,6 +436,8 @@ def answer_question(question: str, history: list[dict] | None = None, summary_st
     plan: an Answer already planned (the evals reuse theirs); summary_stats collects the summary's guardrail outcome.
     """
     answer = plan or plan_answer(question, history)
+    if summary_stats is not None:  # the planner's tokens too, for the cost ledger
+        summary_stats["plan_usage"], summary_stats["model"] = dict(answer.usage or {}), answer.model
     logger.info("Plan: kind=%s, %d tool calls", answer.kind, len(answer.trace))  # not the trace: it quotes the question
     trace = "\n".join(answer.trace)
     if answer.kind == "cannot_answer":
@@ -402,7 +446,7 @@ def answer_question(question: str, history: list[dict] | None = None, summary_st
     if answer.kind == "clarify":
         if answer.vague:
             return vague_response(question), [], trace
-        return AskResponse(question=question, kind="clarify", response=answer.clarification), [], trace
+        return AskResponse(question=question, kind="clarify", response=plain_english(answer.clarification)), [], trace
 
     asked = answer.standalone_question or question  # what a follow-up means on its own
     rows, notes = check_answer(asked, answer.rows, answer.source)

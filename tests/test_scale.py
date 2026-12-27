@@ -191,7 +191,7 @@ def test_worker_count_env_and_cgroup(tmp_path):
 def test_free_cap_has_a_launch_default_and_env_override(monkeypatch):
     try:
         monkeypatch.delenv("FREE_QUESTIONS_DAILY_CAP", raising=False)
-        assert importlib.reload(plans).FREE_QUESTIONS_DAILY_CAP == plans.LAUNCH_FREE_QUESTIONS_DAILY_CAP == 100
+        assert importlib.reload(plans).FREE_QUESTIONS_DAILY_CAP == plans.LAUNCH_FREE_QUESTIONS_DAILY_CAP == 150
         monkeypatch.setenv("FREE_QUESTIONS_DAILY_CAP", "250")
         assert importlib.reload(plans).FREE_QUESTIONS_DAILY_CAP == 250
         monkeypatch.setenv("FREE_QUESTIONS_DAILY_CAP", "0")

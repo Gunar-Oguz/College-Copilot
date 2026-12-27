@@ -44,7 +44,7 @@ def _cleanup():
 
 @pytest.fixture
 def client(monkeypatch):
-    def fake_answer(question, history=None):
+    def fake_answer(question, history=None, summary_stats=None):
         return main.AskResponse(question=question, kind="result", response="An answer."), [], "SELECT 1"
     monkeypatch.setattr(main, "answer_question", fake_answer)
     monkeypatch.setattr(plans, "visitor_id", lambda ip: "pytest:visitor")
@@ -63,7 +63,8 @@ def test_site_wide_free_budget_stops_free_questions_and_refunds(client, monkeypa
     monkeypatch.setattr(plans, "FREE_QUESTIONS_DAILY_CAP", 2)
     kinds = [client.post("/ask", json={"question": MARKER + f"Question {i}"}).json() for i in range(3)]
     assert [k["kind"] for k in kinds] == ["result", "result", "limit"]
-    assert "all the free questions" in kinds[2]["response"]
+    assert "taking a short break until midnight Eastern" in kinds[2]["response"]
+    assert kinds[2]["usage"]["reason"] == "busy"
     # The refused question doesn't use up the visitor's own daily allowance.
     assert plans.questions_today("pytest:visitor") == 2
 
