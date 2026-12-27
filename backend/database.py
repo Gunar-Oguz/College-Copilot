@@ -550,7 +550,9 @@ def restrict_public_api() -> None:
 PLANNER_ROLE = "planner_ro"
 APP_TABLES = {"query_logs", "feedback", "usage_tracking", "usage_monthly", "ai_usage_daily", "answer_cache",
               "stripe_events", "school_photos", "account_deletion_requests",
-              "site_feedback", "daily_metrics", "shared_reports"}
+              "site_feedback", "daily_metrics", "shared_reports",
+              # plans-fix (release v5): "Notify me" flags and the founding-price counter are live app state
+              "plan_interest", "founding_subscribers"}
 _planner_role: dict = {"ready": None}  # None until ensure_planner_role() has run in this process
 _planner_role_lock = threading.Lock()
 

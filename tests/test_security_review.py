@@ -228,3 +228,22 @@ def test_links_from_data_are_checked():
     assert "/^\\/(?!\\/)/.test(data.link?.url" in chat
     school = page_source("school.html")
     assert "/^https?:\\/\\//i.test(d.source_url" in school
+
+
+def test_every_table_the_app_creates_is_an_app_table():
+    """A table created at runtime by an app module holds app state (user rows, counters, logs): the planner must not
+    read it and copy_to_production.sh must never drop and replace it with the local copy. plan_interest and
+    founding_subscribers (release v5) were missing from both lists. Data tables built by loaders are exempt."""
+    backend = Path(__file__).resolve().parents[1] / "backend"
+    data_tables = {"zip_codes", "data_sources", "federal_oversight", "school_photos"}
+    script = (backend.parent / "scripts" / "copy_to_production.sh").read_text()
+    listed = set(re.search(r"APP_TABLES=\(([^)]*)\)", script).group(1).split())
+    for path in backend.glob("*.py"):
+        if path.name.startswith("load_") or path.name in ("federal_schema.py", "source_data.py"):
+            continue
+        for table in re.findall(r"CREATE TABLE IF NOT EXISTS (\w+)", path.read_text()):
+            if table in data_tables:
+                continue
+            assert database.is_app_table(table), f"{path.name}: {table} is not in database.APP_TABLES"
+            assert table in listed or table.startswith("user_") or "report" in table, \
+                f"{path.name}: {table} missing from APP_TABLES in copy_to_production.sh"
