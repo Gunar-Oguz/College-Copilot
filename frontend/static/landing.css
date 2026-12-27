@@ -402,6 +402,43 @@
   .privacy-points span { font-size: var(--fs-xs); }
   .hv-section { padding-block: 56px; }
 }
+.swipe-hint { display: none; }
+/* Home page on phones (release v5): about 20 screens at 390px before; condense every section while keeping each
+   capability listed. Example panels after the first one are hidden (each has a heading and text above it), the
+   plan cards scroll sideways, and duplicate lines go. */
+@media (max-width: 680px) {
+  body.landing:not(.families-page) .hero .trust-line,
+  body.landing:not(.families-page) .preview .p-block-title,
+  body.landing:not(.families-page) .preview .rank-bars,
+  body.landing:not(.families-page) .aud-highlights { display: none; }
+  body.landing:not(.families-page) .hero { padding-bottom: var(--sp-8); }
+  body.landing:not(.families-page) .cap-map { gap: var(--sp-3); }
+  body.landing:not(.families-page) .cap-list li { padding: 6px 0; }
+  body.landing:not(.families-page) .cap-sub { display: none; }
+  body.landing:not(.families-page) .show-grid { gap: var(--sp-6); margin-top: var(--sp-6); }
+  body.landing:not(.families-page) .show-grid .show:nth-child(n + 2) .panel { display: none; }
+  body.landing:not(.families-page) .show-copy p { font-size: var(--fs-sm); }
+  body.landing:not(.families-page) .band-feats { gap: var(--sp-2); }
+  body.landing:not(.families-page) .band-feats span { display: none; }
+  body.landing:not(.families-page) .shot-frame img { max-height: 360px; }
+  body.landing:not(.families-page) .band-sub { display: none; }
+  body.landing:not(.families-page) .cap-legend { gap: 4px var(--sp-3); }
+  body.landing:not(.families-page) .trust-grid { gap: var(--sp-6); margin-top: var(--sp-6); }
+  body.landing:not(.families-page) .nr-demo,
+  body.landing:not(.families-page) .src-chips { display: none; }
+  body.landing:not(.families-page) .trust-grid p { font-size: var(--fs-sm); }
+  body.landing:not(.families-page) .price-cards { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: var(--sp-3);
+    max-width: none; margin-inline: calc(-1 * var(--sp-4)); padding: 18px var(--sp-4) var(--sp-3); margin-top: var(--sp-4);
+    scrollbar-width: none; }
+  body.landing:not(.families-page) .price-cards::-webkit-scrollbar { display: none; }
+  body.landing:not(.families-page) .price-card { flex: 0 0 86%; scroll-snap-align: center; }
+  body.landing:not(.families-page) .swipe-hint { display: flex; align-items: center; justify-content: center; gap: 6px;
+    font-size: var(--fs-sm); color: var(--text-muted); margin-top: var(--sp-1); }
+  body.landing:not(.families-page) .hv-section { padding-block: 44px; }
+  body.landing:not(.families-page) .hv-section.tight { padding-block: 40px; }
+  body.landing:not(.families-page) .final { padding-bottom: 44px; }
+  body.landing:not(.families-page) .final-card { padding: var(--sp-6); }
+}
 @media (max-width: 360px) {
   .privacy-points { grid-template-columns: minmax(0, 1fr); }
 }
