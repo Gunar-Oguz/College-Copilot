@@ -1312,20 +1312,27 @@ def my_fit(unitid: int, authorization: str | None = Header(default=None)):
 
 
 class SchoolListRequest(BaseModel):
-    """A student profile for the reach / match / safety list. Every field is optional."""
-    gpa: float | None = Field(default=None, ge=0, le=5)  # accepted, not used to place schools (no federal GPA data)
+    """A student profile for the reach / match / likely list (docs/counseling/LIST_METHOD.md). All optional."""
+    gpa: float | None = Field(default=None, ge=0, le=5)  # unweighted 0-4; above 4 is read as weighted
     sat: int | None = Field(default=None, ge=400, le=1600)
     act: int | None = Field(default=None, ge=1, le=36)
     intended_major: str | None = Field(default=None, max_length=100)
     home_zip: str | None = Field(default=None, pattern=r"^\d{5}$")
-    home_state: str | None = Field(default=None, pattern=r"^[A-Za-z]{2}$")
+    home_state: str | None = Field(default=None, pattern=r"^([A-Za-z]{2}|INTL|intl)$")  # INTL = outside the U.S.
     states: list[Annotated[str, Field(pattern=r"^[A-Za-z]{2}$")]] = Field(default=[], max_length=15)
+    state_mode: Literal["only", "prefer"] = "only"
     max_distance_miles: int | None = Field(default=None, ge=1, le=3000)
-    budget: int | None = Field(default=None, ge=0, le=1_000_000)  # yearly net price the family can pay
+    budget: int | None = Field(default=None, ge=0, le=1_000_000)  # yearly amount the family can pay, all costs
     family_income: int | None = Field(default=None, ge=0, le=10_000_000)
+    income_bracket: Literal["0_30k", "30_48k", "48_75k", "75_110k", "110_150k", "150_200k", "200k_plus",
+                            "full_pay"] | None = None
+    full_pay: bool = False
     ownership: Literal["any", "public", "private", "private_nonprofit"] = "any"
-    size: Literal["any", "small", "medium", "large"] = "any"
-    test_optional: bool = False  # only schools that don't require SAT/ACT scores
+    size: Literal["any", "small", "medium", "large"] = "any"   # a preference (fit), not a filter
+    setting: Literal["any", "city", "suburb", "town", "rural"] = "any"
+    rigor: Literal["most", "very", "rigorous", "standard"] | None = None
+    test_optional: bool = False  # the student won't send scores: scores aren't used, test-required schools left out
+    ed_willing: bool = False
     per_category: int | None = Field(default=None, ge=1, le=plans.PRO_LIST_PER_CATEGORY_MAX)  # Pro only
 
 
@@ -1334,7 +1341,7 @@ def my_school_list(request: SchoolListRequest, http: Request, authorization: str
     """Reach / match / safety schools for a student profile, from data only (no AI, no daily question used).
 
     Free: plans.FREE_LIST_PER_CATEGORY schools per group; Pro: per_category (default
-    plans.PRO_LIST_PER_CATEGORY). The rules are in backend/school_list.py and docs/SCHOOL_LISTS.md.
+    plans.PRO_LIST_PER_CATEGORY). The rules are in backend/school_list.py and docs/counseling/LIST_METHOD.md.
     """
     _rate_limit(http, "lists")
     user_id = _user_id(authorization)
@@ -1346,14 +1353,20 @@ def my_school_list(request: SchoolListRequest, http: Request, authorization: str
     profile["intended_major"] = (profile["intended_major"] or "").strip() or None
     # The inputs (scores, ZIP, income, budget, major) are used for this response only: they are not stored,
     # not logged (also not on errors, which log the error type only) and not part of any rate-limit key.
+    # Free plans see the first schools of the same balanced list Pro sees; Pro can reveal more per group.
     try:
-        result = school_list.build_school_list(profile, per_category)
+        if pro:
+            result = school_list.build_school_list(
+                profile, per_category, more=max(0, plans.PRO_LIST_PER_CATEGORY_MAX - per_category))
+        else:
+            result = school_list.limit_list(school_list.build_school_list(profile, plans.PRO_LIST_PER_CATEGORY),
+                                            per_category)
     except school_list.ListError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         logger.error("School list failed: %s", type(e).__name__)
         raise HTTPException(status_code=500, detail="Couldn't build the list right now. Please try again.")
-    more = any(result["available"][c] > per_category for c in school_list.CATEGORIES)
+    more = any(result.get("hidden", {}).get(c) for c in school_list.CATEGORIES)
     shown = [s for c in school_list.CATEGORIES for s in result[c]]
     try:
         health = list_health.check(shown, profile)

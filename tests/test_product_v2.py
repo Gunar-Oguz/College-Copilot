@@ -503,10 +503,13 @@ def test_saved_schools_health_uses_the_saved_profile(list_client, monkeypatch):
 
 
 def test_schools_for_ids_keeps_order_and_places_each_school(no_federal_db):
-    items = school_list.schools_for_ids([UW_SEATTLE, UCLA, 999999], {"family_income": 60000})
+    items = school_list.schools_for_ids([UW_SEATTLE, UCLA, 999999], {"family_income": 60000, "home_state": "CA"})
     assert [s["id"] for s in items] == [UW_SEATTLE, UCLA]
     assert items[1]["category"] == "reach" and items[1]["net_price"] == 9000
     assert items[1]["net_price_basis"] == "income"
+    # Without a home state a public is priced as out of state (LIST_METHOD.md 2.1): never the cheaper in-state figure.
+    unknown_state = school_list.schools_for_ids([UCLA], {"family_income": 60000})[0]
+    assert unknown_state["net_price"] > 9000 and unknown_state["net_price_is_estimate"]
 
 
 # ---------- Family reports ----------
