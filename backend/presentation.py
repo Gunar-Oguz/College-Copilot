@@ -33,6 +33,11 @@ NOT_AVAILABLE = "Not available for this year"
 # column -> (label, format, better): better is "higher", "lower" or None
 COLUMNS = {
     "name": ("School", "text", None),
+    # program_awards (IPEDS Completions via College Scorecard): counts of degrees, so "most" is the top
+    "awards_latest": ("Degrees awarded", "int", "higher"),
+    "degrees_awarded": ("Degrees awarded", "int", "higher"),
+    "awards_prior": ("Degrees awarded (year before)", "int", None),
+    "prior_award_year": ("Earlier award year", "text", None),
     "city": ("City", "text", None),
     "state": ("State", "text", None),
     "ownership": ("Type", "ownership", None),

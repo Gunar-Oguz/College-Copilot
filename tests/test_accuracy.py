@@ -186,7 +186,9 @@ def ask(monkeypatch, summary):
 def test_answer_does_not_take_numbers_from_the_sql(monkeypatch):
     response, client = ask(monkeypatch, "UCLA is in the top 10, with a 92.6% graduation rate.")
     assert client.calls == 2  # rejected, retried, then the plain fallback
-    assert response.response == "Here is the data for University of California-Los Angeles."
+    # The plain fallback gives the school's own numbers from the data (never the SQL's "top 10").
+    assert response.response.startswith("University of California-Los Angeles: acceptance rate 9.0%;")
+    assert "10" not in response.response
 
 
 def test_answer_keeps_a_correct_summary(monkeypatch):

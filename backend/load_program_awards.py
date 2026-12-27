@@ -23,6 +23,7 @@ Usage (from backend/):
 import argparse
 import os
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import requests
 from dotenv import load_dotenv
@@ -96,7 +97,7 @@ def fetch_page(api_key: str, page: int) -> dict:
     for attempt in range(MAX_RETRIES):
         time.sleep(REQUEST_DELAY_SEC)
         try:
-            response = requests.get(API_URL, params=params, timeout=120)
+            response = requests.get(API_URL, params=params, timeout=(10, 60))
         except requests.RequestException:
             time.sleep(15 * (attempt + 1))
             continue
@@ -108,23 +109,28 @@ def fetch_page(api_key: str, page: int) -> dict:
     raise RuntimeError(f"Scorecard API page {page} failed after {MAX_RETRIES} tries")
 
 
-def fetch_rows(api_key: str) -> list[tuple]:
-    rows, seen, page = [], set(), 0
-    while True:
-        data = fetch_page(api_key, page)
-        schools = data.get("results") or []
-        for school in schools:
+def fetch_rows(api_key: str, workers: int = 4) -> list[tuple]:
+    """Every school's programs, a few pages at a time (well under the API's 1,000 requests an hour)."""
+    first = fetch_page(api_key, 0)
+    total = (first.get("metadata") or {}).get("total", 0)
+    pages = [first]
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for done, data in enumerate(pool.map(lambda p: fetch_page(api_key, p), range(1, -(-total // PER_PAGE))), 2):
+            pages.append(data)
+            print(f"  page {done}: {min(done * PER_PAGE, total):,} / {total:,} schools", flush=True)
+    rows, seen = [], set()
+    for data in pages:
+        for school in data.get("results") or []:
             for program in school.get("latest.programs.cip_4_digit") or []:
                 row = award_row(school.get("id"), program)
                 if row and row[0] is not None and (key := (row[0], row[1], row[3])) not in seen:
                     seen.add(key)
                     rows.append(row)
-        total = (data.get("metadata") or {}).get("total", 0)
-        print(f"  page {page + 1}: {len(rows):,} programs ({min((page + 1) * PER_PAGE, total):,} / {total:,} schools)",
-              flush=True)
-        if len(schools) < PER_PAGE:
-            return rows
-        page += 1
+    schools = sum(len(d.get("results") or []) for d in pages)
+    if schools < total:
+        raise RuntimeError(f"Scorecard API returned {schools:,} of {total:,} schools")
+    print(f"  {len(rows):,} programs from {schools:,} schools", flush=True)
+    return rows
 
 
 def main() -> None:

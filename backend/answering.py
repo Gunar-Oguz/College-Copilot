@@ -19,7 +19,8 @@ from guardrails import (QUESTION_WORDS, QUICK_REPLIES, VAGUE_MESSAGE, aid_note, 
                         schools_named_in)
 from claude_models import default_model, effort_options, refused, response_text
 from planner import add_usage, new_client, plan_answer
-from presentation import attribution_problems, build_blocks, deadline_passed, today, unsupported_numbers
+from presentation import (HIDDEN_COLUMNS, TEXT_COLUMNS, attribution_problems, build_blocks, column_meta,
+                          deadline_passed, format_value, today, unsupported_numbers)
 from school_profile import school_basics
 
 logger = logging.getLogger(__name__)
@@ -81,7 +82,8 @@ RULES:
   say it closed on that date, never that it is open, "has not closed" or "scheduled to close".
 - Write for families, in plain English. Never use database words: never say "row", "rows", "column", "table",
   "dataset", "record", "field", "null", "query", "SQL", "CIP code", "UNITID" or a column name with underscores.
-  Say "schools", "results", "not reported" and "field of study" instead. Never explain how the data stores a value
+  Say "schools", "results", "not reported" and "field of study" instead. Write dates in words ("August 31, 2026"),
+  never as 2026-08-31. Never explain how the data stores a value
   ("shown as 0.9264 in the data"): give the number once, in its readable form.
 - No advice, opinions, markdown, or lists."""
 
@@ -130,18 +132,86 @@ def count_claim_problems(summary: str, question: str, capped: int | None) -> lis
     return []
 
 
-def fallback_summary(rows: list[dict], capped: int | None = None) -> str:
+# Columns that name or describe a row rather than measure it (never the "number" of a code-written summary).
+_LABEL_COLUMNS = ("field_name", "program_name", "credential_name", "degree_level", "deadline_type", "cycle",
+                  "monitoring_level", "program", "title", "occupation", "sport", "state_name")
+FALLBACK_MEASURES = 3  # numbers per school in a code-written summary
+
+
+def _measures(rows: list[dict], order_key: str | None = None) -> list[str]:
+    """Columns worth stating, most relevant first: the sort column, then numbers present in the first row."""
+    first = rows[0]
+    keys = [k for k in first if k not in HIDDEN_COLUMNS and k not in TEXT_COLUMNS and k not in _LABEL_COLUMNS
+            and not k.endswith(("_url", "_cohort")) and k not in ("role", "similarity", "name", "matched")]
+    keys = [k for k in keys if any(r.get(k) is not None and not isinstance(r.get(k), (str, list)) for r in rows)]
+    if order_key in keys:
+        keys.remove(order_key)
+        keys.insert(0, order_key)
+    return keys
+
+
+def _stat(row: dict, key: str) -> str | None:
+    value = row.get(key)
+    if value is None:
+        return None
+    label, fmt, _ = column_meta(key, value)
+    return f"{label[:1].lower()}{label[1:]} {format_value(value, fmt)}" if not label.isupper() else \
+        f"{label} {format_value(value, fmt)}"
+
+
+def _row_label(row: dict) -> str | None:
+    return next((str(row[k]) for k in _LABEL_COLUMNS if isinstance(row.get(k), str) and row[k].strip()), None)
+
+
+def _join(parts: list[str]) -> str:
+    return parts[0] if len(parts) == 1 else f"{', '.join(parts[:-1])} and {parts[-1]}"
+
+
+def fallback_summary(rows: list[dict], capped: int | None = None, order: str | None = None) -> str:
+    """A plain summary written in code when the AI summary can't be shown: every number is copied from the rows
+    and formatted the way the table shows it, so it is always grounded (QA v3: bare "Found 6 results.")."""
+    if not rows:
+        return NO_RESULTS_MESSAGE
     reference = next((r for r in rows if r.get("role") == "reference"), None)
     if reference:
-        return f"{len(rows) - 1} schools similar to {reference.get('name')}."
-    if len(rows) == 1 and rows[0].get("name"):
-        return f"Here is the data for {rows[0]['name']}."
-    names = [str(r["name"]) for r in rows if r.get("name")]
-    if 2 <= len(names) == len(rows) <= 6 and len(set(names)) == len(names):
-        return f"Here is how {', '.join(names[:-1])} and {names[-1]} compare."
-    if capped:
-        return f"Here are the first {len(rows)} results."
-    return f"Found {len(rows)} results."
+        others = [str(r["name"]) for r in rows if r is not reference and r.get("name")]
+        if not others:
+            return f"No similar schools found for {reference.get('name')}."
+        return f"{len(others)} schools similar to {reference.get('name')}, starting with {_join(others[:3])}."
+    order_key = next((k for k in rows[0] if order and column_meta(k)[0].lower() == order), None)
+    measures = _measures(rows, order_key)
+    names = [r.get("name") for r in rows]
+    schools = list(dict.fromkeys(str(n) for n in names if n))
+    if len(schools) <= 1 and (schools or len(rows) == 1):
+        school = schools[0] if schools else None
+        if len(rows) == 1:
+            stats = [s for k in measures[:FALLBACK_MEASURES] if (s := _stat(rows[0], k))]
+            label = _row_label(rows[0])
+            lead = f"{school}{f' ({label})' if label else ''}" if school else (label or "This result")
+            return f"{lead}: {'; '.join(stats)}." if stats else f"Here is what the data shows for {lead}."
+        # One school, several rows (majors, degree levels, deadlines, years): the first measure per row.
+        key = measures[0] if measures else None
+        parts = [f"{_row_label(r) or r.get('year') or 'one result'}: {_stat(r, key)}" for r in rows[:3]
+                 if key and _stat(r, key)]
+        more = f" ({len(rows) - 3} more below)" if len(rows) > 3 else ""
+        if parts:
+            return f"For {school or 'this school'}, {'; '.join(parts)}{more}."
+        return f"Here is what the data shows for {school or 'this school'}: {len(rows)} results below."
+    # Several schools: the first three in the answer's order, with the measure it is sorted by.
+    key = order_key or (measures[0] if measures else None)
+    parts = []
+    for row in rows[:3]:
+        who = row.get("name") or _row_label(row) or "One result"
+        value = row.get(key) if key else None
+        shown = None if not key else "not reported" if value is None else \
+            format_value(value, column_meta(key, value)[1])
+        parts.append(f"{who} ({shown})" if shown else str(who))
+    label = column_meta(key, rows[0].get(key))[0] if key else None
+    # The measure's name once, in the lead; each school with its own value.
+    lead = (f"In order of {order}: " if order else f"{label}: " if label else "")
+    tail = " These are examples, not every match." if capped else (
+        f" {len(rows) - 3} more {'is' if len(rows) == 4 else 'are'} below." if len(rows) > 3 else "")
+    return f"{lead}{_join(parts)}.{tail}"
 
 
 def school_aliases(rows: list[dict]) -> dict[int, list[str]]:
@@ -176,6 +246,20 @@ _PLAIN_WORDS = [
     (re.compile(r"\bstill listed in (?:the )?schools(?: table| data)?\b", re.IGNORECASE),
      "still listed in federal college data"),
 ]
+
+
+_ISO_DATE_RE = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
+
+
+def readable_dates(text: str) -> str:
+    """2026-08-31 -> August 31, 2026 (QA v3: answers showed database-style dates)."""
+    def words(m: re.Match) -> str:
+        try:
+            day = date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        except ValueError:
+            return m.group(0)
+        return f"{day:%B} {day.day}, {day.year}"
+    return _ISO_DATE_RE.sub(words, text)
 
 
 def jargon_problems(summary: str) -> list[str]:
@@ -294,18 +378,18 @@ def write_summary(question: str, rows: list[dict], context: str, order: str | No
         if not problems:
             if stats is not None:
                 stats["outcome"] = "passed_first" if attempt == 0 else "passed_retry"
-            return summary
+            return readable_dates(summary)
         if not factual and attempt == 1 and not jargon_problems(plain := plain_english(summary)):
             if stats is not None:  # right numbers, one database word left: swap the word rather than drop it
                 stats["outcome"] = "passed_plain"
-            return plain
+            return readable_dates(plain)
         logger.warning("Summary rejected (attempt %d): %s | %s", attempt + 1, problems, summary)
         messages += [{"role": "assistant", "content": summary},
                      {"role": "user", "content": "That summary has errors: " + "; ".join(problems)
                       + ". Rewrite it from the data, naming the school next to each number."}]
     if stats is not None:
         stats["outcome"] = "fallback"
-    return fallback_summary(rows, capped)
+    return fallback_summary(rows, capped, order)
 
 
 

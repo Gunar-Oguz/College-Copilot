@@ -142,6 +142,23 @@ STATE_AID_HINT = (
     "aid_basis, eligibility, award_amount, award_year, application_deadline, source_url). award_amount is text as the "
     "state publishes it ('Not reported' when the page could not be read). It has no school_id: no join to schools."
 )
+# "Most computer science graduates in Massachusetts": counts of degrees are in program_awards, not programs (QA v3
+# found the planner answering "I don't know" because programs has no counts).
+GRADUATES_RE = re.compile(
+    r"\b(?:most|fewest|largest|biggest|number\s+of|how\s+many)\b.{0,40}\b(?:graduates|grads|degrees|majors|"
+    r"completions|students\s+graduat\w*)\b"
+    r"|\b(?:largest|biggest)\s+(?:[\w-]+\s+){0,3}(?:programs?|departments?)\b"
+    r"|\b(?:produces?|awards?|graduates?)\s+the\s+most\b",
+    re.IGNORECASE,
+)
+GRADUATES_HINT = (
+    "This question is about how many students earn degrees in a field: use program_awards (degrees awarded to all "
+    "students, IPEDS Completions) joined ON program_awards.school_id = schools.id with schools.year = the latest "
+    "year. Filter the major's 4-digit cip_code(s) (computer science: cip_code IN ('11.01', '11.07')) and "
+    "credential_level = 3 unless another level is asked; SUM(program_awards.awards_latest) AS degrees_awarded and "
+    "MAX(program_awards.award_year) AS award_year, GROUP BY the school, ORDER BY degrees_awarded DESC. Do not use "
+    "programs (it has no counts) and do not submit cannot_answer."
+)
 CLOSED_NOTE = "Left out {n} school{s} listed as closed by Federal Student Aid."
 CLOSED_SCHOOL_NOTE = "Federal Student Aid lists {name} as closed{when}. These numbers are from before the closure."
 CLOSED_WORDS_RE = re.compile(r"\b(?:closed|closing|closure|closures|shut\s+down)\b", re.IGNORECASE)
@@ -245,6 +262,8 @@ def question_hints(question: str) -> str:
         hints.append(OVERSIGHT_HINT)
     if STATE_AID_RE.search(question):
         hints.append(STATE_AID_HINT)
+    if GRADUATES_RE.search(question) and not re.search(r"\b(?:earn\w*|salar\w*|paid|pay|income)\b", question, re.I):
+        hints.append(GRADUATES_HINT)
     if AGGREGATE_RE.search(question):
         return "\n".join(hints)
     if UNIVERSITY_RE.search(question) and SCHOOLS_MEASURE_RE.search(question):

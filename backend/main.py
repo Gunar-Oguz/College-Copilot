@@ -45,6 +45,7 @@ import photos
 import plans
 import pro_features
 import school_list
+import school_lookup
 import site_feedback
 import stripe
 import user_data
@@ -96,6 +97,8 @@ async def lifespan(_app: FastAPI):
             answer_cache.ensure_tables()
             workspace.ensure_tables()
             restrict_public_api()
+            if not school_lookup.ensure_search_index():
+                logger.warning("School name search index is missing (see docs/LAUNCH.md): search works, slower")
         except psycopg2.Error as e:
             logger.error("Could not create user or log tables: %s", e)
         ensure_planner_role()  # after the tables exist, so the app tables are left out of its grants
