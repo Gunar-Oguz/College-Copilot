@@ -142,7 +142,7 @@ VOCABULARY (how to sort when the question uses these words and names no other me
   another level is asked, joined ON program_awards.school_id = schools.id with schools.year = the latest year:
   SELECT schools.id, schools.name, schools.state, SUM(program_awards.awards_latest) AS degrees_awarded,
   MAX(program_awards.award_year) AS award_year ... GROUP BY schools.id, schools.name, schools.state
-  ORDER BY degrees_awarded DESC. Answer these, never cannot_answer.
+  HAVING SUM(program_awards.awards_latest) > 0 ORDER BY degrees_awarded DESC. Answer these, never cannot_answer.
 - "safest", "lowest crime": join campus_crime, ORDER BY criminal_offenses_per_1000_students ASC and
   only include schools with at least 1,000 students (schools.student_size >= 1000).
 - "meets full need", "percent of need met", "merit aid", "merit scholarships", "average aid package": cds_aid

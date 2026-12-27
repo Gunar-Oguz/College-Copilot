@@ -531,6 +531,18 @@ _TEENS = "ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen
 _TENS = "twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety"
 # Spelled-out numbers can't be checked against the data, so the summary must use digits. A bare "one" is
 # left alone: "one of the most selective" and "no one" are ordinary English.
+_WORD_VALUES = {w: i for i, w in enumerate(_UNITS.split("|"), 1)} | \
+    {w: i for i, w in enumerate(_TEENS.split("|"), 10)} | {w: i * 10 for i, w in enumerate(_TENS.split("|"), 2)}
+
+
+def _word_value(word: str) -> str | None:
+    """'six' -> '6', 'twenty-five' -> '25' (None for 'half', 'percent', ...)."""
+    parts = re.split(r"[\s-]+", word.lower())
+    if not all(p in _WORD_VALUES for p in parts):
+        return None
+    return str(sum(_WORD_VALUES[p] for p in parts))
+
+
 _NUMBER_WORD_RE = re.compile(rf"\b(?:(?:{_TENS})(?:[\s-](?:{_UNITS}))?|{_TEENS}|{_UNITS.removeprefix('one|')}|"
                              rf"hundred|thousand|half|quarter|thirds?|percent)\b", re.IGNORECASE)
 
@@ -559,6 +571,10 @@ def unsupported_numbers(summary: str, rows: list[dict], context: str) -> list[st
                     allowed_words |= _words(str(v))
                 else:
                     allowed |= _number_forms(v)
+    if any(re.search(r"_(?:25th|75th)\b", k) for k in keys):
+        allowed.add("50")  # 25th-75th percentile = the "middle 50%" (QA v3: Michigan SAT range summary dropped)
+    if any("ratio" in k for k in keys):
+        allowed.add("1")  # a student-faculty ratio of 6 is written "6 to 1"
     bad = [token for token, norm in _tokens(summary) if norm not in allowed]
     # "percent" after digits ("92.6 percent") is a number already checked above.
     text = re.sub(r"(\d)\s+percent\b", r"\1%", summary, flags=re.IGNORECASE)
@@ -566,7 +582,10 @@ def unsupported_numbers(summary: str, rows: list[dict], context: str) -> list[st
     after_graduation_ok = any(re.match(r"y(1|5|10)_earnings", k) for k in keys)
     words_text = (re.sub(r"\b(?:five|ten)(?=[\s-]+years?\b)", "", text, flags=re.IGNORECASE)
                   if after_graduation_ok else text)
-    bad += [m.group(0) for m in _NUMBER_WORD_RE.finditer(words_text) if m.group(0).lower() not in allowed_words]
+    # A spelled-out number is fine when its digits are (e.g. "six-year graduation rate" for a "6-year" column, "two
+    # programs" for two results): QA v3 found good summaries dropped for these.
+    bad += [m.group(0) for m in _NUMBER_WORD_RE.finditer(words_text)
+            if m.group(0).lower() not in allowed_words and _word_value(m.group(0)) not in allowed]
     # PSEO earnings are measured after graduation, so that phrase is true for them (and only for them).
     bad += [m.group(0) for m in _CLAIM_RE.finditer(summary)
             if not (after_graduation_ok and m.group(0).lower() == "after graduation")]
@@ -680,11 +699,21 @@ def _entities(rows: list[dict], aliases: dict[int, list[str]] | None) -> list[tu
     for variants in names.values():
         for v in {x.lower() for x in variants}:
             counts[v] = counts.get(v, 0) + 1
+    # A school's exact full name always names it when no other row has that exact name, even if a shorter variant
+    # is shared: "University of Florida" next to "University of Florida-Online" (QA: the University of Florida had
+    # no name of its own, so its 91.3% was credited to the next school in the clause). A full name never matches
+    # inside a longer hyphenated one ("University of Florida" in "University of Florida-Online").
+    exact: dict[str, int] = {}
+    for i in names:
+        exact[str(rows[i]["name"]).lower()] = exact.get(str(rows[i]["name"]).lower(), 0) + 1
     entities = []
     for i, variants in names.items():
-        unique = sorted((v for v in variants if counts[v.lower()] == 1), key=len, reverse=True)
+        unique = {v for v in variants if counts[v.lower()] == 1}
+        if exact[str(rows[i]["name"]).lower()] == 1:
+            unique.add(str(rows[i]["name"]))
         if unique:
-            entities.append((i, re.compile(r"(?<![\w])(" + "|".join(map(re.escape, unique)) + r")(?![\w])",
+            ordered = sorted(unique, key=len, reverse=True)
+            entities.append((i, re.compile(r"(?<![\w])(" + "|".join(map(re.escape, ordered)) + r")(?![\w]|-\w)",
                                            re.IGNORECASE)))
     return entities
 

@@ -66,6 +66,7 @@ RULES:
 - If values the question needs are null, say they are not reported, but only when that exact column is null.
   Common Data Set waitlists: waitlist_offered = offered a spot, waitlist_accepted = accepted a spot on the list,
   waitlist_admitted = admitted from the waitlist (came off it).
+- Write a student-faculty ratio of 6 as "6 to 1".
 - Write numbers as digits, counts too ("5 schools", never "five schools"). Never say "ranked", "#1" or
   "number one" (say "top by" the measure), and never
   say "after graduation" or "starting salary": earnings are measured from when students started college.
@@ -155,6 +156,7 @@ def _stat(row: dict, key: str) -> str | None:
     if value is None:
         return None
     label, fmt, _ = column_meta(key, value)
+    label = re.sub(r"\b(\d{4}) (\d{2})\b", r"\1-\2", label)  # "tuition fees 2020 21" -> "2020-21"
     return f"{label[:1].lower()}{label[1:]} {format_value(value, fmt)}" if not label.isupper() else \
         f"{label} {format_value(value, fmt)}"
 
@@ -187,7 +189,7 @@ def fallback_summary(rows: list[dict], capped: int | None = None, order: str | N
         if len(rows) == 1:
             stats = [s for k in measures[:FALLBACK_MEASURES] if (s := _stat(rows[0], k))]
             label = _row_label(rows[0])
-            lead = f"{school}{f' ({label})' if label else ''}" if school else (label or "This result")
+            lead = f"{school}{f' ({label})' if label else ''}" if school else (label or "In the data")
             return f"{lead}: {'; '.join(stats)}." if stats else f"Here is what the data shows for {lead}."
         # One school, several rows (majors, degree levels, deadlines, years): the first measure per row.
         key = measures[0] if measures else None

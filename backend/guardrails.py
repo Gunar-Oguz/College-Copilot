@@ -156,7 +156,8 @@ GRADUATES_HINT = (
     "students, IPEDS Completions) joined ON program_awards.school_id = schools.id with schools.year = the latest "
     "year. Filter the major's 4-digit cip_code(s) (computer science: cip_code IN ('11.01', '11.07')) and "
     "credential_level = 3 unless another level is asked; SUM(program_awards.awards_latest) AS degrees_awarded and "
-    "MAX(program_awards.award_year) AS award_year, GROUP BY the school, ORDER BY degrees_awarded DESC. Do not use "
+    "MAX(program_awards.award_year) AS award_year, GROUP BY the school, HAVING SUM(program_awards.awards_latest) > 0, "
+    "ORDER BY degrees_awarded DESC. Do not use "
     "programs (it has no counts) and do not submit cannot_answer."
 )
 CLOSED_NOTE = "Left out {n} school{s} listed as closed by Federal Student Aid."

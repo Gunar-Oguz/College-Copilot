@@ -109,6 +109,44 @@ def test_summary_dates_are_written_in_words():
     assert "never as 2026-08-31" in answering.SUMMARY_SYSTEM_PROMPT
 
 
+# ---------- 8. Good summaries are no longer dropped (real-question run) ----------
+
+def test_full_name_credits_the_right_school_next_to_a_longer_name():
+    rows = [{"id": 1, "name": "St. John Vianney College Seminary", "completion_rate": 1.0},
+            {"id": 2, "name": "University of Florida", "completion_rate": 0.9131},
+            {"id": 3, "name": "Florida State University", "completion_rate": 0.8428},
+            {"id": 4, "name": "University of Florida-Online", "completion_rate": 0.8117}]
+    good = ("St. John Vianney College Seminary has the top graduation rate at 100.0%, followed by University of "
+            "Florida at 91.3% and Florida State University at 84.3%.")
+    assert presentation.attribution_problems(good, rows) == []
+    wrong = "University of Florida-Online is at 91.3%."
+    assert presentation.attribution_problems(wrong, rows)
+
+
+def test_number_words_with_matching_digits_are_allowed():
+    rows = [{"id": 1, "name": "UCLA", "bachelor_grad_rate_4yr": 0.86, "bachelor_grad_rate_6yr": 0.93}]
+    ok = "UCLA's six-year rate is 93.0% and its four-year rate is 86.0%."
+    assert presentation.unsupported_numbers(ok, rows, "graduation rates 4 year 6 year") == []
+    assert presentation.unsupported_numbers("UCLA's eight-year rate is 93.0%.", rows, "") == ["eight"]
+    two = [{"program_name": "TAP"}, {"program_name": "Excelsior"}]
+    assert presentation.unsupported_numbers("Two state grants are listed.", two, "") == []
+
+
+def test_middle_50_and_ratio_wording_are_allowed():
+    sat = [{"id": 1, "name": "Michigan", "sat_math_25th": 680, "sat_math_75th": 780}]
+    assert presentation.unsupported_numbers("Michigan's middle 50% scored 680 to 780 in math.", sat, "") == []
+    ratio = [{"id": 1, "name": "Williams College", "student_faculty_ratio": 6},
+             {"id": 2, "name": "Amherst College", "student_faculty_ratio": 7}]
+    assert presentation.unsupported_numbers("Williams College has 6 to 1.", ratio, "") == []
+    assert '"6 to 1"' in answering.SUMMARY_SYSTEM_PROMPT
+
+
+def test_code_summary_writes_school_years_readably():
+    row = {"tuition_fees_2020_21": 18450, "tuition_fees_2022_23": 19835}
+    text = answering.fallback_summary([row])
+    assert text.startswith("In the data: tuition fees 2020-21 $18,450") and "2022-23" in text
+
+
 # ---------- 3. Dates compared in U.S. Eastern time ----------
 
 def test_eastern_day_is_used_after_7pm_eastern():
