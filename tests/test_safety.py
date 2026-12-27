@@ -110,7 +110,8 @@ def ask_client(monkeypatch):
     logged = []
     monkeypatch.setattr(main, "answer_question", no_ai)
     monkeypatch.setattr(plans, "consume_question", no_limit)
-    monkeypatch.setattr(main, "_log", lambda question, sql, answer, started, kind: logged.append(
+    monkeypatch.setattr(plans, "consume_quota", no_limit)
+    monkeypatch.setattr(main, "_log", lambda question, sql, answer, started, kind, ai=None: logged.append(
         (question, sql, answer, kind)) or 1)
     client = TestClient(main.app)
     client.logged = logged
@@ -419,9 +420,13 @@ def test_cleanup_runs_every_statement_and_only_in_production(monkeypatch):
     monkeypatch.setattr(accounts, "_write", lambda sql, params=(): ran.append(sql) or 0)
     monkeypatch.setattr(accounts, "delete_stale_profiles", lambda: 0)
     monkeypatch.setattr(accounts, "delete_inactive_accounts", lambda: 0)
-    assert accounts.run_cleanup() == {"usage_tracking": 0, "feedback": 0, "query_logs": 0, "review_reports": 0,
+    monkeypatch.setattr(accounts.workspace, "delete_lapsed", lambda: 0)
+    monkeypatch.setattr(accounts.workspace, "delete_old_activity", lambda: 0)
+    assert accounts.run_cleanup() == {"usage_tracking": 0, "usage_monthly": 0, "ai_usage_daily": 0, "answer_cache": 0,
+                                      "feedback": 0, "query_logs": 0, "review_reports": 0,
                                       "site_feedback": 0, "shared_reports": 0, "daily_metrics": 0,
-                                      "stale_profiles": 0, "inactive_accounts": 0}
+                                      "stale_profiles": 0, "inactive_accounts": 0, "lapsed_workspaces": 0,
+                                      "workspace_activity": 0}
     assert ran == accounts.RETENTION_SQL
     monkeypatch.delenv("RETENTION_CLEANUP", raising=False)
     monkeypatch.delenv("APP_URL", raising=False)
@@ -475,7 +480,8 @@ def test_pages_have_consent_deletion_and_review_safety():
     assert "age_confirmed_at" in auth_js and "age_group" in auth_js and "updateUser" in auth_js
     assert "Delete my account" in auth_js and '"/me/account", { method: "DELETE" }' in auth_js
     pricing = (frontend / "pricing.html").read_text()
-    assert "I'm 18 or older, or I have my parent's or guardian's permission" in pricing
+    # Paid plans are adults-only (checked on the server from the sign-up age answer); minors are told to ask a parent.
+    assert "Ask a parent or guardian" in pricing and "data-minor-note" in pricing
     school = (frontend / "school.html").read_text()
     assert "Reviews are public. Don't include names, contact details or anything personal." in school
     assert "/report" in school and "Thanks, we'll review it" in school

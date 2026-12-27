@@ -249,6 +249,26 @@ Python format string.
 
 ---
 
+## W. Professional workspace (`frontend/workspace.html`, `static/workspace.css`, `static/workspace.js`)
+For consultants and counselors on the Professional plan (or its 14-day trial). Nav tab "Students" appears only when
+`/api/subscription` returns `workspace.allowed`. Desktop and phone layouts both matter (counselors check on phones).
+- **No access:** upsell, not a wall of text. Hero (eyebrow, title, one sentence), a preview frame drawn from the real
+  components with a caption saying it's an illustration with sample initials, three feature cards, "Start 14-day trial"
+  (adults only) and "$99/month" fine print. Trial ended: status note with the date folders are kept until, plus
+  "Delete all student folders".
+- **Dashboard:** `.stat-grid` (active students, schools on lists, deadlines in 30 days, lists needing a look); students
+  table with sort buttons in the headers (`aria-sort`), search and a show filter; on phones rows become cards with
+  labels. Deadlines panel with chips (next 30 days / all upcoming / recently passed); passed deadlines are muted and
+  say "Passed". Activity log in a `<details>`.
+- **Student folder:** breadcrumb back, class-year eyebrow, name as title, fact chips, actions (Family report, Edit,
+  More: archive/delete). School list (combobox search, suggest panel using the list builder rules), health check
+  (`renderHealthCheck`), notes, family report links (copy, turn off).
+- **Forms:** first name or initials with helper text naming what never goes in; every other field optional;
+  errors inline under the field (server returns `field`).
+- Screenshots: `docs/design/screenshots/workspace-*.png` (1440 and 390, light and dark).
+
+---
+
 ## Open items for later roles
 - The link preview image is redrawn (phase 3, source `docs/design/og-image.html`).
 - Every page is on the design system (phase 2 and 3). Owner-facing before/after screenshots:

@@ -1,6 +1,7 @@
 import hashlib
 import hmac
 import html
+import json
 import logging
 import os
 import re
@@ -26,15 +27,20 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 import accounts
 import admin_auth
 import admin_page
+import ai_costs
 import analytics
+import answer_cache
 import app_logs
 import billing
+import bot_check
 import counters
 import family_report
 import federal_oversight  # noqa: F401 (used by school_profile; imported here so tests can patch it)
 import field_crypto
 import list_health
 import moderation
+import monitoring
+import personal_details
 import photos
 import plans
 import pro_features
@@ -42,6 +48,7 @@ import school_list
 import site_feedback
 import stripe
 import user_data
+import workspace
 from answering import (  # noqa: F401 (re-exported: tests and evals use main.<name>)
     HISTORY_TURNS,
     MEMORY_CHARS,
@@ -52,8 +59,9 @@ from answering import (  # noqa: F401 (re-exported: tests and evals use main.<na
     memory_of,
     vague_response,
 )
+from claude_models import default_model
 from database import ensure_planner_role, execute_sql, get_latest_year, restrict_public_api, startup_lock
-from guardrails import SUPPORT_MESSAGE, VAGUE_MESSAGE, is_crisis, is_vague  # noqa: F401
+from guardrails import QUICK_REPLIES, SUPPORT_MESSAGE, VAGUE_MESSAGE, is_crisis, is_vague, schools_named_in  # noqa: F401
 from school_profile import compare_schools, school_basics, school_profile, search_schools
 
 logging.basicConfig(level=logging.INFO)
@@ -67,24 +75,9 @@ load_dotenv(BASE_DIR / ".env")
 load_dotenv(ROOT_DIR / ".env")
 
 
-def scrub_sentry_event(event: dict, _hint=None) -> dict:
-    """Error reports carry the code location only: no request body, cookies, query string or sign-in token."""
-    request = event.get("request")
-    if isinstance(request, dict):
-        for key in ("data", "cookies", "query_string", "env"):
-            request.pop(key, None)
-        headers = request.get("headers")
-        if isinstance(headers, dict):
-            request["headers"] = {k: v for k, v in headers.items() if k.lower() not in ("authorization", "cookie")}
-    return event
-
-
-if os.getenv("SENTRY_DSN"):  # optional error alerts (Sentry's free plan is enough)
-    import sentry_sdk
-
-    sentry_sdk.init(dsn=os.environ["SENTRY_DSN"], send_default_pii=False, traces_sample_rate=0.0,
-                    include_local_variables=False, max_request_body_size="never", before_send=scrub_sentry_event,
-                    environment=os.getenv("SENTRY_ENVIRONMENT", "production"))
+# Optional error alerts (Sentry's free plan is enough): SENTRY_DSN on, personal data scrubbed (backend/monitoring.py).
+scrub_sentry_event = monitoring.scrub_event
+monitoring.init_sentry()
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -99,6 +92,9 @@ async def lifespan(_app: FastAPI):
             site_feedback.ensure_tables()
             analytics.ensure_tables()
             family_report.ensure_tables()
+            ai_costs.ensure_tables()
+            answer_cache.ensure_tables()
+            workspace.ensure_tables()
             restrict_public_api()
         except psycopg2.Error as e:
             logger.error("Could not create user or log tables: %s", e)
@@ -108,6 +104,10 @@ async def lifespan(_app: FastAPI):
             pro_features.migrate_profile_encryption()
         except psycopg2.Error as e:
             logger.error("Profile encryption migration failed: %s", type(e).__name__)
+        try:
+            workspace.migrate_encryption()
+        except psycopg2.Error as e:
+            logger.error("Workspace encryption migration failed: %s", type(e).__name__)
     stop_cleanup = accounts.start_cleanup_thread()  # retention: daily, from startup
     yield
     analytics.flush()  # usage counts still in memory
@@ -136,17 +136,24 @@ def _supabase_origin() -> str:
 
 # The pages use inline scripts and styles, and load supabase-js from jsDelivr (see docs/LAUNCH.md).
 # Stripe Checkout and Google sign-in are full-page redirects, so they need no entries here.
-CONTENT_SECURITY_POLICY = "; ".join([
-    "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
-    "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: https://upload.wikimedia.org https://thumb.wikimedia.org https://*.googleusercontent.com",
-    f"connect-src 'self' {_supabase_origin()}",
-    "frame-ancestors 'none'",
-    "base-uri 'none'",
-    "form-action 'self'",
-    "object-src 'none'",
-])
+# Cloudflare Turnstile (bot check) needs its one origin in script-src and frame-src, only when it is configured.
+def content_security_policy(turnstile: bool = False) -> str:
+    extra = f" {bot_check.TURNSTILE_ORIGIN}" if turnstile else ""
+    return "; ".join([
+        "default-src 'self'",
+        f"script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net{extra}",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data: https://upload.wikimedia.org https://thumb.wikimedia.org https://*.googleusercontent.com",
+        f"connect-src 'self' {_supabase_origin()}",
+        *([f"frame-src{extra}"] if turnstile else []),
+        "frame-ancestors 'none'",
+        "base-uri 'none'",
+        "form-action 'self'",
+        "object-src 'none'",
+    ])
+
+
+CONTENT_SECURITY_POLICY = content_security_policy(bot_check.enabled())
 
 SECURITY_HEADERS = {
     "Content-Security-Policy": CONTENT_SECURITY_POLICY,
@@ -235,6 +242,10 @@ class Turn(BaseModel):
     answer: str = Field(max_length=800)  # the "memory" text returned with that answer
 
 
+class HumanCheckRequest(BaseModel):
+    token: str = Field(max_length=2048)
+
+
 class AskRequest(BaseModel):
     question: str = Field(max_length=500)
     history: list[Turn] = Field(default=[], max_length=10)  # this chat's earlier turns, oldest first
@@ -254,27 +265,50 @@ def health():
     return {"status": "healthy", "schools_in_database": total}
 
 
-def _log(question: str, sql: str | None, answer: str, started: float, kind: str) -> int | None:
-    """Log a question; logging problems never break the answer."""
+@app.api_route("/health/deep", methods=["GET", "HEAD"])
+def health_deep(http: Request):
+    """For uptime monitors: database, the planner's read-only role and Redis (when REDIS_URL is set).
+
+    Answers only "ok" / "failed" / "off" per check: no error text, versions, counts or host names."""
+    _rate_limit(http, "health")
+    checks: dict[str, str] = {}
     try:
-        return app_logs.log_query(question, sql, answer, round((time.monotonic() - started) * 1000), kind)
+        execute_sql("SELECT 1 AS ok")
+        checks["database"] = "ok"
+    except Exception as e:
+        logger.error("Deep health: database failed: %s", type(e).__name__)
+        checks["database"] = "failed"
+    if checks["database"] == "ok":
+        try:  # the role every AI question runs as (SET ROLE planner_ro + SELECT on the college data)
+            from database import backend, planner_role_ready, run_readonly_query
+            ready = planner_role_ready() if backend() == "postgres" else True
+            run_readonly_query("SELECT id FROM schools LIMIT 1", max_rows=1)
+            checks["planner_role"] = "ok" if ready else "failed"
+        except Exception as e:
+            logger.error("Deep health: planner role failed: %s", type(e).__name__)
+            checks["planner_role"] = "failed"
+    else:
+        checks["planner_role"] = "failed"
+    store = counters.get_store()
+    checks["redis"] = ("ok" if store.ping() else "failed") if hasattr(store, "ping") else "off"
+    healthy = all(v in ("ok", "off") for v in checks.values())
+    body = {"status": "healthy" if healthy else "unhealthy", "checks": checks}
+    return Response(json.dumps(body), status_code=200 if healthy else 503, media_type="application/json",
+                    headers={"Cache-Control": "no-store"})
+
+
+def _log(question: str, sql: str | None, answer: str, started: float, kind: str, ai: dict | None = None) -> int | None:
+    """Log a question (with its AI tokens and cost when it used the AI); logging problems never break the answer."""
+    try:
+        return app_logs.log_query(question, sql, answer, round((time.monotonic() - started) * 1000), kind, ai)
     except psycopg2.Error as e:
         logger.error("Could not log query: %s", e)
         return None
 
 
-LIMIT_MESSAGE = (
-    "You've used your {limit} free questions for today. They reset at midnight UTC. "
-    "Upgrade to Pro for unlimited questions."
-)
-ANON_BUSY_MESSAGE = (
-    "Lots of visitors are asking questions today, so questions without an account are paused until "
-    "midnight UTC. Sign in free to keep asking."
-)
-BUSY_MESSAGE = (
-    "CollegeCopilot has answered all the free questions it can for today. Free questions come back at "
-    "midnight UTC. Pro members can keep asking."
-)
+def _env_int(name: str, default: int) -> int:
+    value = os.getenv(name, "").strip()
+    return int(value) if value.lstrip("-").isdigit() else default
 
 
 def _optional_user_id(authorization: str | None) -> str | None:
@@ -289,6 +323,7 @@ def _optional_user_id(authorization: str | None) -> str | None:
     if not age_confirmed(user):
         return None  # treated as signed out until they answer the age question
     accounts.record_activity(user["id"])
+    accounts.note_age_group(user["id"], user.get("user_metadata"))
     return user["id"]
 
 
@@ -310,21 +345,87 @@ def _client_ip(http: Request) -> str | None:
     Cloudflare: cf-connecting-ip). X-Forwarded-For is a fallback only: a visitor can send their own,
     and some proxies append to it instead of replacing it.
     """
-    trusted = os.getenv("CLIENT_IP_HEADER")
+    trusted = (os.getenv("CLIENT_IP_HEADER") or "").strip()
     if trusted and http.headers.get(trusted):
-        return http.headers[trusted].strip()
-    forwarded = http.headers.get("x-forwarded-for")
-    return forwarded.split(",")[0].strip() if forwarded else (http.client.host if http.client else None)
+        return http.headers[trusted].split(",")[0].strip()
+    if trusted and billing.production():
+        _warn_once("client-ip", "CLIENT_IP_HEADER (%s) is missing from a request; falling back to "
+                                "X-Forwarded-For. Check the host's proxy settings.", trusted)
+    # The left end of X-Forwarded-For is whatever the visitor sent; each proxy appends the address it saw, so
+    # the trustworthy entry is TRUSTED_PROXY_HOPS from the right (1: the address our own proxy saw).
+    # (request.client.host can't be used either: uvicorn runs with forwarded_allow_ips="*", which copies the
+    # left end into it.)
+    forwarded = [h.strip() for h in (http.headers.get("x-forwarded-for") or "").split(",") if h.strip()]
+    if forwarded:
+        hops = max(1, _env_int("TRUSTED_PROXY_HOPS", 1))
+        return forwarded[-hops] if len(forwarded) >= hops else forwarded[0]
+    return http.client.host if http.client else None
+
+
+_warned: set[str] = set()
+
+
+def _warn_once(key: str, message: str, *args) -> None:
+    if key not in _warned:
+        _warned.add(key)
+        logger.warning(message, *args)
+
+
+# AI questions per minute: per account (default 6) and per IP address (6 for visitors, 30 when signed in, since a
+# whole school can share one address). Counted in Redis when REDIS_URL is set. 0 turns a limit off.
+def _ai_burst_ok(http: Request, user_id: str | None) -> bool:
+    per_account = _env_int("AI_BURST_PER_MINUTE", 6)
+    per_ip = _env_int("AI_BURST_PER_MINUTE_IP", 30) if user_id else per_account
+    ok_ip = per_ip <= 0 or rate_limiter.allow(f"ai-burst:ip:{_ip_key(http)}", per_ip)
+    ok_user = per_account <= 0 or not user_id or rate_limiter.allow(f"ai-burst:user:{user_id}", per_account)
+    return ok_ip and ok_user
+
+
+def _usage(plan: str, signed_in: bool, used: int, month_used: int | None = None) -> dict:
+    limits = plans.question_limits(plan)
+    return {"used": used, "limit": limits["daily"], "month_used": month_used, "month_limit": limits["monthly"],
+            "plan": plan, "signed_in": signed_in, "resets_at": plans.next_daily_reset().isoformat()}
+
+
+# usage.reason the chat page reads: its own limit ("daily"/"monthly") or something site-wide ("busy", "burst",
+# "paused"), which isn't about anything the person did.
+_REASON_SHOWN = {"anon_pool": "busy", "free_pool": "busy"}
+
+
+def _limit_response(question: str, reason: str, plan: str, usage: dict, started: float) -> AskResponse:
+    message = plans.limit_message(reason, plan, support_email=os.getenv("SUPPORT_EMAIL") or None)
+    usage["reason"] = _REASON_SHOWN.get(reason, reason)
+    if reason in ("daily", "monthly") and plan in ("visitor", "free"):
+        usage["upgrade"] = "signup" if plan == "visitor" else "pro"
+    response = AskResponse(question=question, kind="limit", response=message, usage=usage)
+    return _with_log(response, _log(question, None, message, started, "limit", {"plan": plan}))
+
+
+def _personal_list_response(question: str, removed: bool) -> AskResponse:
+    """Questions about one student's chances: point to the list builder, with factual questions they can ask."""
+    names = []
+    try:
+        names = [s["name"] for s in school_basics(schools_named_in(question)[:2])]
+    except Exception as e:  # suggestions are a nicety; never fail the reply
+        logger.info("No school suggestions: %s", type(e).__name__)
+    suggestions = [q for name in names for q in (
+        f"What SAT and ACT scores do admitted students at {name} have?", f"What is the acceptance rate at {name}?")]
+    suggestions = suggestions[:3] or ["Which colleges in Ohio are test-optional?",
+                                      "Compare acceptance rates at UCLA and UC Berkeley"]
+    text = personal_details.LIST_BUILDER_MESSAGE + (" " + personal_details.REMOVED_NOTE if removed else "")
+    return AskResponse(question=question, kind="clarify", response=text, link=personal_details.LIST_BUILDER_LINK,
+                       quick_replies=[{"label": s, "question": s} for s in suggestions])
 
 
 @app.post("/ask", response_model=AskResponse)
-def ask(request: AskRequest, http: Request, authorization: str | None = Header(default=None)):
+def ask(request: AskRequest, http: Request, authorization: str | None = Header(default=None),
+        x_human_pass: str | None = Header(default=None)):
     _rate_limit(http, "ask")
     question = request.question.strip()
     if not question:
         raise HTTPException(status_code=400, detail="Question cannot be empty")
 
-    # Questions are not written to the server log (they go to query_logs, kept 90 days).
+    # Questions are not written to the server log (they go to query_logs, scrubbed, kept 90 days).
     started = time.monotonic()
     if is_vague(question):  # answered without the AI, so it doesn't count toward the daily limit
         response = _with_log(vague_response(question), _log(question, None, VAGUE_MESSAGE, started, "clarify"))
@@ -333,51 +434,122 @@ def ask(request: AskRequest, http: Request, authorization: str | None = Header(d
     if is_crisis(question):  # crisis resources, without the AI or the daily limit; the text isn't stored
         _log("[support message]", None, "[support message]", started, "support")
         return AskResponse(question=question, kind="support", response=SUPPORT_MESSAGE)
+
+    # Personal details (names, emails, phones, addresses, birth dates) never reach the AI or the logs.
+    cleaned, removed = personal_details.remove_identifiers(question)
+    if personal_details.asks_for_personal_list(cleaned):
+        response = _personal_list_response(cleaned, removed)
+        _log(cleaned, None, response.response, started, "personal")
+        response.memory = response.response
+        return response
+    asked = personal_details.without_placeholders(cleaned) if removed else question
+    if removed and (not asked or is_vague(asked) or personal_details.asks_nothing(asked)):
+        response = AskResponse(question=question, kind="clarify", quick_replies=QUICK_REPLIES,
+                               response=f"{personal_details.REMOVED_NOTE} {VAGUE_MESSAGE}")
+        _log(cleaned, None, response.response, started, "clarify")
+        return response
+
     user_id = _optional_user_id(authorization)
-    pro = plans.is_pro(user_id)
-    limit = None if pro else plans.FREE_DAILY_QUESTIONS
+    plan = plans.plan_name(user_id)
+    paid = plan in plans.PAID_PLANS
     usage_key = user_id or plans.visitor_id(_client_ip(http))
-    allowed, used = plans.consume_question(usage_key, limit)
-    usage = {"used": used, "limit": limit, "plan": "pro" if pro else "free", "signed_in": bool(user_id)}
-    message = None if allowed else LIMIT_MESSAGE.format(limit=limit)
-    # Signed-out visitors share a smaller site-wide pool, so no one can use up everyone's free questions.
-    anon_counted = False
-    if allowed and not user_id:
-        if plans.consume_anon_budget():
-            anon_counted = True
-        else:
-            message = ANON_BUSY_MESSAGE
-    if allowed and not message and not pro and not plans.consume_free_budget():
-        if anon_counted:
-            plans.refund_question(plans.GLOBAL_ANON_KEY)
-        message = BUSY_MESSAGE
-    if allowed and message:  # counted for this visitor, then refused by a site-wide pool
-        plans.refund_question(usage_key)
-        usage["used"] = max(used - 1, 0)
-    if message:
-        if message != LIMIT_MESSAGE.format(limit=limit):  # a site-wide pool is full, not this person's limit
-            usage["reason"] = "busy"
-        response = AskResponse(question=question, kind="limit", response=message, usage=usage)
-        return _with_log(response, _log(question, None, message, started, "limit"))
+
+    # Bot check for signed-out visitors (Cloudflare Turnstile, only when configured).
+    if not user_id and bot_check.enabled() and not bot_check.pass_valid(x_human_pass, usage_key):
+        raise HTTPException(status_code=403, detail="verify_human")
+
+    # A common public question already answered today: no AI, and it doesn't count toward any limit.
+    history = request.history[-HISTORY_TURNS:]
+    cacheable = not removed and answer_cache.cacheable(question, history)
+    if cacheable and (hit := answer_cache.get(question)):
+        response = AskResponse(**{**hit["response"], "question": question})
+        text = " ".join([response.response, *response.notes])
+        _with_log(response, _log(question, response.source, text, started, response.kind,
+                                 {"plan": plan, "cached": True, "cost_usd": 0}))
+        ai_costs.record(usage_key, plan, 0.0, cached=True)
+        response.usage = _usage(plan, bool(user_id), plans.questions_today(usage_key))
+        response.memory = hit.get("memory")
+        return response
+
+    if not _ai_burst_ok(http, user_id):
+        return _limit_response(question, "burst", plan, _usage(plan, bool(user_id), 0), started)
+    if ai_costs.spending_paused():  # the site-wide daily AI spend hard stop (AI_SPEND_DAILY_LIMIT_USD)
+        return _limit_response(question, "paused", plan, _usage(plan, bool(user_id), 0), started)
+
+    quota = plans.consume_quota(usage_key, plan)
+    usage = _usage(plan, bool(user_id), quota.used_today, quota.used_month if plan != "visitor" else None)
+    if not quota.allowed:
+        return _limit_response(question, quota.reason, plan, usage, started)
+    # Free questions share site-wide pools (visitors a smaller one), so no one can use up everyone's.
+    pools: list[str] = []
+    refused = None
+    if not paid:
+        if not user_id:
+            if not plans.consume_anon_budget():
+                refused = "anon_pool"
+            elif plans.ANON_QUESTIONS_DAILY_CAP > 0:
+                pools.append(plans.GLOBAL_ANON_KEY)
+        if not refused:
+            if not plans.consume_free_budget():
+                refused = "free_pool"
+            elif plans.FREE_QUESTIONS_DAILY_CAP > 0:
+                pools.append(plans.GLOBAL_FREE_KEY)
+    if refused:
+        for key in pools:
+            plans.refund_question(key)
+        plans.refund_quota(usage_key, plan)
+        usage["used"] = max(quota.used_today - 1, 0)
+        return _limit_response(question, refused, plan, usage, started)
+
+    def give_back() -> None:  # the AI failed: the question doesn't count
+        plans.refund_quota(usage_key, plan)
+        for key in pools:
+            plans.refund_question(key)
+
+    stats: dict = {}
     try:
-        with plans.ai_gate.turn(pro):  # Pro requests are answered first when the AI is busy
-            history = [t.model_dump() for t in request.history[-HISTORY_TURNS:]]
-            response, rows, sql = answer_question(question, history)
+        with plans.ai_gate.turn(paid):  # paid plans are answered first when the AI is busy
+            turns = [t.model_dump() for t in history]
+            response, rows, sql = answer_question(asked, turns, stats)
     except psycopg2.Error as e:
-        logger.error("Database error: %s", e)
-        _log(question, None, f"Database error: {e}", started, "error")
+        logger.error("Database error: %s", type(e).__name__)
+        give_back()
+        _log(asked, None, f"Database error: {type(e).__name__}", started, "error")
         raise HTTPException(status_code=500, detail="Database error while answering the question")
     except anthropic.APIError as e:
-        logger.error("Claude API error: %s", e)
-        _log(question, None, f"Claude API error: {e}", started, "error")
+        logger.error("Claude API error: %s", type(e).__name__)
+        give_back()
+        _log(asked, None, f"Claude API error: {type(e).__name__}", started, "error")
         raise HTTPException(status_code=502, detail="AI service error, please try again")
 
+    tokens = ai_costs.merge_usage(stats.get("plan_usage"), stats.get("usage"))
+    model = stats.get("model") or default_model()
+    cost = ai_costs.cost_usd(tokens, model)
+    ai_costs.record(usage_key, plan, cost)
+    if removed:
+        response.question = question
+        response.notes = [personal_details.REMOVED_NOTE, *response.notes]
     text = " ".join([response.response, *response.notes])
-    _with_log(response, _log(question, sql, text, started, response.kind))
+    _with_log(response, _log(asked, sql, text, started, response.kind,
+                             {"model": model, "usage": tokens, "cost_usd": cost, "plan": plan}))
     analytics.count("question_asked", "/chat")
-    response.usage = usage
     response.memory = memory_of(response, rows)
+    if cacheable:
+        answer_cache.put(question, response.model_dump(), response.memory)
+    response.usage = usage
     return response
+
+
+@app.post("/api/verify-human")
+def verify_human(request: HumanCheckRequest, http: Request):
+    """Check a Cloudflare Turnstile token and return a short-lived pass for signed-out questions (bot_check.py)."""
+    _rate_limit(http, "verify-human")
+    if not bot_check.enabled():
+        return {"pass": None, "enabled": False}
+    if not bot_check.verify_token(request.token):
+        raise HTTPException(status_code=403, detail="We couldn't confirm the check. Please try again.")
+    return {"pass": bot_check.make_pass(plans.visitor_id(_client_ip(http))), "enabled": True,
+            "hours": bot_check.pass_hours()}
 
 
 class FeedbackRequest(BaseModel):
@@ -548,6 +720,12 @@ def admin(http: Request, authorization: str | None = Header(default=None)):
     except psycopg2.Error as e:
         logger.error("Moderation lists unavailable: %s", e)
     stats.update(_admin_feedback(http))
+    try:
+        stats["costs"] = ai_costs.admin_summary()
+        stats["costs"]["cache"] = answer_cache.stats()
+        stats["costs"]["cache_enabled"] = answer_cache.enabled()
+    except psycopg2.Error as e:
+        logger.error("Cost dashboard unavailable: %s", type(e).__name__)
     signed_in = session is not None
     return _no_store(HTMLResponse(admin_page.render(stats, admin_auth.csrf_token(session), signed_in)))
 
@@ -631,6 +809,15 @@ async def resolve_deletion_request(user_id: str, http: Request, authorization: s
     return _back_to_admin()
 
 
+@app.post("/admin/answer-cache/clear")
+async def clear_answer_cache(http: Request, authorization: str | None = Header(default=None)):
+    """Forget every cached answer (e.g. after fixing data by hand)."""
+    await _check_admin_post(http, authorization)
+    cleared = await run_in_threadpool(answer_cache.clear)
+    logger.info("Answer cache cleared: %d entries", cleared)
+    return _back_to_admin()
+
+
 def _is_local_request(http: Request) -> bool:
     host = http.client.host if http.client else ""
     proxied = any(h in http.headers for h in ("x-forwarded-for", "cf-connecting-ip", "x-real-ip"))
@@ -653,6 +840,7 @@ def _user_id(authorization: str | None, check_age: bool = True) -> str:
         raise HTTPException(status_code=403, detail={"message": AGE_CHECK_MESSAGE, "age_check": True})
     if confirmed:  # nothing is written about an account before it has answered the age question
         accounts.record_activity(user["id"])
+        accounts.note_age_group(user["id"], user.get("user_metadata"))
     return user["id"]
 
 
@@ -667,8 +855,9 @@ def _note_text(request: NoteRequest) -> str:
 
 @app.get("/config")
 def config():
-    """Public Supabase settings for the browser (the anon key is meant to be public)."""
-    return {"supabase": user_data.supabase_config()}
+    """Public Supabase settings for the browser (the anon key is meant to be public), and the bot check's
+    public site key when Turnstile is on."""
+    return {"supabase": user_data.supabase_config(), "turnstile": bot_check.public_config()}
 
 
 @app.get("/me/favorites")
@@ -865,28 +1054,101 @@ def _billing_call(fn, *args):
 def subscription(http: Request, sync: bool = False, authorization: str | None = Header(default=None)):
     """Current plan, limits and today's question count (works signed out too)."""
     user_id = _optional_user_id(authorization)
+    if sync and user_id:  # each sync asks Stripe: limit it, so one account can't use up the Stripe rate limit
+        _rate_limit(http, "billing")
     plan = _billing_call(billing.sync_from_stripe, user_id) if (sync and user_id) else plans.get_plan(user_id)
     limits = plans.limits_for(user_id)
-    used = plans.questions_today(user_id or plans.visitor_id(_client_ip(http)))
-    return {**plan, "limits": limits, "questions_today": used, "signed_in": bool(user_id),
+    key = user_id or plans.visitor_id(_client_ip(http))
+    used = plans.questions_today(key)
+    month = plans.questions_this_month(key) if user_id else None
+    if not user_id:  # visitors see the visitor allowance
+        limits = {**limits, "daily_questions": plans.question_limits("visitor")["daily"], "monthly_questions": None}
+    return {**plan, "limits": limits, "questions_today": used, "questions_this_month": month,
+            "questions_reset_at": plans.next_daily_reset().isoformat(), "signed_in": bool(user_id),
             "payments_enabled": billing.configured(), "plans": plans.plan_catalog(),
-            # The price the upgrade screens show: the Stripe price checkout charges (billing.display_price).
-            "pro_price": billing.display_price()}
+            # The prices the pages show: the Stripe prices checkout charges (billing.display_prices).
+            "prices": billing.display_prices(), "pro_price": billing.display_price(),
+            # Only adults (the sign-up age answer "18 or older") can buy a plan; None for visitors.
+            "can_purchase": _can_purchase_display(authorization) if user_id else None,
+            "professional_trial": billing.trial_preview(user_id), "workspace": _workspace_summary(user_id)}
+
+
+MINOR_PURCHASE_MESSAGE = ("Paid plans can only be bought by an adult. Ask a parent or guardian to sign up with their "
+                          "own account and choose a plan; everything on the Free plan keeps working for you.")
+
+
+def _is_adult(authorization: str | None) -> bool:
+    """The account answered the sign-up age question with 18 or older (a record of their answer, not proof),
+    and the server never saw it answer "13-17" before.
+
+    The age answer lives in Supabase user metadata, which the user can edit from the browser
+    (supabase.auth.updateUser). Without the second check a teen could switch their answer to "18 or older" and buy
+    a plan or open the workspace (other children's data). accounts.note_age_group() records the first teen answer
+    on the server, where the browser can't change it."""
+    token = (authorization or "").removeprefix("Bearer ").strip()
+    try:
+        user = user_data.get_user(token)
+    except user_data.AuthError:
+        return False
+    meta = user.get("user_metadata") or {}
+    return meta.get("age_group") == "18_plus" and not accounts.was_minor(user["id"])
+
+
+def _can_purchase_display(authorization: str | None) -> bool:
+    try:
+        return _is_adult(authorization)
+    except psycopg2.Error as e:  # the plan call still works; checkout itself checks again
+        logger.error("Adult check failed: %s", type(e).__name__)
+        return False
+
+
+class CheckoutRequest(BaseModel):
+    plan: Literal["pro", "professional"] = "pro"
+    interval: Literal["month", "year"] = "month"
+
+
+class PortalRequest(BaseModel):
+    """Optional: open the portal on confirming a switch to this plan and interval."""
+    plan: Literal["pro", "professional"] | None = None
+    interval: Literal["month", "year"] | None = None
+
+
+def _workspace_summary(user_id: str | None) -> dict | None:
+    """For the navigation: whether to show the Students tab (Professional plan or an active trial)."""
+    if not user_id:
+        return None
+    try:
+        found = workspace.access(user_id, touch=False)
+    except Exception as e:  # never break the plan call over this
+        logger.error("Workspace access check failed: %s", type(e).__name__)
+        return None
+    return {"allowed": found["allowed"], "reason": found["reason"],
+            "days_left": (found["trial"] or {}).get("days_left") if found["reason"] == "trial" else None}
 
 
 @app.post("/api/create-checkout-session")
-def create_checkout_session(http: Request, authorization: str | None = Header(default=None)):
+def create_checkout_session(http: Request, checkout: CheckoutRequest | None = None,
+                            authorization: str | None = Header(default=None)):
+    """Stripe Checkout for a plan and interval (default Pro monthly). Adults only."""
     _rate_limit(http, "billing")
     token = (authorization or "").removeprefix("Bearer ").strip()
     user_id = _user_id(authorization)
+    if not _is_adult(authorization):
+        raise HTTPException(status_code=403, detail={"message": MINOR_PURCHASE_MESSAGE, "minor": True})
+    checkout = checkout or CheckoutRequest()
     email = user_data.get_user(token).get("email")
-    return {"url": _billing_call(billing.create_checkout_session, user_id, email, _origin(http))}
+    return {"url": _billing_call(billing.create_checkout_session, user_id, email, _origin(http),
+                                 checkout.plan, checkout.interval)}
 
 
 @app.post("/api/billing-portal")
-def billing_portal(http: Request, authorization: str | None = Header(default=None)):
+def billing_portal(http: Request, portal: PortalRequest | None = None,
+                   authorization: str | None = Header(default=None)):
+    """Stripe Customer Portal (card, invoices, switch plan or period, cancel)."""
     _rate_limit(http, "billing")
-    return {"url": _billing_call(billing.create_portal_session, _user_id(authorization), _origin(http))}
+    portal = portal or PortalRequest()
+    return {"url": _billing_call(billing.create_portal_session, _user_id(authorization), _origin(http),
+                                 portal.plan, portal.interval)}
 
 
 @app.delete("/me/account")
@@ -912,6 +1174,7 @@ def cancel_subscription(authorization: str | None = Header(default=None)):
 
 
 @app.post("/api/webhook")
+@app.post("/stripe/webhook")  # same handler; either URL works as the Stripe webhook endpoint
 async def stripe_webhook(http: Request):
     payload = await http.body()
     try:
@@ -980,11 +1243,18 @@ def my_fit(unitid: int, authorization: str | None = Header(default=None)):
         facts = pro_features.fit_facts(unitid, profile)
         if not facts:
             raise HTTPException(status_code=404, detail="School not found")
-        try:
-            facts["summary"] = pro_features.fit_summary(facts, _get_client())
-        except anthropic.APIError as e:
-            logger.error("Fit summary failed: %s", e)
-            facts["summary"] = None
+        facts["summary"] = None
+        # The short AI note counts toward the per-minute AI limit and stops with the daily spend hard stop.
+        if _env_int("AI_BURST_PER_MINUTE", 6) <= 0 or rate_limiter.allow(
+                f"ai-burst:user:{user_id}", _env_int("AI_BURST_PER_MINUTE", 6)):
+            if not ai_costs.spending_paused():
+                stats: dict = {}
+                try:
+                    facts["summary"] = pro_features.fit_summary(facts, _get_client(), stats)
+                except anthropic.APIError as e:
+                    logger.error("Fit summary failed: %s", type(e).__name__)
+                ai_costs.record(user_id, plans.plan_name(user_id),
+                                ai_costs.cost_usd(stats.get("usage"), stats.get("model")), question=False)
     facts["profile_complete"] = any(profile.get(k) for k in ("sat", "act", "family_income", "intended_major"))
     return facts
 
@@ -1137,6 +1407,251 @@ def report_page(token: str, http: Request):
     return HTMLResponse(_page_html("report.html").replace("<!--report-->", body), headers=headers)
 
 
+# ---------- Professional workspace (independent consultants) ----------
+# Student folders, per-student lists and notes, a dashboard across students and family reports per student.
+# See backend/workspace.py. Every route checks the signed-in user, their Professional plan or trial, and that
+# the folder belongs to them (someone else's folder is "not found"). Sign-in is a bearer token, not a cookie,
+# so a cross-site form can't act for the user; write routes also refuse requests from another site's Origin.
+
+WORKSPACE_UPGRADE = ("The student workspace is part of the Professional plan. Start a free 14-day trial or "
+                     "upgrade to keep using it.")
+
+
+class StudentRequest(BaseModel):
+    """A student folder. Only these fields exist: no email, phone, full name or birthdate fields on purpose."""
+    display_name: str = Field(max_length=60)
+    grad_year: int | None = None
+    sat: int | None = None
+    act: int | None = None
+    home_state: str | None = Field(default=None, max_length=2)
+    home_zip: str | None = Field(default=None, max_length=5)
+    income_bracket: str | None = Field(default=None, max_length=20)
+    budget: int | None = None
+    intended_major: str | None = Field(default=None, max_length=200)
+
+
+class StudentNoteRequest(BaseModel):
+    text: str = Field(max_length=workspace.NOTE_MAX_CHARS + 500)
+
+
+class SuggestRequest(BaseModel):
+    """Filters on top of the student's folder for a suggested list (nothing is stored)."""
+    states: list[Annotated[str, Field(pattern=r"^[A-Za-z]{2}$")]] = Field(default=[], max_length=15)
+    max_distance_miles: int | None = Field(default=None, ge=1, le=3000)
+    ownership: Literal["any", "public", "private", "private_nonprofit"] = "any"
+    size: Literal["any", "small", "medium", "large"] = "any"
+    test_optional: bool = False
+    per_category: int | None = Field(default=None, ge=1, le=plans.PRO_LIST_PER_CATEGORY_MAX)
+
+
+def _workspace_error(e: workspace.WorkspaceError, status: int = 400):
+    raise HTTPException(status_code=status, detail={"message": str(e), "field": e.field})
+
+
+def _check_write_origin(http: Request) -> None:
+    if not _same_origin(http):
+        raise HTTPException(status_code=403, detail="This request came from another site.")
+
+
+def _workspace_user(http: Request, authorization: str | None, write: bool = False) -> str:
+    """The signed-in consultant with workspace access (Professional or trial); 402 with an upsell otherwise."""
+    _rate_limit(http, "workspace-write" if write else "workspace", scale=2 if write else 4)
+    if write:
+        _check_write_origin(http)
+    user_id = _user_id(authorization)
+    if not workspace.access(user_id)["allowed"]:
+        raise HTTPException(status_code=402, detail={"message": WORKSPACE_UPGRADE, "upgrade": True, "workspace": True})
+    return user_id
+
+
+def _student(user_id: str, student_id: str) -> dict:
+    student = workspace.get_student(user_id, student_id)
+    if not student:
+        raise HTTPException(status_code=404, detail="Student not found")
+    return student
+
+
+@app.get("/me/workspace/access")
+def workspace_access(http: Request, authorization: str | None = Header(default=None)):
+    """Whether the workspace is open to this user, and their trial state (works on every plan)."""
+    _rate_limit(http, "workspace", scale=4)
+    return workspace.access(_user_id(authorization))
+
+
+@app.post("/me/workspace/trial")
+def workspace_trial(http: Request, authorization: str | None = Header(default=None)):
+    """Start the one free 14-day workspace trial. Adults only: consultants keep other people's children's data."""
+    _rate_limit(http, "workspace-write", scale=2)
+    _check_write_origin(http)
+    user_id = _user_id(authorization)
+    if not _is_adult(authorization):
+        raise HTTPException(status_code=403, detail={"message": "The student workspace is for adults (18 or older) "
+                                                                 "who advise students.", "field": None})
+    try:
+        return workspace.start_trial(user_id)
+    except workspace.WorkspaceError as e:
+        _workspace_error(e)
+
+
+@app.get("/me/workspace/dashboard")
+def workspace_dashboard(http: Request, include_archived: bool = False,
+                        authorization: str | None = Header(default=None)):
+    user_id = _workspace_user(http, authorization)
+    return workspace.dashboard(user_id, include_archived=include_archived)
+
+
+@app.get("/me/workspace/activity")
+def workspace_activity(http: Request, authorization: str | None = Header(default=None)):
+    return {"activity": workspace.activity(_workspace_user(http, authorization))}
+
+
+@app.post("/me/workspace/students")
+def create_student(request: StudentRequest, http: Request, authorization: str | None = Header(default=None)):
+    user_id = _workspace_user(http, authorization, write=True)
+    try:
+        student = workspace.create_student(user_id, request.model_dump())
+    except workspace.WorkspaceError as e:
+        _workspace_error(e)
+    analytics.count("student_added", "/workspace")
+    return {"student": workspace.public(student)}
+
+
+@app.get("/me/workspace/students/{student_id}")
+def get_student(student_id: str, http: Request, authorization: str | None = Header(default=None)):
+    user_id = _workspace_user(http, authorization)
+    return workspace.student_detail(user_id, _student(user_id, student_id))
+
+
+@app.put("/me/workspace/students/{student_id}")
+def update_student(student_id: str, request: StudentRequest, http: Request,
+                   authorization: str | None = Header(default=None)):
+    user_id = _workspace_user(http, authorization, write=True)
+    try:
+        student = workspace.update_student(user_id, _student(user_id, student_id), request.model_dump())
+    except workspace.WorkspaceError as e:
+        _workspace_error(e)
+    return {"student": workspace.public(student)}
+
+
+@app.post("/me/workspace/students/{student_id}/archive")
+def archive_student(student_id: str, http: Request, authorization: str | None = Header(default=None)):
+    user_id = _workspace_user(http, authorization, write=True)
+    return {"student": workspace.public(workspace.set_archived(user_id, _student(user_id, student_id), True))}
+
+
+@app.post("/me/workspace/students/{student_id}/restore")
+def restore_student(student_id: str, http: Request, authorization: str | None = Header(default=None)):
+    user_id = _workspace_user(http, authorization, write=True)
+    return {"student": workspace.public(workspace.set_archived(user_id, _student(user_id, student_id), False))}
+
+
+@app.delete("/me/workspace/students/{student_id}")
+def delete_student(student_id: str, http: Request, authorization: str | None = Header(default=None)):
+    """Delete a folder with its list, notes and report links (recorded in the activity log, counts only)."""
+    user_id = _workspace_user(http, authorization, write=True)
+    return {"deleted": True, **workspace.delete_student(user_id, _student(user_id, student_id))}
+
+
+@app.put("/me/workspace/students/{student_id}/schools/{unitid}")
+def add_student_school(student_id: str, unitid: int, http: Request, authorization: str | None = Header(default=None)):
+    user_id = _workspace_user(http, authorization, write=True)
+    try:
+        added = workspace.add_school(user_id, _student(user_id, student_id), unitid)
+    except workspace.WorkspaceError as e:
+        _workspace_error(e)
+    return {"added": added}
+
+
+@app.delete("/me/workspace/students/{student_id}/schools/{unitid}")
+def remove_student_school(student_id: str, unitid: int, http: Request,
+                          authorization: str | None = Header(default=None)):
+    user_id = _workspace_user(http, authorization, write=True)
+    if not workspace.remove_school(user_id, _student(user_id, student_id), unitid):
+        raise HTTPException(status_code=404, detail="That school isn't on this student's list")
+    return {"removed": True}
+
+
+@app.post("/me/workspace/students/{student_id}/suggest")
+def suggest_for_student(student_id: str, request: SuggestRequest, http: Request,
+                        authorization: str | None = Header(default=None)):
+    """Reach / match / safety suggestions from the student's folder (the same rules as the list builder)."""
+    _rate_limit(http, "lists")
+    user_id = _workspace_user(http, authorization)
+    student = _student(user_id, student_id)
+    filters = request.model_dump()
+    per_category = filters.pop("per_category") or plans.PRO_LIST_PER_CATEGORY
+    try:
+        result = workspace.suggest(student, filters, per_category)
+    except school_list.ListError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error("Workspace suggestions failed: %s", type(e).__name__)
+        raise HTTPException(status_code=500, detail="Couldn't build suggestions right now. Please try again.")
+    result["on_list"] = workspace.school_ids(user_id, student)
+    return result
+
+
+@app.post("/me/workspace/students/{student_id}/notes")
+def add_student_note(student_id: str, request: StudentNoteRequest, http: Request,
+                     authorization: str | None = Header(default=None)):
+    user_id = _workspace_user(http, authorization, write=True)
+    try:
+        return workspace.add_note(user_id, _student(user_id, student_id), request.text)
+    except workspace.WorkspaceError as e:
+        _workspace_error(e)
+
+
+@app.put("/me/workspace/students/{student_id}/notes/{note_id}")
+def edit_student_note(student_id: str, note_id: int, request: StudentNoteRequest, http: Request,
+                      authorization: str | None = Header(default=None)):
+    user_id = _workspace_user(http, authorization, write=True)
+    try:
+        note = workspace.update_note(user_id, _student(user_id, student_id), note_id, request.text)
+    except workspace.WorkspaceError as e:
+        _workspace_error(e)
+    if not note:
+        raise HTTPException(status_code=404, detail="Note not found")
+    return note
+
+
+@app.delete("/me/workspace/students/{student_id}/notes/{note_id}")
+def delete_student_note(student_id: str, note_id: int, http: Request, authorization: str | None = Header(default=None)):
+    user_id = _workspace_user(http, authorization, write=True)
+    if not workspace.delete_note(user_id, _student(user_id, student_id), note_id):
+        raise HTTPException(status_code=404, detail="Note not found")
+    return {"deleted": True}
+
+
+@app.post("/me/workspace/students/{student_id}/reports")
+def create_student_report(student_id: str, http: Request, authorization: str | None = Header(default=None)):
+    """A private, expiring (30 days), revocable family report link for this student's list."""
+    _rate_limit(http, "reports")
+    user_id = _workspace_user(http, authorization, write=True)
+    try:
+        created = workspace.create_report(user_id, _student(user_id, student_id))
+    except (workspace.WorkspaceError, ValueError) as e:
+        raise HTTPException(status_code=400, detail={"message": str(e), "field": None})
+    analytics.count("report_shared", "/workspace")
+    return _report_view(created, http)
+
+
+@app.delete("/me/workspace/students/{student_id}/reports/{report_id}")
+def revoke_student_report(student_id: str, report_id: int, http: Request,
+                          authorization: str | None = Header(default=None)):
+    user_id = _workspace_user(http, authorization, write=True)
+    if not workspace.revoke_report(user_id, _student(user_id, student_id), report_id):
+        raise HTTPException(status_code=404, detail="Report not found")
+    return {"revoked": True}
+
+
+@app.delete("/me/workspace")
+def delete_workspace(http: Request, authorization: str | None = Header(default=None)):
+    """Delete every student folder now. Works on any plan, so data can always be removed."""
+    _rate_limit(http, "workspace-write", scale=2)
+    _check_write_origin(http)
+    return {"deleted": True, **workspace.delete_all(_user_id(authorization), log=True)}
+
+
 @app.get("/me/checklist/{unitid}")
 def my_checklist(unitid: int, authorization: str | None = Header(default=None)):
     return {"items": pro_features.get_checklist(_require_pro(authorization), unitid)}
@@ -1266,6 +1781,11 @@ def compare_page():
 @app.get("/lists")
 def lists_page():
     return _page("lists.html")
+
+
+@app.get("/workspace")
+def workspace_page():
+    return _page("workspace.html")
 
 
 @app.get("/pricing")

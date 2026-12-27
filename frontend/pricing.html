@@ -8,7 +8,7 @@
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#f7f5f0" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0c151c" media="(prefers-color-scheme: dark)">
-  <meta name="description" content="CollegeCopilot is free to start. Pro adds unlimited AI questions, a deadline calendar, fit analysis and more.">
+  <meta name="description" content="CollegeCopilot is free to start. Pro ($29.99 a month or $199 a year) adds up to 60 AI questions a day and every list tool; Professional ($99 a month, 14 days free) adds a student workspace for consultants.">
   <meta property="og:image" content="/static/og-image.png">
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary_large_image">
@@ -38,73 +38,100 @@
       <div class="container">
         <div class="banners">
           <div class="callout success" id="success-banner" hidden role="status"></div>
-          <div class="callout info" id="cancel-banner" hidden role="status">Checkout was cancelled. You haven't been charged, and you can upgrade any time.</div>
+          <div class="callout info" id="cancel-banner" hidden role="status">Checkout was cancelled. You haven't been charged, and you can choose a plan any time.</div>
+          <div class="callout success" id="switch-banner" hidden role="status">Your plan change is confirmed. Stripe emails you a receipt for any difference.</div>
         </div>
 
         <div class="section-head center pricing-head">
           <span class="eyebrow">Pricing</span>
-          <h1 class="title-1">Free to start. Pro when you want more.</h1>
-          <p class="lead">No credit card to begin. Everything on Free stays free.</p>
-          <p class="callout note soon-note" id="pro-soon-note" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span><b>Pro is coming soon.</b> Payments aren't switched on yet, so nobody can be charged. Everything on the Free plan works today.</span></p>
+          <h1 class="title-1">Free to start. Pay only when it earns its place.</h1>
+          <p class="lead">No card to begin. Pro for families going deep on a college search, Professional for consultants who advise many students.</p>
+          <p class="callout note soon-note" id="pro-soon-note" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span><b>Paid plans are coming soon.</b> Payments aren't switched on yet, so nobody can be charged. Everything on the Free plan works today.</span></p>
         </div>
 
-        <div class="price-cards">
+        <div class="billing-toggle" role="radiogroup" aria-label="Billing period" id="billing-toggle">
+          <button type="button" role="radio" aria-checked="true" data-interval="month">Monthly</button>
+          <button type="button" role="radio" aria-checked="false" data-interval="year">Yearly <span class="save-pill" id="save-pill">Save 45%</span></button>
+        </div>
+
+        <div class="price-cards three">
           <section class="price-card" aria-labelledby="free-title">
             <div class="price-top">
               <h2 class="price-name" id="free-title">Free</h2>
               <p class="price-desc">Everything you need to start exploring colleges.</p>
             </div>
             <div class="price-amount"><b>$0</b><span>forever</span></div>
+            <p class="price-sub">No card, no trial clock.</p>
             <ul class="price-list">
-              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span><span data-plan-value="free.daily_questions">10</span> AI questions per day</span></li>
+              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span><span data-plan-value="free.daily_questions">10</span> AI questions a day (<span data-plan-value="free.monthly_questions">150</span> a month)</span></li>
               <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>School search and full school profiles</span></li>
-              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Reach, match and safety school lists (<span data-plan-value="free.school_list_per_category">2</span> per group)</span></li>
-              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Save up to <span data-plan-value="free.saved_schools">3</span> schools</span></li>
-              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Compare up to <span data-plan-value="free.compare_schools">3</span> schools</span></li>
+              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Reach, match and safety lists (<span data-plan-value="free.school_list_per_category">2</span> per group)</span></li>
+              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Save up to <span data-plan-value="free.saved_schools">3</span> schools, compare up to <span data-plan-value="free.compare_schools">3</span></span></li>
               <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Latest <span data-plan-value="free.visible_reviews">2</span> student reviews per school</span></li>
-              <li class="locked"><span class="lock" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span><span class="sr-only">Pro only: </span>Deadline tracker with calendar export</span></li>
-              <li class="locked"><span class="lock" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span><span class="sr-only">Pro only: </span>"Why this school?" fit analysis</span></li>
-              <li class="locked"><span class="lock" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span><span class="sr-only">Pro only: </span>Application checklists and CSV export</span></li>
+              <li class="locked"><span class="lock" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span><span class="sr-only">Not included: </span>Deadline calendar, checklists, fit analysis, CSV export</span></li>
             </ul>
             <div class="price-action">
               <button type="button" class="btn btn-secondary btn-lg price-btn" id="free-cta">Start free</button>
             </div>
           </section>
 
-          <section class="price-card pro" aria-labelledby="pro-title">
-            <span class="price-ribbon">For serious searchers</span>
+          <section class="price-card pro" aria-labelledby="pro-title" id="pro">
+            <span class="price-ribbon">Most popular with families</span>
             <div class="price-top">
               <h2 class="price-name" id="pro-title">Pro <span class="pro-badge big">PRO</span></h2>
-              <p class="price-desc">For serious applicants building and tracking their college list.</p>
+              <p class="price-desc">For students and parents building and tracking a serious college list.</p>
             </div>
-            <div class="price-amount"><b data-pro-price>$9</b><span>/ month</span></div>
-            <p class="price-soon" id="pro-price-note" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span>Planned price. You can't be charged until payments open.</span></p>
+            <div class="price-amount"><b data-plan-amount="pro">$29.99</b><span data-plan-per="pro">/ month</span></div>
+            <p class="price-sub" data-plan-sub="pro">or $199 a year (save 45%)</p>
             <ul class="price-list">
-              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span><b>Unlimited</b> AI questions</span></li>
+              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Up to <b><span data-plan-value="pro.daily_questions">60</span></b> AI questions a day (<span data-plan-value="pro.monthly_questions">800</span> a month)</span></li>
               <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Save unlimited schools</span></li>
               <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Compare up to <span data-plan-value="pro.compare_schools">10</span> schools side by side</span></li>
               <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>School lists with up to <span data-plan-value="pro.school_list_per_category">10</span> per group</span></li>
-              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>All student reviews</span></li>
-              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Deadline tracker with calendar export (.ics)</span></li>
-              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>"Why this school?" personalized fit analysis</span></li>
-              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Application checklist for every school and CSV export</span></li>
-              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Priority response queue and early access to new features</span></li>
+              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Deadline calendar (.ics), checklists and CSV export</span></li>
+              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>"Why this school?" fit analysis and all student reviews</span></li>
+              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Priority answers when the service is busy</span></li>
             </ul>
             <div class="price-action">
-              <label class="terms-check pro-consent" id="pro-consent">
-                <input type="checkbox" id="pro-age">
-                <span>I'm 18 or older, or I have my parent's or guardian's permission</span>
-              </label>
-              <button type="button" class="btn btn-primary btn-lg price-btn" id="pro-cta" disabled>Loading...</button>
-              <p class="plan-status" id="pro-status" hidden></p>
-              <div class="plan-links" id="pro-links" hidden>
-                <button type="button" class="link-btn" id="manage-billing">Manage billing</button>
-                <button type="button" class="link-btn danger" id="cancel-sub">Cancel subscription</button>
+              <p class="plan-status" data-plan-status="pro" hidden></p>
+              <button type="button" class="btn btn-primary btn-lg price-btn" data-plan-cta="pro" disabled>Loading...</button>
+              <p class="minor-note" data-minor-note hidden>Paid plans are bought by an adult. Ask a parent or guardian to sign up with their own account and choose a plan. Everything on Free keeps working for you.</p>
+              <div class="plan-links" data-plan-links="pro" hidden>
+                <button type="button" class="link-btn" data-manage>Manage billing</button>
+                <button type="button" class="link-btn danger" data-cancel>Cancel subscription</button>
               </div>
-              <p class="price-fine" id="pro-fine">Cancel anytime. Secure payment by Stripe.</p>
+              <p class="price-fine" data-plan-fine="pro">Cancel anytime. Secure payment by Stripe.</p>
+            </div>
+          </section>
+
+          <section class="price-card professional" aria-labelledby="professional-title" id="professional">
+            <div class="price-top">
+              <h2 class="price-name" id="professional-title">Professional</h2>
+              <p class="price-desc">For independent college consultants with a caseload of students.</p>
+            </div>
+            <div class="price-amount"><b data-plan-amount="professional">$99</b><span data-plan-per="professional">/ month</span></div>
+            <p class="price-sub" data-plan-sub="professional">14 days free, then billed monthly</p>
+            <ul class="price-list">
+              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span><b>Everything in Pro</b></span></li>
+              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Up to <b><span data-plan-value="professional.daily_questions">200</span></b> AI questions a day (<span data-plan-value="professional.monthly_questions">2,000</span> a month)</span></li>
+              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Student workspace: a private folder, list and notes per student</span></li>
+              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Caseload dashboard: every deadline and list warning in one place</span></li>
+              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>One-click family report to share with each family</span></li>
+              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Minimal student data: first names or initials only, encrypted</span></li>
+            </ul>
+            <div class="price-action">
+              <p class="plan-status" data-plan-status="professional" hidden></p>
+              <button type="button" class="btn btn-secondary btn-lg price-btn" data-plan-cta="professional" disabled>Loading...</button>
+              <p class="minor-note" data-minor-note hidden>Professional is for adults (18 or older) who advise students.</p>
+              <div class="plan-links" data-plan-links="professional" hidden>
+                <button type="button" class="link-btn" data-manage>Manage billing</button>
+                <button type="button" class="link-btn danger" data-cancel>Cancel subscription</button>
+              </div>
+              <p class="price-fine" data-plan-fine="professional">Card required for the trial. Cancel before it ends and you pay nothing.</p>
             </div>
           </section>
         </div>
+        <p class="price-footnote">Prices in U.S. dollars. Sales tax may be added at checkout where it applies. Plans renew automatically until you cancel.</p>
 
         <section class="plans-compare" aria-labelledby="compare-title">
           <div class="section-head center">
@@ -113,19 +140,22 @@
           </div>
           <div class="table-scroll">
             <table class="data-table plan-table">
-              <thead><tr><th scope="col">Feature</th><th scope="col">Free</th><th scope="col" class="pro-col">Pro</th></tr></thead>
+              <thead><tr><th scope="col">Feature</th><th scope="col">Free</th><th scope="col" class="pro-col">Pro</th><th scope="col">Professional</th></tr></thead>
               <tbody>
-                <tr><th scope="row">AI questions</th><td><span data-plan-value="free.daily_questions">10</span> per day</td><td class="pro-col">Unlimited</td></tr>
-                <tr><th scope="row">School search and profiles</th><td><span class="mark yes"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="sr-only">Included</span></td><td class="pro-col"><span class="mark yes"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="sr-only">Included</span></td></tr>
-                <tr><th scope="row">Reach, match and safety lists</th><td><span data-plan-value="free.school_list_per_category">2</span> per group</td><td class="pro-col">Up to <span data-plan-value="pro.school_list_per_category">10</span> per group</td></tr>
-                <tr><th scope="row">Saved schools</th><td><span data-plan-value="free.saved_schools">3</span></td><td class="pro-col">Unlimited</td></tr>
-                <tr><th scope="row">Side-by-side compare</th><td><span data-plan-value="free.compare_schools">3</span> schools</td><td class="pro-col"><span data-plan-value="pro.compare_schools">10</span> schools</td></tr>
-                <tr><th scope="row">Student reviews</th><td>Latest <span data-plan-value="free.visible_reviews">2</span> per school</td><td class="pro-col">All</td></tr>
-                <tr><th scope="row">Deadline calendar (.ics)</th><td><span class="mark no" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span class="sr-only">Not included</span></td><td class="pro-col"><span class="mark yes"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="sr-only">Included</span></td></tr>
-                <tr><th scope="row">"Why this school?" fit analysis</th><td><span class="mark no" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span class="sr-only">Not included</span></td><td class="pro-col"><span class="mark yes"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="sr-only">Included</span></td></tr>
-                <tr><th scope="row">Application checklists</th><td><span class="mark no" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span class="sr-only">Not included</span></td><td class="pro-col"><span class="mark yes"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="sr-only">Included</span></td></tr>
-                <tr><th scope="row">CSV export</th><td><span class="mark no" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span class="sr-only">Not included</span></td><td class="pro-col"><span class="mark yes"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="sr-only">Included</span></td></tr>
-                <tr><th scope="row">Priority response queue</th><td><span class="mark no" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span class="sr-only">Not included</span></td><td class="pro-col"><span class="mark yes"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="sr-only">Included</span></td></tr>
+                <tr><th scope="row">AI questions per day</th><td><span data-plan-value="free.daily_questions">10</span></td><td class="pro-col"><span data-plan-value="pro.daily_questions">60</span></td><td><span data-plan-value="professional.daily_questions">200</span></td></tr>
+                <tr><th scope="row">AI questions per month</th><td><span data-plan-value="free.monthly_questions">150</span></td><td class="pro-col"><span data-plan-value="pro.monthly_questions">800</span></td><td><span data-plan-value="professional.monthly_questions">2,000</span></td></tr>
+                <tr><th scope="row">School search and profiles</th><td><span class="mark yes"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="sr-only">Included</span></td><td class="pro-col"><span class="mark yes"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="sr-only">Included</span></td><td><span class="mark yes"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="sr-only">Included</span></td></tr>
+                <tr><th scope="row">Reach, match and safety lists</th><td><span data-plan-value="free.school_list_per_category">2</span> per group</td><td class="pro-col">Up to <span data-plan-value="pro.school_list_per_category">10</span> per group</td><td>Up to <span data-plan-value="professional.school_list_per_category">10</span> per group</td></tr>
+                <tr><th scope="row">Saved schools</th><td><span data-plan-value="free.saved_schools">3</span></td><td class="pro-col">Unlimited</td><td>Unlimited</td></tr>
+                <tr><th scope="row">Side-by-side compare</th><td><span data-plan-value="free.compare_schools">3</span> schools</td><td class="pro-col"><span data-plan-value="pro.compare_schools">10</span> schools</td><td><span data-plan-value="professional.compare_schools">10</span> schools</td></tr>
+                <tr><th scope="row">Student reviews</th><td>Latest <span data-plan-value="free.visible_reviews">2</span></td><td class="pro-col">All</td><td>All</td></tr>
+                <tr><th scope="row">Deadline calendar (.ics)</th><td><span class="mark no" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span class="sr-only">Not included</span></td><td class="pro-col"><span class="mark yes"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="sr-only">Included</span></td><td><span class="mark yes"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="sr-only">Included</span></td></tr>
+                <tr><th scope="row">"Why this school?" fit analysis</th><td><span class="mark no" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span class="sr-only">Not included</span></td><td class="pro-col"><span class="mark yes"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="sr-only">Included</span></td><td><span class="mark yes"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="sr-only">Included</span></td></tr>
+                <tr><th scope="row">Application checklists and CSV export</th><td><span class="mark no" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span class="sr-only">Not included</span></td><td class="pro-col"><span class="mark yes"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="sr-only">Included</span></td><td><span class="mark yes"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="sr-only">Included</span></td></tr>
+                <tr><th scope="row">Priority answers when busy</th><td><span class="mark no" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span class="sr-only">Not included</span></td><td class="pro-col"><span class="mark yes"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="sr-only">Included</span></td><td><span class="mark yes"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="sr-only">Included</span></td></tr>
+                <tr><th scope="row">Student workspace and caseload dashboard</th><td><span class="mark no" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span class="sr-only">Not included</span></td><td class="pro-col"><span class="mark no" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span class="sr-only">Not included</span></td><td><span class="mark yes"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="sr-only">Included</span></td></tr>
+                <tr><th scope="row">Family report per student</th><td><span class="mark no" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span class="sr-only">Not included</span></td><td class="pro-col"><span class="mark no" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span class="sr-only">Not included</span></td><td><span class="mark yes"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="sr-only">Included</span></td></tr>
+                <tr><th scope="row">Free trial</th><td>-</td><td class="pro-col">-</td><td>14 days</td></tr>
               </tbody>
             </table>
           </div>
@@ -140,25 +170,32 @@
             </div>
             <div class="faq-list">
               <details id="soon-faq" hidden>
-                <summary>When can I get Pro?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
-                <p>Payments aren't switched on yet. Until they are, nobody can be charged, and everything on the Free plan keeps working. The upgrade button on this page turns on as soon as Pro opens.</p>
+                <summary>When can I get a paid plan?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+                <p>Payments aren't switched on yet. Until they are, nobody can be charged, and everything on the Free plan keeps working. The buttons on this page turn on as soon as paid plans open.</p>
               </details>
               <details>
                 <summary>Can I cancel anytime?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
-                <p>Yes. Cancel from this page or the billing portal. You keep Pro until the end of the month you paid for, then
-                  move back to Free. Your saved schools stay, but you'll only be able to add more while you have fewer than 3.</p>
+                <p>Yes, in a few clicks under Manage billing (in your account menu or on this page). You keep your plan until the end of the period you paid for, then move back to Free. Your saved schools stay; you can add more again once you have fewer than 3.</p>
               </details>
               <details>
-                <summary>When do free questions reset?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
-                <p>Every day at midnight UTC (7 or 8 pm Eastern, depending on daylight saving time).</p>
+                <summary>How does the Professional trial work?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+                <p>You get 14 days of Professional free. Checkout asks for a card but charges nothing until the trial ends, and Stripe emails you a reminder before it does. Cancel before then and you pay nothing. Each account gets one free trial: if you already used the workspace trial, a trial that is still running carries over to its end date.</p>
               </details>
               <details>
-                <summary>Can a student under 18 buy Pro?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
-                <p>Yes, with a parent's or guardian's permission. Tick the box above the upgrade button to confirm you're 18 or older or have that permission.</p>
+                <summary>Can I switch between monthly and yearly, or between Pro and Professional?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+                <p>Yes. Open Manage billing and pick the new plan. Stripe works out the difference for the days left, so you only pay for what you use.</p>
               </details>
               <details>
-                <summary>What does "priority response queue" mean?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
-                <p>When many people are asking questions at once, Pro questions are answered first.</p>
+                <summary>When do daily questions reset?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+                <p>Every day at midnight U.S. Eastern time. Monthly limits reset on the first of each month.</p>
+              </details>
+              <details>
+                <summary>Can a student under 18 buy a plan?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+                <p>No. Paid plans are bought by an adult. A parent or guardian can sign up with their own account and choose a plan; students keep everything on Free.</p>
+              </details>
+              <details>
+                <summary>Do I get a receipt? Is tax added?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+                <p>Stripe emails a receipt for every payment and keeps your invoices under Manage billing. Where sales tax applies, it is shown at checkout before you pay.</p>
               </details>
               <details>
                 <summary>Is my payment information safe?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
@@ -166,8 +203,7 @@
               </details>
               <details>
                 <summary>Where does the data come from?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
-                <p>Official public sources such as the U.S. Department of Education's College Scorecard and IPEDS, the
-                  Bureau of Labor Statistics and Opportunity Insights. Always confirm important details with each school.</p>
+                <p>Official public sources such as the U.S. Department of Education's College Scorecard and IPEDS, the Bureau of Labor Statistics and Opportunity Insights. Always confirm important details with each school.</p>
               </details>
             </div>
           </div>
@@ -175,7 +211,7 @@
 
         <ul class="trust-row" aria-label="Payments and privacy">
           <li><span class="icon-tile"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span><b>Secure payment by Stripe</b>We never see or store your card number.</span></li>
-          <li><span class="icon-tile"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span><b>Cancel anytime</b>From this page or the billing portal, in a few clicks.</span></li>
+          <li><span class="icon-tile"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span><b>Cancel anytime</b>From Manage billing, in a few clicks.</span></li>
           <li><span class="icon-tile"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2 2 4-4"/></svg></span><span><b>No ads, no data selling</b>Read our <a href="/privacy">Privacy Policy</a>.</span></li>
         </ul>
       </div>
@@ -185,96 +221,215 @@
   <!--#include site-footer-->
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
+  <script src="/static/human-check.js"></script>
   <script src="/static/auth.js"></script>
   <script>
     const params = new URLSearchParams(location.search);
-    const proCta = document.getElementById("pro-cta");
     const freeCta = document.getElementById("free-cta");
-    let wantsCheckout = false;  // signed-out visitor clicked Upgrade: continue to checkout after sign-in
-    let planReady = false;  // the Pro button stays on "Loading..." until the plan (and payments_enabled) arrives
-    let confirming = false;  // back from Stripe Checkout, waiting for Stripe to confirm the payment
+    const LABELS = { pro: "Pro", professional: "Professional" };
+    let interval = params.get("interval") === "year" ? "year" : "month";
+    let wantsCheckout = null;  // signed-out visitor chose a plan: continue to checkout after sign-in
+    let planReady = false;     // buttons stay on "Loading..." until the plan (and payments_enabled) arrives
+    let confirming = false;    // back from Stripe Checkout, waiting for Stripe to confirm the payment
+    let busy = false;
     // The server puts the configured SUPPORT_EMAIL here, or an empty string when none is set.
     const SUPPORT_EMAIL = "<!--support-email-->support@collegecopilot.com<!--/support-email-->";
 
-    function formatDay(value) {
-      return value ? new Date(value).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" }) : "";
+    const el = (attr, name) => document.querySelector(`[${attr}="${name}"]`);
+
+    // The price a card shows for the chosen period: yearly Professional falls back to monthly while it isn't offered.
+    function chosenPrice(name) {
+      return planPrice(name, interval) || planPrice(name, "month");
+    }
+
+    function savePercent() {
+      const month = planPrice("pro", "month"), year = planPrice("pro", "year");
+      if (!month || !year) return 0;
+      return Math.round((1 - year.amount_cents / (month.amount_cents * 12)) * 100);
+    }
+
+    function renderPrices() {
+      const save = savePercent();
+      const pill = document.getElementById("save-pill");
+      pill.textContent = save > 0 ? `Save ${save}%` : "";
+      pill.hidden = save <= 0;
+      document.getElementById("billing-toggle").hidden = !planPrice("pro", "year");
+      for (const button of document.querySelectorAll("#billing-toggle [data-interval]")) {
+        button.setAttribute("aria-checked", String(button.dataset.interval === interval));
+      }
+      for (const name of ["pro", "professional"]) {
+        const price = chosenPrice(name);
+        if (!price) continue;
+        el("data-plan-amount", name).textContent = formatMoney(price.amount_cents, price.currency);
+        el("data-plan-per", name).textContent = price.interval === "year" ? "/ year" : "/ month";
+        const sub = el("data-plan-sub", name);
+        const trial = name === "professional" ? trialText() : "";
+        if (price.interval === "year") {
+          sub.textContent = `${formatMoney(Math.floor(price.amount_cents / 12), price.currency)} a month, billed yearly` +
+            (trial ? ` · ${trial}` : "");
+        } else if (name === "pro" && planPrice("pro", "year")) {
+          const year = planPrice("pro", "year");
+          sub.textContent = `or ${formatMoney(year.amount_cents, year.currency)} a year` + (save > 0 ? ` (save ${save}%)` : "");
+        } else if (name === "professional") {
+          sub.textContent = (trial ? `${trial}, then billed monthly` : "Billed monthly") +
+            (interval === "year" ? ". Yearly billing is coming soon." : "");
+        } else {
+          sub.textContent = "Billed monthly";
+        }
+      }
+    }
+
+    // "14 days free" for a new account, "Your trial continues to May 3" for a running workspace trial, "" otherwise.
+    function trialText() {
+      const trial = plan.professional_trial;
+      if (!trial || !trial.days) return plan.professional_trial ? "" : "14 days free";
+      if (trial.ends_at) return `Your trial continues to ${formatPlanDay(trial.ends_at)}`;
+      return `${trial.days} days free`;
+    }
+
+    function currentPaid() {
+      return isPro() ? plan.plan : null;
+    }
+
+    // What a plan's button says and does: checkout, switch (portal), or nothing.
+    function ctaState(name) {
+      const price = chosenPrice(name);
+      const current = currentPaid();
+      if (!planReady) return { text: "Loading...", disabled: true };
+      if (confirming) return { text: "Confirming your payment...", disabled: true };
+      if (current === name && (!plan.interval || !price || plan.interval === price.interval)) {
+        return { text: "Your current plan", disabled: true, current: true };
+      }
+      if (plan.payments_enabled === false) return { text: "Payments coming soon", disabled: true, soon: true };
+      if (!price) return { text: "Not available yet", disabled: true };
+      if (current) {
+        const text = current === name ? `Switch to ${price.interval === "year" ? "yearly" : "monthly"} billing` : `Switch to ${LABELS[name]}`;
+        return { text, action: "switch" };
+      }
+      if (session && plan.can_purchase === false) return { text: "Ask a parent or guardian", disabled: true, minor: true };
+      if (name === "professional") {
+        const trial = plan.professional_trial;
+        if (!session || !trial || trial.days) {
+          return { text: trial?.ends_at ? "Keep Professional after your trial" : `Start your ${trial?.days || 14}-day free trial`, action: "checkout" };
+        }
+        return { text: "Subscribe to Professional", action: "checkout" };
+      }
+      return { text: price.interval === "year" ? "Get Pro yearly" : "Upgrade to Pro", action: "checkout" };
     }
 
     function render() {
-      const pro = isPro();
-      const status = document.getElementById("pro-status");
-      document.getElementById("pro-links").hidden = !pro;
-      document.getElementById("pro-consent").hidden = pro || plan.payments_enabled === false;
-      status.hidden = !pro;
-      if (pro) {
-        proCta.textContent = "You're on Pro";
-        proCta.disabled = true;
-        status.textContent = plan.cancel_at_period_end
-          ? `Your Pro plan ends on ${formatDay(plan.current_period_end)}. Renew any time from Manage billing.`
-          : plan.current_period_end ? `Renews on ${formatDay(plan.current_period_end)}.` : "";
-        document.getElementById("cancel-sub").hidden = plan.cancel_at_period_end;
-        freeCta.textContent = "Included in Pro";
+      renderPrices();
+      const current = currentPaid();
+      let minor = false;
+      for (const name of ["pro", "professional"]) {
+        const state = ctaState(name);
+        const button = el("data-plan-cta", name);
+        button.textContent = state.text;
+        button.disabled = Boolean(state.disabled) || busy;
+        button.dataset.action = state.action || "";
+        button.classList.toggle("coming-soon", Boolean(state.soon));
+        button.classList.toggle("is-current", Boolean(state.current));
+        minor = minor || Boolean(state.minor);
+        const mine = current === name;
+        const status = el("data-plan-status", name);
+        status.textContent = mine ? billingStatusText() : "";
+        status.hidden = !status.textContent;
+        status.classList.toggle("warn", mine && plan.status === "past_due");
+        const links = el("data-plan-links", name);
+        links.hidden = !mine;
+        links.querySelector("[data-cancel]").hidden = plan.cancel_at_period_end;
+        el("data-plan-fine", name).hidden = Boolean(state.soon) || mine;
+        el("data-plan-fine", name).textContent = name === "professional"
+          ? (button.dataset.action === "checkout" && (plan.professional_trial?.days ?? 14)
+            ? "Card required for the trial. Cancel before it ends and you pay nothing."
+            : "Cancel anytime. Secure payment by Stripe.")
+          : "Cancel anytime. Secure payment by Stripe.";
+        document.getElementById(name).classList.toggle("is-current", mine);
+      }
+      document.querySelectorAll("[data-minor-note]").forEach(note => { note.hidden = !minor; });
+      if (current) {
+        freeCta.textContent = "Included in your plan";
         freeCta.disabled = true;
-      } else if (!planReady) {
-        proCta.disabled = true;
-        proCta.textContent = "Loading...";
-      } else if (confirming) {
-        proCta.disabled = true;
-        proCta.textContent = "Confirming your payment...";
       } else {
-        proCta.disabled = plan.payments_enabled === false;
-        proCta.textContent = plan.payments_enabled === false ? "Payments coming soon" : "Upgrade to Pro";
         freeCta.textContent = session ? "Your current plan" : "Start free";
         freeCta.disabled = Boolean(session);
       }
-      // Payments off: say so plainly instead of showing a button that does nothing.
-      const soon = planReady && !pro && plan.payments_enabled === false;
-      proCta.classList.toggle("coming-soon", soon);
-      for (const id of ["pro-soon-note", "pro-price-note", "soon-faq"]) document.getElementById(id).hidden = !soon;
-      document.getElementById("pro-fine").hidden = soon;
+      // Payments off: say so plainly instead of showing buttons that do nothing.
+      const soon = planReady && !current && plan.payments_enabled === false;
+      for (const id of ["pro-soon-note", "soon-faq"]) document.getElementById(id).hidden = !soon;
     }
 
-    async function startCheckout() {
-      proCta.disabled = true;
-      proCta.textContent = "Opening secure checkout...";
+    async function startCheckout(choice) {
+      busy = true;
+      render();
+      el("data-plan-cta", choice.plan).textContent = "Opening secure checkout...";
       try {
-        const { url } = await api("/api/create-checkout-session", { method: "POST" });
+        const { url } = await api("/api/create-checkout-session", { method: "POST", body: JSON.stringify(choice) });
         location.href = url;
       } catch (err) {
+        busy = false;
         handleError(err);
         render();
       }
     }
 
-    proCta.addEventListener("click", () => {
-      const consent = document.getElementById("pro-age");
-      if (!consent.checked) {  // under-18s need a parent's or guardian's OK to pay
-        showToast("Please confirm you're 18 or older, or have a parent's or guardian's permission.");
-        consent.focus();
-        return;
+    async function startSwitch(choice) {
+      busy = true;
+      render();
+      try {
+        const { url } = await api("/api/billing-portal", { method: "POST", body: JSON.stringify(choice) });
+        location.href = url;
+      } catch (err) {
+        busy = false;
+        handleError(err);
+        render();
       }
-      if (!session) {
-        wantsCheckout = true;
-        openAuth("signup", "Create a free account first, then you'll continue to secure checkout.");
-        return;
-      }
-      startCheckout();
+    }
+
+    for (const name of ["pro", "professional"]) {
+      el("data-plan-cta", name).addEventListener("click", event => {
+        const price = chosenPrice(name);
+        const choice = { plan: name, interval: price?.interval || "month" };
+        if (event.currentTarget.dataset.action === "switch") return startSwitch(choice);
+        if (!session) {
+          wantsCheckout = choice;
+          openAuth("signup", "Create a free account first (adults only for paid plans), then you'll continue to secure checkout.");
+          return;
+        }
+        startCheckout(choice);
+      });
+    }
+    for (const button of document.querySelectorAll("#billing-toggle [data-interval]")) {
+      button.addEventListener("click", () => {
+        interval = button.dataset.interval;
+        intervalPicked = true;
+        history.replaceState(null, "", interval === "year" ? "/pricing?interval=year" : "/pricing");
+        render();
+      });
+    }
+    document.getElementById("billing-toggle").addEventListener("keydown", event => {
+      if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+      interval = interval === "month" ? "year" : "month";
+      render();
+      document.querySelector(`#billing-toggle [data-interval="${interval}"]`).focus();
     });
     freeCta.addEventListener("click", () => {
       if (!session) openAuth("signup", "Create your free account.");
     });
-    document.getElementById("manage-billing").addEventListener("click", openBillingPortal);
-    document.getElementById("cancel-sub").addEventListener("click", async () => {
-      if (!await confirmDialog({ title: "Cancel Pro?", message: "You'll keep Pro until the end of your current billing period.", confirmLabel: "Cancel Pro", cancelLabel: "Keep Pro", danger: true })) return;
+    document.querySelectorAll("[data-manage]").forEach(b => b.addEventListener("click", openBillingPortal));
+    document.querySelectorAll("[data-cancel]").forEach(b => b.addEventListener("click", async () => {
+      const label = LABELS[plan.plan] || "Pro";
+      if (!await confirmDialog({ title: `Cancel ${label}?`, message: `You'll keep ${label} until the end of your current billing period. Nothing more is charged.`, confirmLabel: `Cancel ${label}`, cancelLabel: `Keep ${label}`, danger: true })) return;
       try {
         plan = { ...plan, ...(await api("/api/cancel-subscription", { method: "POST" })) };
         showToast("Your subscription will end at the end of this billing period.");
+        updatePlanUI();
         render();
       } catch (err) { handleError(err); }
-    });
+    }));
 
     // Back from Stripe Checkout. The URL alone proves nothing, so ask the server (which asks Stripe)
-    // until the plan is Pro; the webhook may lag a few seconds.
+    // until the plan is paid; the webhook may lag a few seconds.
     let confirmStarted = false;
     async function confirmUpgrade() {
       if (confirmStarted) return;
@@ -282,7 +437,7 @@
       const banner = document.getElementById("success-banner");
       banner.className = "callout info";
       banner.hidden = false;
-      banner.textContent = "Confirming your payment...";
+      banner.textContent = "Confirming your payment with Stripe...";
       render();
       for (let attempt = 0; attempt < 10 && session; attempt++) {
         try {
@@ -296,8 +451,11 @@
       planReady = true;
       updatePlanUI();
       if (isPro()) {
+        const label = LABELS[plan.plan] || "Pro";
         banner.className = "callout success";
-        banner.textContent = "Payment confirmed. Welcome to Pro: unlimited questions and every Pro tool are now unlocked.";
+        banner.textContent = plan.status === "trialing"
+          ? `Your free trial has started. Welcome to ${label}: everything is unlocked${plan.trial_end ? ` until ${formatPlanDay(plan.trial_end)}, and nothing is charged before then` : ""}.`
+          : `Payment confirmed. Welcome to ${label}: more questions and every ${label} tool are now unlocked. Stripe has emailed your receipt.`;
       } else {
         const link = document.createElement("a");
         link.href = `mailto:${SUPPORT_EMAIL}`;
@@ -305,17 +463,18 @@
         banner.className = "callout info";
         const waiting = "We haven't confirmed your payment yet. You won't be charged twice. Check your email for a receipt " +
           "from Stripe, and refresh this page in a minute.";
-        if (SUPPORT_EMAIL) banner.replaceChildren(waiting + " Still not Pro? Write to ", link, ".");
+        if (SUPPORT_EMAIL) banner.replaceChildren(waiting + " Still not upgraded? Write to ", link, ".");
         else banner.textContent = waiting;
       }
       history.replaceState(null, "", "/pricing");
       render();
     }
 
+    let intervalPicked = params.has("interval");
     window.onPlanChanged = () => {
       planReady = true;
-      // The price comes from the server; never show the placeholder if it didn't arrive.
-      if (!plan.pro_price) document.querySelectorAll("[data-pro-price]").forEach(el => { el.textContent = "—"; });
+      // Subscribers see their own billing period first.
+      if (!intervalPicked && isPro() && plan.interval) { interval = plan.interval; intervalPicked = true; }
       document.body.classList.add("plan-ready");
       render();
     };
@@ -323,12 +482,17 @@
       render();
       if (session && params.get("success") === "true") confirmUpgrade();
       if (session && wantsCheckout && !isPro()) {
-        wantsCheckout = false;
-        startCheckout();
+        const choice = wantsCheckout;
+        wantsCheckout = null;
+        startCheckout(choice);
       }
     };
     if (params.get("cancelled") === "true") {
       document.getElementById("cancel-banner").hidden = false;
+      history.replaceState(null, "", "/pricing");
+    }
+    if (params.get("switched") === "true") {
+      document.getElementById("switch-banner").hidden = false;
       history.replaceState(null, "", "/pricing");
     }
     initAuth().then(render);

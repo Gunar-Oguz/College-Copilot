@@ -76,9 +76,13 @@ def test_upgrade_screens_read_limits_and_price_from_the_api():
     assert "$9" not in auth.replace('"$9/month", from the price', "")
     assert "plan.plans" in chat and "proPriceText()" in chat
     assert "plan.pro_price" in auth and "data-plan-value" in auth
-    for page in ("pricing.html", "landing.html"):
+    assert "plan.prices" in auth and "data-price" in auth
+    for page, price_attr in (("pricing.html", "data-plan-amount"), ("landing.html", "data-pro-price")):
         text = read(page)
-        assert 'data-plan-value="free.daily_questions"' in text and "data-pro-price" in text
+        assert 'data-plan-value="free.daily_questions"' in text and price_attr in text
+    pricing = read("pricing.html")
+    assert "$9<" not in pricing and "/api/create-checkout-session" in pricing and "/api/billing-portal" in pricing
+    assert 'data-interval="year"' in pricing and 'data-plan-cta="professional"' in pricing
 
 
 def test_every_page_has_a_skip_link_and_a_language():

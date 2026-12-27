@@ -101,6 +101,7 @@
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
+  <script src="/static/human-check.js"></script>
   <script src="/static/auth.js"></script>
   <script src="/static/product.js"></script>
   <script>
@@ -359,28 +360,62 @@
         <div class="answer-block"><h2 class="block-title">Questions I can answer</h2><div class="suggestions">${suggestions}</div></div></div>`;
     }
 
-    // Daily free questions: "7 of 10 free questions left today · Upgrade".
-    function updateUsage(used, limit) {
+    // Questions left today: "7 of 10 free questions left today · Upgrade". Paid plans see it only near the limit.
+    let resetsAt = null;  // the next daily reset (midnight Eastern), from the server
+    function updateUsage(used, limit, planName) {
       const line = document.getElementById("usage-line");
-      if (!limit) { line.hidden = true; return; }
-      const left = Math.max(0, limit - used);
+      const paid = planName === "pro" || planName === "professional" || (!planName && isPro());
+      const left = Math.max(0, (limit || 0) - used);
+      if (!limit || (paid && left > 3)) { line.hidden = true; return; }
       line.hidden = false;
-      line.innerHTML = proComingSoon()
-        ? `${left} of ${limit} free questions left today · Unlimited Pro is coming soon`
-        : `${left} of ${limit} free questions left today ·
-        <a href="/pricing">Upgrade for unlimited</a>`;
+      if (paid) {
+        line.textContent = `${left} of ${limit} questions left today (fair-use limit)`;
+      } else if (planName === "visitor") {
+        line.innerHTML = `${left} of ${limit} questions left today ·
+          <button type="button" class="link-btn" data-auth="signup">Create a free account for more</button>`;
+      } else {
+        line.innerHTML = proComingSoon()
+          ? `${left} of ${limit} free questions left today · Pro is coming soon`
+          : `${left} of ${limit} free questions left today ·
+          <a href="/pricing">See Pro: up to ${plan.plans?.pro?.daily_questions || 60} a day</a>`;
+      }
       line.classList.toggle("empty", left === 0);
     }
 
-    // Free questions reset at midnight UTC; say when that is in the user's own time zone.
+    // Daily limits reset at midnight U.S. Eastern; say when that is in the user's own time zone.
     function limitResetTime() {
-      const reset = new Date();
-      reset.setUTCHours(24, 0, 0, 0);
+      let reset = resetsAt ? new Date(resetsAt) : null;
+      if (!reset || isNaN(reset)) {  // fallback: about midnight Eastern
+        reset = new Date();
+        reset.setUTCHours(29, 0, 0, 0);
+        if (reset - Date.now() > 86400000) reset.setUTCDate(reset.getUTCDate() - 1);
+      }
       const time = reset.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
       return reset.toDateString() === new Date().toDateString() ? `today at ${time}` : `tomorrow at ${time}`;
     }
 
     function renderLimit(data) {
+      resetsAt = data.usage?.resets_at || resetsAt;
+      const reason = data.usage?.reason;
+      if (reason === "burst" || reason === "paused") {  // site-wide or too fast: nothing to upgrade
+        return `<div class="surface-card limit-card">
+          <span class="icon-tile accent limit-icon" aria-hidden="true">${icon("hourglass", "icon icon-lg")}</span>
+          <h2 class="title-2">${reason === "burst" ? "One moment, please" : "AI answers are paused for now"}</h2>
+          <p>${escapeHtml(data.response)}</p>
+          <p class="limit-still">You can still <a href="/lists">build a school list</a>, <a href="/compare">compare schools</a> and browse school profiles.</p>
+        </div>`;
+      }
+      const usagePlan = data.usage?.plan;
+      if (usagePlan === "pro" || usagePlan === "professional" || data.usage?.reason === "monthly") {
+        return `<div class="surface-card limit-card">
+          <span class="icon-tile accent limit-icon" aria-hidden="true">${icon("moon", "icon icon-lg")}</span>
+          <h2 class="title-2">${data.usage?.reason === "monthly" ? "That's this month's questions" : "That's today's questions"}</h2>
+          <p>${escapeHtml(data.response)}</p>
+          <p class="limit-still">Still available right now, no questions needed:
+            <a href="/lists">build a school list</a>, <a href="/compare">compare schools</a> and browse school profiles.</p>
+          ${usagePlan === "free" && !proComingSoon() ? `<div class="limit-actions"><a class="upgrade-cta" href="/pricing">See Pro</a></div>` : ""}
+        </div>`;
+      }
       if (data.usage?.reason === "busy") {  // a site-wide pool is full, not this person's own limit
         return `<div class="surface-card limit-card">
           <span class="icon-tile accent limit-icon" aria-hidden="true">${icon("hourglass", "icon icon-lg")}</span>
@@ -393,12 +428,21 @@
         </div>`;
       }
       const limit = data.usage?.limit || plan.plans?.free?.daily_questions;
+      if (usagePlan === "visitor") {  // signed out: a free account is the next step
+        return `<div class="surface-card limit-card">
+          <span class="icon-tile accent limit-icon" aria-hidden="true">${icon("moon", "icon icon-lg")}</span>
+          <h2 class="title-2">Keep going with a free account</h2>
+          <p>${escapeHtml(data.response)}</p>
+          <div class="limit-actions"><button type="button" class="upgrade-cta btn-block" data-auth="signup">Create a free account</button></div>
+          <p class="plan-hint">Free accounts get ${plan.plans?.free?.daily_questions || 10} questions a day. Visitor questions come back ${limitResetTime()}.</p>
+        </div>`;
+      }
       const signup = session ? "" : `<button type="button" class="link-btn" data-auth="signup">Create a free account</button> to save schools and build school lists. `;
       const price = proPriceText();
       return `<div class="surface-card limit-card">
         <span class="icon-tile accent limit-icon" aria-hidden="true">${icon("moon", "icon icon-lg")}</span>
         <h2 class="title-2">That's today's free questions</h2>
-        <p>${limit ? `The Free plan includes ${limit} AI questions a day, and you've used them all.` : escapeHtml(data.response)}
+        <p>${limit ? `The Free plan includes ${limit} AI questions a day (${plan.plans?.free?.monthly_questions || 150} a month), and you've used today's.` : escapeHtml(data.response)}
           They come back <b>${limitResetTime()}</b>.</p>
         <p class="limit-still">Still free right now, no questions needed:
           <a href="/lists">build a school list</a>${session ? "" : " (with a free account)"}, <a href="/compare">compare schools</a> and browse school profiles.</p>
@@ -420,6 +464,7 @@
       const show = (v, unit = "") => (v == null ? "Unlimited" : `${v}${unit}`);
       const rows = [
         ["AI questions", show(free.daily_questions, " a day"), show(pro.daily_questions, " a day")],
+        ["AI questions per month", show(free.monthly_questions), show(pro.monthly_questions)],
         ["Saved schools", show(free.saved_schools), show(pro.saved_schools)],
         ["Compare side by side", show(free.compare_schools, " schools"), show(pro.compare_schools, " schools")],
         ["School list (per group)", show(free.school_list_per_category), `Up to ${show(pro.school_list_per_category)}`],
@@ -611,15 +656,35 @@
       showLoading();
 
       try {
-        const res = await fetch(API_URL, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            ...(session ? { Authorization: `Bearer ${session.access_token}` } : {}),
-          },
-          body: JSON.stringify({ question, history: chatHistory }),
-        });
-        const data = await res.json().catch(() => ({}));
+        const send = () => {
+          const pass = !session && window.humanCheck ? window.humanCheck.storedPass() : null;
+          return fetch(API_URL, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              ...(session ? { Authorization: `Bearer ${session.access_token}` } : {}),
+              ...(pass ? { "X-Human-Pass": pass } : {}),
+            },
+            body: JSON.stringify({ question, history: chatHistory }),
+          });
+        };
+        let res = await send();
+        let data = await res.json().catch(() => ({}));
+        // Signed-out visitors confirm once that they're a person (only when the bot check is on).
+        if (res.status === 403 && data.detail === "verify_human" && window.humanCheck) {
+          window.humanCheck.clear();
+          try {
+            await window.humanCheck.getPass();
+          } catch (err) {
+            removeLoading();
+            showError(err.message === "cancelled" ? "Please complete the quick check to ask a question, or sign in."
+              : (err.message || "The check didn't work. Please try again."), question);
+            restoreQuestion(question, text);
+            return;
+          }
+          res = await send();
+          data = await res.json().catch(() => ({}));
+        }
         removeLoading();
 
         if (!res.ok) {
@@ -629,7 +694,7 @@
           return;
         }
 
-        if (data.usage) updateUsage(data.usage.used, data.usage.limit);
+        if (data.usage) updateUsage(data.usage.used, data.usage.limit, data.usage.plan);
         rememberTurn(question, data);
         if (data.kind === "limit") {
           addMessage("answer", renderLimit(data));
@@ -638,7 +703,8 @@
         } else if (data.kind === "result") {
           addMessage("answer", renderAnswer(data));
         } else {
-          const extra = data.fallback ? renderFallback(data.fallback) : "";
+          const extra = (data.fallback ? renderFallback(data.fallback) : "") + (/^\/(?!\/)/.test(data.link?.url || "")
+            ? `<p class="answer-link"><a class="btn btn-primary btn-sm" href="${escapeHtml(data.link.url)}">${escapeHtml(data.link.label || "Open")}</a></p>` : "");
           addMessage(extra ? "answer" : "ai",
             `<div class="bubble">${escapeHtml(data.response)}</div>${quickReplies(data)}${extra}${feedbackButtons(data.log_id, data.vote_token)}`);
         }
@@ -919,7 +985,10 @@
       if (!session && location.hash === "#saved") location.hash = "";
       route();
     };
-    window.onPlanChanged = p => updateUsage(p.questions_today || 0, p.limits?.daily_questions);
+    window.onPlanChanged = p => {
+      resetsAt = p.questions_reset_at || resetsAt;
+      updateUsage(p.questions_today || 0, p.limits?.daily_questions, p.signed_in ? p.plan : "visitor");
+    };
 
     sendBtn.addEventListener("click", () => sendQuestion());
 

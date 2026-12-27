@@ -367,7 +367,7 @@
         <ol class="checks">
           <li><h3>Official sources only</h3><p>Federal agencies, state aid agencies, and colleges' own websites and Common Data Sets. No rankings, review sites, forums or paid datasets.</p></li>
           <li><h3>Source, year and link kept</h3><p>Every value is stored with where it came from and which year it describes, and shown next to the number.</p></li>
-          <li><h3>Code writes the numbers</h3><p>Your question becomes a read-only search. Tiles, charts and tables are formatted by code from the results, and the written summary is checked against the same rows.</p></li>
+          <li><h3>Code writes the numbers</h3><p>Your question becomes a read-only search. Tiles, charts and tables are formatted by code from the results, and the written summary is checked against the same numbers.</p></li>
           <li><h3>Two independent reads</h3><p>Numbers read from documents are kept only when two separate methods agree. Deadlines must be quoted word for word from the college's page; Common Data Set totals must match federal records.</p></li>
           <li><h3>Gaps stay gaps</h3><p>Missing or disputed values say "Not reported". We leave a number out rather than guess.</p></li>
           <li><h3>Audited and correctable</h3><p>A separate review re-checks samples against the original documents before new data goes live. See something wrong? <button type="button" class="link-btn" data-feedback>Tell us</button>.</p></li>
@@ -452,9 +452,10 @@
           <div class="price-card pro">
             <span class="price-ribbon">For advisors and serious searchers</span>
             <div class="price-name">Pro <span class="pro-badge big">PRO</span></div>
-            <div class="price-amount"><b data-pro-price>$9</b><span>/ month</span></div>
+            <div class="price-amount"><b data-pro-price>$29.99</b><span>/ month</span></div>
+            <p class="price-sub">or <span data-price="pro.year">$199</span> a year. Consultants: <a href="/pricing#professional">Professional</a>, 14 days free.</p>
             <ul class="price-list">
-              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span><b>Unlimited</b> AI questions</span></li>
+              <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Up to <b><span data-plan-value="pro.daily_questions">60</span></b> AI questions a day</span></li>
               <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Save unlimited schools</span></li>
               <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>Compare up to <span data-plan-value="pro.compare_schools">10</span> schools</span></li>
               <li><span class="ok"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span>School lists with up to <span data-plan-value="pro.school_list_per_category">10</span> per group</span></li>
@@ -484,7 +485,7 @@
           </details>
           <details>
             <summary>Can the AI make up numbers?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
-            <p>Numbers in tiles, charts and tables are pulled from the data and formatted by code; the AI never types them. The short written summary is checked against the same rows before you see it. When the data doesn't have something, we say "Not reported" instead of guessing.</p>
+            <p>Numbers in tiles, charts and tables are pulled from the data and formatted by code; the AI never types them. The short written summary is checked against the same numbers before you see it. When the data doesn't have something, we say "Not reported" instead of guessing.</p>
           </details>
           <details>
             <summary>Why do only some colleges show GPA and Early Decision numbers?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
@@ -537,6 +538,7 @@
   <!--#include site-footer-->
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
+  <script src="/static/human-check.js"></script>
   <script src="/static/auth.js"></script>
   <script>
     // Sign-up buttons open the sign-up form; without sign-in configured, go straight to the chat.

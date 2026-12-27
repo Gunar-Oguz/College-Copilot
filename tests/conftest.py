@@ -14,12 +14,32 @@ import pytest
 # test turns them on (tests/test_security.py).
 os.environ.setdefault("ANON_QUESTIONS_DAILY_CAP", "0")
 os.environ.setdefault("RATE_LIMIT_PER_MINUTE", "0")
-os.environ.setdefault("FREE_QUESTIONS_DAILY_CAP", "0")  # the launch default (100/day) would count across runs
+os.environ.setdefault("FREE_QUESTIONS_DAILY_CAP", "0")  # the launch default (150/day) would count across runs
+# Limits that would make unrelated tests depend on each other: on only in the tests about them (test_limits.py).
+os.environ.setdefault("AI_BURST_PER_MINUTE", "0")
+os.environ.setdefault("AI_SPEND_DAILY_LIMIT_USD", "0")
+os.environ.setdefault("ANSWER_CACHE", "off")
+os.environ.setdefault("TURNSTILE_SITE_KEY", "")
+os.environ.setdefault("TURNSTILE_SECRET_KEY", "")
+os.environ.setdefault("SENTRY_DSN", "")
 
 BACKEND_DIR = Path(__file__).resolve().parents[1] / "backend"
 sys.path.insert(0, str(BACKEND_DIR))
 
 import database  # noqa: E402
+
+@pytest.fixture(autouse=True, scope="session")
+def _forget_test_usage_rows():
+    """Tests that go through /ask add test accounts to the AI cost ledger and monthly counts: remove them after."""
+    yield
+    try:
+        with database.get_db_connection() as conn, conn.cursor() as cursor:
+            for table, column in (("ai_usage_daily", "user_key"), ("usage_monthly", "user_id")):
+                cursor.execute(f"DELETE FROM {table} WHERE {column} LIKE 'pytest%%' OR {column} LIKE 'test-%%' "
+                               f"OR {column} LIKE 'user-%%'")
+    except Exception:  # no PostgreSQL (CI) or the tables don't exist yet
+        pass
+
 
 UCLA, BERKELEY, UW_SEATTLE, UW_MADISON, UKIAH = 110662, 110635, 236948, 240444, 481182
 YEAR, OLD_YEAR = "2024-25", "2015-16"

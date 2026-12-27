@@ -47,6 +47,7 @@
   <!--#include site-footer-->
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
+  <script src="/static/human-check.js"></script>
   <script src="/static/auth.js"></script>
   <script>
     const schoolId = Number(location.pathname.split("/").filter(Boolean).pop());
@@ -487,7 +488,7 @@
       const rows = p.deadlines.map(d => '<li class="' + (d.passed ? "passed" : "") + '"><span class="dl-type">' + escapeHtml(DEADLINE_LABELS[d.deadline_type] || d.deadline_type) + "</span>"
         + (d.notes ? '<span class="dl-notes">' + escapeHtml(d.notes) + "</span>" : "")
         + '<span class="dl-when num">' + (d.deadline_date ? escapeHtml(show.day(d.deadline_date)) : "Rolling") + (d.passed ? ' <span class="badge">Passed</span>' : "") + "</span>"
-        + (d.source_url ? '<a class="dl-source" href="' + escapeHtml(d.source_url) + '" target="_blank" rel="noopener">Source<span class="sr-only"> for ' + escapeHtml(DEADLINE_LABELS[d.deadline_type] || d.deadline_type) + " (opens in a new tab)</span></a>" : "")
+        + (/^https?:\/\//i.test(d.source_url || "") ? '<a class="dl-source" href="' + escapeHtml(d.source_url) + '" target="_blank" rel="noopener">Source<span class="sr-only"> for ' + escapeHtml(DEADLINE_LABELS[d.deadline_type] || d.deadline_type) + " (opens in a new tab)</span></a>" : "")
         + "</li>").join("");
       return section("sec-deadlines", sectionHead("sec-deadlines", "Application deadlines", cycle ? escapeHtml(cycle) : "", cal)
         + '<ul class="deadline-list">' + rows + "</ul>"

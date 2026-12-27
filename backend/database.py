@@ -435,6 +435,10 @@ def validate_select(sql: str) -> str:
     for pattern in _FORBIDDEN_PATTERNS:
         if re.search(pattern, cleaned, re.IGNORECASE):
             raise UnsafeQueryError("Query uses a forbidden construct")
+    # Every app table by name, so a table added to APP_TABLES is refused here too, not only by the planner role
+    # (security review 2026-12-27: usage_monthly, ai_usage_daily and answer_cache were missing from the list above).
+    if any(word.lower() in APP_TABLES for word in re.findall(r"[A-Za-z_][A-Za-z0-9_$]*", cleaned)):
+        raise UnsafeQueryError("Query uses a forbidden construct")
     return cleaned
 
 
@@ -544,7 +548,8 @@ def restrict_public_api() -> None:
 # logs, usage or billing records. run_readonly_query switches to it for each untrusted query.
 
 PLANNER_ROLE = "planner_ro"
-APP_TABLES = {"query_logs", "feedback", "usage_tracking", "stripe_events", "school_photos", "account_deletion_requests",
+APP_TABLES = {"query_logs", "feedback", "usage_tracking", "usage_monthly", "ai_usage_daily", "answer_cache",
+              "stripe_events", "school_photos", "account_deletion_requests",
               "site_feedback", "daily_metrics", "shared_reports"}
 _planner_role: dict = {"ready": None}  # None until ensure_planner_role() has run in this process
 _planner_role_lock = threading.Lock()

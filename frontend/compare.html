@@ -88,6 +88,7 @@
   <!--#include site-footer-->
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
+  <script src="/static/human-check.js"></script>
   <script src="/static/auth.js"></script>
   <script>
     let MAX = 3;  // 10 on Pro (set from the user's plan)
@@ -278,6 +279,7 @@
         </div>`;
     }
 
+    let compareDeferred = false;
     async function loadComparison() {
       if (picked.length < 2) {
         comparison.hidden = true;
@@ -380,9 +382,11 @@
       MAX = p.limits?.compare_schools || 3;
       document.getElementById("pick-title").textContent = MAX > 3 ? `Pick 2 to ${MAX} schools` : "Pick 2 or 3 schools";
       renderPicked();
+      if (compareDeferred && !authReady) { compareDeferred = false; loadComparison(); }  // no sign-in on this server
     };
 
     window.onAuthChanged = async () => {
+      compareDeferred = false;
       loadComparison();
       savedSchools = [];
       if (session) {
@@ -397,7 +401,9 @@
         const res = await fetch(`/api/schools/basic?ids=${ids.join(",")}`);
         if (res.ok) picked.push(...(await res.json()).schools);
       }
-      update();
+      // More schools than the free limit: wait for sign-in to finish so a Pro member's first request carries their
+      // session (otherwise it is refused with 402 and the page flashes the upgrade message).
+      if (picked.length > 3) { compareDeferred = true; renderPicked(); syncUrl(); } else update();
       initAuth();
     }
     start();

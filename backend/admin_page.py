@@ -68,6 +68,7 @@ PAGE = """<!DOCTYPE html>
     <div><h1>Dashboard</h1><p>Usage and answer quality. Times are database server time (UTC on Render).</p></div>
     <ul class="admin-jump" aria-label="Sections">
       <li><a class="chip" href="#feedback">Feedback {feedback_count}</a></li>
+      <li><a class="chip" href="#costs">AI costs</a></li>
       <li><a class="chip" href="#usage">Usage</a></li>
       <li><a class="chip" href="#reviews">Reviews {review_count}</a></li>
       <li><a class="chip" href="#deletions">Deletions {deletion_count}</a></li>
@@ -78,6 +79,7 @@ PAGE = """<!DOCTYPE html>
   </div>
   <div class="stat-grid" aria-label="Totals">{tiles}</div>
   <section class="surface-card admin-section" id="feedback" aria-labelledby="feedback-title"><div class="admin-section-head"><h2 class="title-3" id="feedback-title">Product feedback</h2>{feedback_count}</div>{feedback}</section>
+  <section class="surface-card admin-section" id="costs" aria-labelledby="costs-title"><div class="admin-section-head"><h2 class="title-3" id="costs-title">AI costs</h2>{cost_badge}</div>{costs}</section>
   <section class="surface-card admin-section" id="usage" aria-labelledby="usage-title"><div class="admin-section-head"><h2 class="title-3" id="usage-title">Usage, last 14 days</h2></div>{usage}</section>
   <section class="surface-card admin-section" id="reviews" aria-labelledby="reviews-title"><div class="admin-section-head"><h2 class="title-3" id="reviews-title">Reviews to moderate</h2>{review_count}</div>{reviews}</section>
   <section class="surface-card admin-section" id="deletions" aria-labelledby="deletions-title"><div class="admin-section-head"><h2 class="title-3" id="deletions-title">Account deletions to finish</h2>{deletion_count}</div>{deletions}</section>
@@ -204,7 +206,8 @@ def render(stats: dict, csrf: str = "", signed_in: bool = False) -> str:
     return PAGE.format(sign_out=sign_out, tiles=tiles, thumbs_down=thumbs_down, common=common, recent=recent,
                        reviews=_reviews(reviews, token), deletions=_deletions(deletions, token),
                        review_count=_count(len(reviews)), deletion_count=_count(len(deletions)),
-                       feedback=_feedback(stats), feedback_count=_count(len(feedback)), usage=_usage(stats.get("usage")))  # noqa: E501
+                       feedback=_feedback(stats), feedback_count=_count(len(feedback)), usage=_usage(stats.get("usage")),  # noqa: E501
+                       costs=_costs(stats.get("costs"), token), cost_badge=_cost_badge(stats.get("costs")))
 
 
 RATING_WORDS = {1: "Very poor", 2: "Poor", 3: "Okay", 4: "Good", 5: "Great"}
@@ -259,6 +262,80 @@ def _feedback(stats: dict) -> str:
         f'{"<div class=help>signed in</div>" if r.get("signed_in") else ""}</td></tr>'
         for r in stats["site_feedback"]]
     return _feedback_filters(stats) + summary + _table(["When", "Page", "Feedback", "Rating", "Reply to"], rows)
+
+
+def _usd(value) -> str:
+    if value is None:
+        return "—"
+    return f"${value:,.2f}" if value >= 1 else f"${value:,.4f}".rstrip("0").rstrip(".") if value else "$0"
+
+
+def _pct_of(value) -> str:
+    return "—" if value is None else f"{value:.0%}"
+
+
+def _cost_badge(costs: dict | None) -> str:
+    if not costs:
+        return ""
+    if costs.get("paused"):
+        return '<span class="badge negative">AI paused: daily limit reached</span>'
+    if costs.get("budget_warning"):
+        return '<span class="badge negative">Near monthly budget</span>'
+    return '<span class="badge">Within budget</span>'
+
+
+def _costs(costs: dict | None, token: str = "") -> str:
+    """Estimated AI spend from the tokens of each answer (the Anthropic Console has the real bill)."""
+    if not costs:
+        return '<p class="empty">No AI cost data yet (the cost tables are created at startup).</p>'
+    budget, limit = costs.get("monthly_budget_usd") or 0, costs.get("daily_limit_usd") or 0
+    warning = ""
+    if costs.get("paused"):
+        warning = (f'<p class="callout danger" role="alert">Today\'s estimated AI spend reached the daily hard stop '
+                   f'({_usd(limit)}, AI_SPEND_DAILY_LIMIT_USD). New AI answers are paused until midnight Eastern; '
+                   'cached answers, school pages, lists and compare still work.</p>')
+    elif costs.get("budget_warning"):
+        warning = (f'<p class="callout danger" role="alert">This month\'s estimated AI spend '
+                   f'({_usd(costs["month_usd"])}) is past {costs["warn_fraction"]:.0%} of the monthly budget '
+                   f'({_usd(budget)}, AI_MONTHLY_BUDGET_USD). Check Console → Usage and consider lowering '
+                   'FREE_QUESTIONS_DAILY_CAP.</p>')
+    tiles = "".join([
+        _tile("AI spend today", _usd(costs["today_usd"]), f"hard stop at {_usd(limit)}" if limit else "no hard stop"),
+        _tile("AI spend this month", _usd(costs["month_usd"]),
+              f"{costs['month_usd'] / budget:.0%} of {_usd(budget)} budget" if budget else "no budget set"),
+        _tile("Projected month", _usd(costs["projected_month_usd"]), "at this month's pace"),
+        _tile("Cost per AI answer", _usd(costs.get("cost_per_question_month")), "this month"),
+        _tile("Cache hit rate", _pct_of(costs.get("cache_hit_rate_today")),
+              f"this month {_pct_of(costs.get('cache_hit_rate_month'))}"),
+        _tile("AI answers today", f"{costs['today_questions']:,}", f"this month {costs['month_questions']:,}"),
+    ])
+    by_plan = _table(["Plan", "AI answers", "Cached", "People", "Est. cost", "Per answer"], [
+        f'<tr><td>{escape(str(r["plan"]).title())}</td><td class="num">{int(r["questions"] or 0):,}</td>'
+        f'<td class="num">{int(r["cached"] or 0):,}</td><td class="num">{int(r["people"] or 0):,}</td>'
+        f'<td class="num">{_usd(r["cost_usd"])}</td>'
+        f'<td class="num">{_usd(r["cost_usd"] / r["questions"]) if r["questions"] else "—"}</td></tr>'
+        for r in costs.get("by_plan") or []], num=(1, 2, 3, 4, 5))
+    top = _table(["Account id", "Plan", "AI answers", "Est. cost"], [
+        f'<tr><td><code>{escape(str(r["user_key"]))}</code></td><td>{escape(str(r["plan"]).title())}</td>'
+        f'<td class="num">{int(r["questions"] or 0):,}</td><td class="num">{_usd(r["cost_usd"])}</td></tr>'
+        for r in costs.get("top_users") or []], num=(2, 3))
+    days = _table(["Day (Eastern)", "AI answers", "Cached", "Est. cost"], [
+        f'<tr><td class="when">{r["day"]:%a %b %d}</td><td class="num">{int(r["questions"] or 0):,}</td>'
+        f'<td class="num">{int(r["cached"] or 0):,}</td><td class="num">{_usd(r["cost_usd"])}</td></tr>'
+        for r in costs.get("days") or []], num=(1, 2, 3))
+    cache = costs.get("cache") or {}
+    state = "on" if costs.get("cache_enabled", True) else "off (ANSWER_CACHE)"
+    cache_line = (f'<p class="help">Answer cache: {state}, '
+                  f'{cache.get("entries", 0):,} answers stored for today, reused {cache.get("hits", 0):,} times. '
+                  'Cached answers cost nothing and don\'t count toward anyone\'s limit.</p>'
+                  + (_action("/admin/answer-cache/clear", token, "Clear the answer cache") if token else ""))
+    return (warning + '<p class="help">Estimated from the tokens of every AI answer at list prices (planner and '
+            'summary; the 1-hour cache-write rate). The Anthropic Console has the real bill. Days are U.S. '
+            'Eastern. Visitors appear as anon:&lt;hash&gt; (a salted hash of their IP address).</p>'
+            f'<div class="stat-grid" aria-label="AI cost totals">{tiles}</div>'
+            '<h3 class="title-3">This month by plan</h3>' + by_plan
+            + '<h3 class="title-3">Top accounts this month (ids only)</h3>' + top
+            + '<h3 class="title-3">Last 14 days</h3>' + days + cache_line)
 
 
 def _usage(usage: dict | None) -> str:

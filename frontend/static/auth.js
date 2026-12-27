@@ -85,7 +85,7 @@ document.body.insertAdjacentHTML("beforeend", `
       </div>
       <p class="auth-reason" id="upgrade-reason"></p>
       <ul class="upgrade-list" id="upgrade-list">
-        <li>Unlimited AI questions</li>
+        <li>Up to 60 AI questions a day (800 a month)</li>
         <li>Save unlimited schools and compare more side by side</li>
         <li>Bigger reach, match and safety lists</li>
         <li>Deadline calendar, CSV export and application checklists</li>
@@ -304,7 +304,8 @@ function escapeHtml(text) {
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 // Heart button for a school; its state comes from the signed-in user's favorites.
@@ -354,6 +355,7 @@ async function api(path, options = {}) {
     const detail = typeof data.detail === "object" && data.detail ? data.detail : { message: data.detail };
     const err = new Error(detail.message || "Something went wrong");
     err.upgrade = Boolean(detail.upgrade);
+    err.field = detail.field || null;  // the form field a validation message is about (workspace forms)
     throw err;
   }
   return data;
@@ -363,23 +365,66 @@ async function api(path, options = {}) {
 
 let plan = { plan: "free", limits: { daily_questions: 10, saved_schools: 3, compare_schools: 3 } };
 
-function isPro() {
-  return plan.plan === "pro";
+function isPro() {  // any paid plan (Pro or Professional) unlocks the Pro features
+  return plan.plan === "pro" || plan.plan === "professional";
 }
 
-// "$9/month", from the price /api/subscription reports (the amount checkout charges); "" until it loads.
+// "$29.99", "$199": whole dollars without cents.
+function formatMoney(cents, currency = "usd") {
+  const amount = cents / 100;
+  return amount.toLocaleString("en-US", { style: "currency", currency: (currency || "usd").toUpperCase(),
+    minimumFractionDigits: Number.isInteger(amount) ? 0 : 2, maximumFractionDigits: 2 });
+}
+
+// A plan's price for "month" or "year" from /api/subscription (the amounts checkout charges), or null.
+function planPrice(planName, interval) {
+  const price = plan.prices?.[planName]?.[interval];
+  if (price && price.amount_cents != null) return price;
+  if (planName === "pro" && interval === "month" && plan.pro_price?.amount_cents != null) return plan.pro_price;
+  return null;
+}
+
+// "$29.99/month" (for buttons), from the price /api/subscription reports; "" until it loads.
 function proPriceText() {
-  const price = plan.pro_price;
-  if (!price || price.amount_cents == null) return "";
-  const amount = price.amount_cents / 100;
-  const text = amount.toLocaleString("en-US", { style: "currency", currency: (price.currency || "usd").toUpperCase(),
-    minimumFractionDigits: Number.isInteger(amount) ? 0 : 2 });
-  return `${text}/${price.interval || "month"}`;
+  const month = planPrice("pro", "month");
+  return month ? `${formatMoney(month.amount_cents, month.currency)}/month` : "";
+}
+
+// "$29.99/month or $199/year", for sentences.
+function proPricesText() {
+  const month = planPrice("pro", "month");
+  const year = planPrice("pro", "year");
+  const parts = [month, year].filter(Boolean).map(p => `${formatMoney(p.amount_cents, p.currency)}/${p.interval}`);
+  return parts.join(" or ");
 }
 
 function proCtaText() {
-  const price = proPriceText();
-  return price ? `See Pro for ${price} →` : "See what Pro includes →";
+  const month = planPrice("pro", "month");
+  return month ? `See Pro from ${formatMoney(month.amount_cents, month.currency)}/month →` : "See what Pro includes →";
+}
+
+function formatPlanDay(value) {
+  return value ? new Date(value).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" }) : "";
+}
+
+// One plain line about the subscription for the account menu and the pricing page ("" on Free).
+function billingStatusText() {
+  const label = (plan.plan === "professional" || plan.subscribed_plan === "professional") ? "Professional" : "Pro";
+  if (plan.status === "past_due") {
+    return isPro() ? `Your last ${label} payment didn't go through. Update your card in Manage billing to keep ${label}.`
+      : `Your ${label} payment didn't go through, so you're on Free. Update your card in Manage billing.`;
+  }
+  if (plan.status === "unpaid") return "Your last payment couldn't be collected, so you're on Free. Update your card in Manage billing.";
+  if (!isPro()) return "";
+  const every = plan.interval === "year" ? "Billed yearly" : plan.interval === "month" ? "Billed monthly" : "";
+  if (plan.status === "trialing" && plan.trial_end) {
+    return `Free trial until ${formatPlanDay(plan.trial_end)}.${plan.cancel_at_period_end ? " It won't renew." : " Your card is charged after that unless you cancel."}`;
+  }
+  if (plan.cancel_at_period_end) return `${label} ends on ${formatPlanDay(plan.current_period_end)}. Renew any time in Manage billing.`;
+  const renews = plan.current_period_end ? formatPlanDay(plan.current_period_end) : "";
+  if (every && renews) return `${every}, renews on ${renews}.`;
+  if (renews) return `Renews on ${renews}.`;
+  return every ? `${every}.` : "";
 }
 
 // What each plan includes, from /api/subscription (null = unlimited).
@@ -395,16 +440,17 @@ function applyPlanValues() {
     document.querySelectorAll("[data-plan-value]").forEach(el => {
       const [name, key] = el.dataset.planValue.split(".");
       const value = planLimit(name, key);
-      if (value !== undefined) el.textContent = value == null ? "Unlimited" : String(value);
+      if (value !== undefined) el.textContent = value == null ? "Unlimited" : Number(value).toLocaleString("en-US");
     });
   }
-  const price = plan.pro_price;
-  if (price && price.amount_cents != null) {
-    const amount = price.amount_cents / 100;
-    const text = amount.toLocaleString("en-US", { style: "currency", currency: (price.currency || "usd").toUpperCase(),
-      minimumFractionDigits: Number.isInteger(amount) ? 0 : 2 });
-    document.querySelectorAll("[data-pro-price]").forEach(el => { el.textContent = text; });
-  }
+  // data-price="pro.month": the live amount of that plan and interval (landing page and pricing page).
+  document.querySelectorAll("[data-price]").forEach(el => {
+    const [name, interval] = el.dataset.price.split(".");
+    const price = planPrice(name, interval);
+    if (price) el.textContent = formatMoney(price.amount_cents, price.currency);
+  });
+  const price = planPrice("pro", "month");
+  if (price) document.querySelectorAll("[data-pro-price]").forEach(el => { el.textContent = formatMoney(price.amount_cents, price.currency); });
 }
 
 function renderUpgradeList() {
@@ -413,7 +459,7 @@ function renderUpgradeList() {
   const compare = planLimit("pro", "compare_schools");
   const perGroup = planLimit("pro", "school_list_per_category");
   list.innerHTML = [
-    "Unlimited AI questions",
+    `Up to ${plan.plans?.pro?.daily_questions || 60} AI questions a day (${plan.plans?.pro?.monthly_questions || 800} a month)`,
     `Save unlimited schools${compare ? ` and compare up to ${compare} side by side` : ""}`,
     perGroup ? `Reach, match and safety lists with up to ${perGroup} schools per group` : "Bigger reach, match and safety lists",
     "Deadline calendar, CSV export and application checklists",
@@ -474,8 +520,10 @@ function syncUpgradeDialog() {
 
 function showUpgrade(message) {
   document.getElementById("upgrade-reason").textContent =
-    (message || "Get unlimited questions and every tool for building your college list.")
-    + (proComingSoon() ? " Pro isn't available yet; everything on the Free plan keeps working." : "");
+    (message || "Get more questions and every tool for building your college list.")
+    + (proPricesText() && !proComingSoon() ? ` Pro is ${proPricesText()}.` : "")
+    + (proComingSoon() ? " Pro isn't available yet; everything on the Free plan keeps working."
+      : plan.can_purchase === false ? " Paid plans are bought by a parent or guardian, with their own account." : "");
   renderUpgradeList();
   syncUpgradeDialog();
   showDialog(document.getElementById("upgrade-dialog"));
@@ -513,7 +561,14 @@ async function downloadFile(path, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+// The Students tab (Professional workspace) is shown when the plan or trial includes it, and on its own page.
+function updateWorkspaceTab() {
+  const tab = document.querySelector('#app-nav a[data-tab="workspace"]');
+  if (tab) tab.hidden = !(plan.workspace?.allowed || location.pathname === "/workspace");
+}
+
 function updatePlanUI() {
+  updateWorkspaceTab();
   document.body.classList.toggle("is-pro", isPro());
   // "Upgrade" button in the header (not on the landing or pricing pages).
   const account = document.querySelector("header .header-inner > .account");
@@ -530,9 +585,22 @@ function updatePlanUI() {
   const avatar = document.getElementById("avatar-btn");
   if (avatar) avatar.classList.toggle("pro", isPro());
   const badge = document.getElementById("menu-plan");
-  if (badge) badge.innerHTML = isPro() ? `<span class="pro-badge">PRO</span> Pro plan` : "Free plan";
+  if (badge) {
+    const every = isPro() && plan.interval ? ` · ${plan.interval === "year" ? "yearly" : "monthly"}` : "";
+    const trial = isPro() && plan.status === "trialing" ? " · trial" : "";
+    badge.innerHTML = isPro()
+      ? `<span class="pro-badge">PRO</span> ${plan.plan === "professional" ? "Professional" : "Pro"} plan${every}${trial}` : "Free plan";
+  }
+  const status = document.getElementById("menu-billing-status");
+  if (status) {
+    status.textContent = billingStatusText();
+    status.hidden = !status.textContent;
+    status.classList.toggle("warn", ["past_due", "unpaid"].includes(plan.status));
+  }
   const billing = document.getElementById("menu-billing");
-  if (billing) billing.textContent = isPro() ? "Manage billing" : "Upgrade to Pro";
+  if (billing) billing.textContent = plan.has_billing ? "Manage billing" : "See plans and pricing";
+  const plans = document.getElementById("menu-plans");
+  if (plans) plans.hidden = !plan.has_billing;
 }
 
 function setAuthMode(mode) {
@@ -612,8 +680,13 @@ function ensureAccountMenu(box) {
       <div class="user-menu" id="user-menu" role="menu" hidden>
         <div class="user-menu-name" id="user-menu-name"></div>
         <div class="user-menu-email" id="user-menu-email"></div>
-        <div class="user-menu-plan" id="menu-plan">Free plan</div>
-        <button type="button" role="menuitem" id="menu-billing">Upgrade to Pro</button>
+        <div class="user-menu-billing" aria-label="Billing">
+          <div class="user-menu-label">Billing</div>
+          <div class="user-menu-plan" id="menu-plan">Free plan</div>
+          <div class="user-menu-status" id="menu-billing-status" hidden></div>
+        </div>
+        <button type="button" role="menuitem" id="menu-billing">See plans and pricing</button>
+        <a role="menuitem" class="user-menu-link" id="menu-plans" href="/pricing" hidden>Compare plans</a>
         <button type="button" role="menuitem" id="menu-sign-out">Sign out</button>
         <button type="button" role="menuitem" id="menu-delete">Delete my account</button>
       </div>
@@ -629,7 +702,7 @@ function ensureAccountMenu(box) {
   document.getElementById("menu-delete").addEventListener("click", () => { openDeleteAccount(); setOpen(false); });
   document.getElementById("menu-billing").addEventListener("click", () => {
     setOpen(false);
-    if (isPro()) openBillingPortal();
+    if (plan.has_billing) openBillingPortal();  // card, invoices, switch plan or period, cancel (Stripe portal)
     else location.href = "/pricing";
   });
   updatePlanUI();
@@ -725,6 +798,7 @@ async function submitAuth(event) {
   const submit = document.getElementById("auth-submit");
   submit.disabled = true;
   try {
+    const captchaToken = await signupCaptcha();
     if (signup) {
       const { data, error } = await sb.auth.signUp({
         email,
@@ -732,6 +806,7 @@ async function submitAuth(event) {
         options: {
           emailRedirectTo: location.origin + location.pathname,
           data: consentData(chosenAge()),
+          ...(captchaToken ? { captchaToken } : {}),
         },
       });
       if (error) throw error;
@@ -739,7 +814,7 @@ async function submitAuth(event) {
         setAuthMessage(`Check ${email} for a link to confirm your account, then sign in.`, "info");
       }
     } else {
-      const { error } = await sb.auth.signInWithPassword({ email, password });
+      const { error } = await sb.auth.signInWithPassword({ email, password, options: captchaToken ? { captchaToken } : {} });
       if (error) throw error;
     }
   } catch (err) {
@@ -750,6 +825,15 @@ async function submitAuth(event) {
 }
 
 const TERMS_VERSION = "2026-12";
+
+// When the owner turns on Supabase's CAPTCHA (Turnstile) setting, sign-up, sign-in and password resets need a
+// token (SUPABASE_CAPTCHA=on on the server). Otherwise this resolves null and nothing is loaded.
+async function signupCaptcha() {
+  if (!window.humanCheck) return null;
+  const config = await window.humanCheck.getConfig();
+  if (!config.enabled || !config.signup) return null;
+  return window.humanCheck.getToken("Please confirm you're a person to continue. It keeps fake accounts out.");
+}
 
 // "Forgot password?": Supabase emails a link back to /chat, which fires PASSWORD_RECOVERY.
 async function sendPasswordReset() {
@@ -762,7 +846,9 @@ async function sendPasswordReset() {
   const button = document.getElementById("forgot-btn");
   button.disabled = true;
   try {
-    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + "/chat" });
+    const captchaToken = await signupCaptcha();
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + "/chat",
+      ...(captchaToken ? { captchaToken } : {}) });
     if (error) throw error;
     setAuthMessage("Check your email for a reset link.", "info");
   } catch (err) {
@@ -1075,6 +1161,8 @@ const NAV_TABS = [
   { key: "compare", label: "Compare", href: "/compare" },
   { key: "saved", label: "My Schools", href: "/chat#saved" },
   { key: "pricing", label: "Pricing", href: "/pricing" },
+  // Professional workspace: shown to Professional users and during the trial (see updateWorkspaceTab).
+  { key: "workspace", label: "Students", href: "/workspace", professional: true },
 ];
 
 function currentTab() {
@@ -1082,6 +1170,7 @@ function currentTab() {
   if (location.pathname === "/lists") return "lists";
   if (location.pathname === "/compare") return "compare";
   if (location.pathname === "/pricing") return "pricing";
+  if (location.pathname === "/workspace") return "workspace";
   return null;  // school profiles: no tab is current
 }
 
@@ -1092,15 +1181,18 @@ const NAV_ICONS = {
   compare: '<path d="M12 4v16M6 8l-3 6a3 3 0 0 0 6 0zM18 8l-3 6a3 3 0 0 0 6 0zM6 8h12"/>',
   saved: '<path d="M12 20s-7-4.4-8.6-8.7C2.2 8 4 5 7.2 5c2 0 3.4 1.1 4.8 2.7C13.4 6.1 14.8 5 16.8 5 20 5 21.8 8 20.6 11.3 19 15.6 12 20 12 20z"/>',
   pricing: '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><path d="M8 8h.01"/>',
+  workspace: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M17.5 14.6A6.5 6.5 0 0 1 21.5 20"/>',
 };
 const navIcon = key => NAV_ICONS[key]
   ? `<svg class="nav-icon icon" viewBox="0 0 24 24" aria-hidden="true">${NAV_ICONS[key]}</svg>` : "";
 
 function renderAppNav() {
   const inner = document.querySelector("header .header-inner");
-  const appPage = ["/chat", "/lists", "/compare", "/pricing"].includes(location.pathname) || location.pathname.startsWith("/school/");
+  const appPage = ["/chat", "/lists", "/compare", "/pricing", "/workspace"].includes(location.pathname)
+    || location.pathname.startsWith("/school/");
   if (!inner || !appPage || document.getElementById("app-nav")) return;
-  const tabs = NAV_TABS.map(tab => `<a href="${tab.href}" data-tab="${tab.key}">${navIcon(tab.key)}<span>${tab.label}</span>${
+  const tabs = NAV_TABS.map(tab => `<a href="${tab.href}" data-tab="${tab.key}"${
+    tab.professional && location.pathname !== tab.href ? " hidden" : ""}>${navIcon(tab.key)}<span>${tab.label}</span>${
     tab.key === "saved" ? `<span class="saved-count" id="saved-count" hidden>0</span>` : ""}</a>`).join("");
   const brand = inner.querySelector(".brand") || inner.querySelector("div");
   brand.insertAdjacentHTML("afterend", `<nav class="app-nav" id="app-nav" aria-label="Main">${tabs}</nav>`);

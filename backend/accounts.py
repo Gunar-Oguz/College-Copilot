@@ -10,9 +10,12 @@ run_cleanup() applies the retention periods in the privacy policy; start_cleanup
 startup and then every 24 hours. Besides old logs and counts, it deletes:
   - the student profile (GPA, scores, income, budget, major...) of anyone who hasn't signed in for
     PROFILE_RETENTION_DAYS (default 365);
-  - all saved data (schools, notes, checklists, reviews, profile, counts) of anyone who hasn't signed in for
-    INACTIVE_ACCOUNT_DAYS (default 730), unless they have a live Pro subscription. The Supabase sign-in
-    (email) itself is not removed automatically; see docs/SECURITY.md.
+  - all saved data (schools, notes, checklists, reviews, profile, counts, student folders) of anyone who
+    hasn't signed in for INACTIVE_ACCOUNT_DAYS (default 730), unless they have a live Pro or Professional
+    subscription;
+  - the Professional workspace's student folders of accounts that lost workspace access (trial over,
+    subscription ended) WORKSPACE_GRACE_DAYS (default 90) ago, and workspace activity rows after a year.
+    The Supabase sign-in (email) itself is not removed automatically; see docs/SECURITY.md.
 "Signed in" is user_activity.last_seen, written at most once a day per user by record_activity().
 """
 
@@ -21,14 +24,18 @@ import os
 import threading
 from datetime import date
 
+import psycopg2
 import requests
 
+import ai_costs
 import analytics
+import answer_cache
 import family_report
 import plans
 import pro_features
 import site_feedback
 import user_data
+import workspace
 from database import execute_sql, get_db_connection
 
 logger = logging.getLogger(__name__)
@@ -43,6 +50,10 @@ CREATE TABLE IF NOT EXISTS user_activity (
     user_id TEXT PRIMARY KEY,
     last_seen DATE NOT NULL DEFAULT CURRENT_DATE
 );
+-- The account once answered the age question "13-17" (security review 2026-12-27). The answer itself lives in
+-- Supabase user metadata, which the user can edit; this flag can't be changed from the browser, so an account
+-- that said it was a teen can't later buy a plan or open the student workspace by switching to "18 or older".
+ALTER TABLE user_activity ADD COLUMN IF NOT EXISTS minor_seen BOOLEAN NOT NULL DEFAULT FALSE;
 """
 
 PROFILE_RETENTION_DAYS = int(os.getenv("PROFILE_RETENTION_DAYS", "365"))
@@ -51,6 +62,9 @@ INACTIVE_ACCOUNT_DAYS = int(os.getenv("INACTIVE_ACCOUNT_DAYS", "730"))
 # Retention, matching frontend/privacy.html.
 RETENTION_SQL = [
     "DELETE FROM usage_tracking WHERE date < CURRENT_DATE - 2",
+    "DELETE FROM usage_monthly WHERE month < CURRENT_DATE - 70",   # this month's and last month's counts
+    "DELETE FROM ai_usage_daily WHERE day < CURRENT_DATE - 90",    # AI cost per day per account (admin costs)
+    "DELETE FROM answer_cache WHERE expires_at < NOW()",           # cached public answers (no personal data)
     "DELETE FROM feedback WHERE created_at < NOW() - INTERVAL '90 days'",
     "DELETE FROM query_logs WHERE created_at < NOW() - INTERVAL '90 days'",
     "DELETE FROM review_reports WHERE created_at < NOW() - INTERVAL '1 year'",
@@ -65,9 +79,13 @@ def ensure_account_tables() -> None:
     with get_db_connection() as conn, conn.cursor() as cursor:
         cursor.execute(SCHEMA_SQL)
     # Tables the retention cleanup and account deletion also cover.
+    plans.ensure_plan_tables()
+    ai_costs.ensure_tables()
+    answer_cache.ensure_tables()
     site_feedback.ensure_tables()
     family_report.ensure_tables()
     analytics.ensure_tables()
+    workspace.ensure_tables()
 
 
 def _write(sql: str, params: tuple = ()) -> int:
@@ -84,12 +102,17 @@ def delete_app_data(user_id: str) -> None:
     """Delete every row CollegeCopilot keeps for a user (row-level security tables run as that user)."""
     user_data.delete_user_data(user_id)
     family_report.delete_for_user(user_id)
+    workspace.delete_account_data(user_id)  # student folders, lists, notes, trial record, activity log
     pro_features._run(user_id, "DELETE FROM user_checklist_items WHERE user_id = %s", (user_id,))
     pro_features._run(user_id, "DELETE FROM user_profiles WHERE user_id = %s", (user_id,))
     plans.execute_write("DELETE FROM user_plans WHERE user_id = %s", (user_id,))
-    plans.execute_write("DELETE FROM usage_tracking WHERE user_id = ANY(%s)", ([user_id, review_usage_key(user_id)],))
+    plans.execute_write("DELETE FROM usage_tracking WHERE user_id = ANY(%s)",
+                        ([user_id, review_usage_key(user_id), f"feedback:{user_id}"],))
+    plans.execute_write("DELETE FROM usage_monthly WHERE user_id = %s", (user_id,))
+    plans.execute_write("DELETE FROM ai_usage_daily WHERE user_key = %s", (user_id,))
     _write("DELETE FROM user_activity WHERE user_id = %s", (user_id,))
     _seen.discard(user_id)
+    _minors_noted.discard(user_id)
 
 
 _seen: set[str] = set()  # users whose activity was recorded today by this process
@@ -115,6 +138,34 @@ def record_activity(user_id: str) -> None:
         with _seen_lock:
             _seen.discard(user_id)
         logger.error("Could not record activity: %s", type(e).__name__)
+
+
+_minors_noted: set[str] = set()  # accounts this process already flagged as minors
+
+
+def note_age_group(user_id: str, metadata: dict | None) -> None:
+    """Remember on the server that this account answered "13-17" (once per process; never for under 13s, whose
+    accounts are deleted, so nothing is stored about them)."""
+    if (metadata or {}).get("age_group") != "13_17" or user_id in _minors_noted:
+        return
+    try:
+        _write("INSERT INTO user_activity (user_id, last_seen, minor_seen) VALUES (%s, CURRENT_DATE, TRUE) "
+               "ON CONFLICT (user_id) DO UPDATE SET minor_seen = TRUE WHERE user_activity.minor_seen = FALSE",
+               (user_id,))
+        _minors_noted.add(user_id)
+    except Exception as e:  # never block a request over this; tried again on the next request
+        logger.error("Could not record the age answer: %s", type(e).__name__)
+
+
+def was_minor(user_id: str) -> bool:
+    """True when the server ever saw this account answer the age question with "13-17"."""
+    if user_id in _minors_noted:
+        return True
+    try:
+        rows = execute_sql("SELECT minor_seen FROM user_activity WHERE user_id = %s", (user_id,))
+    except (psycopg2.errors.UndefinedColumn, psycopg2.errors.UndefinedTable):
+        return False  # startup (ensure_account_tables) hasn't added the column on this database yet
+    return bool(rows and rows[0]["minor_seen"])
 
 
 def delete_stale_profiles(days: int | None = None) -> int:
@@ -189,6 +240,8 @@ def run_cleanup() -> dict:
         deleted[sql.split()[2]] = _write(sql)
     deleted["stale_profiles"] = delete_stale_profiles()
     deleted["inactive_accounts"] = delete_inactive_accounts()
+    deleted["lapsed_workspaces"] = workspace.delete_lapsed()
+    deleted["workspace_activity"] = workspace.delete_old_activity()
     logger.info("Retention cleanup: %s", deleted)
     return deleted
 

@@ -19,8 +19,8 @@ Plan on 1-2 hours. Do the steps in order.
 **Keeping the AI bill under control.** Measured cost is about $0.009 per question (and ~$0.03 for the first
 question after an hour with none). `FREE_QUESTIONS_DAILY_CAP` limits *free* AI
 questions for all visitors together; its launch default is 100 a day (in `backend/plans.py`), about $30 a month at
-most. Set the variable in Render → Environment to change it (0 = no cap). Pro questions are never capped,
-since each $9 subscription pays for ~900 questions. When the cap is reached, visitors see a friendly
+most. Set the variable in Render → Environment to change it (0 = no cap). Paid plans never count toward this
+cap; they have their own fair-use limits (docs/LIMITS.md) and prices (docs/PAYMENTS.md). When the cap is reached, visitors see a friendly
 "come back tomorrow, or go Pro" message. Raise the cap in Render → Environment as revenue comes in.
 Signed-out visitors together get at most `ANON_QUESTIONS_DAILY_CAP=10` of those a day, after which they are asked
 to sign in free, so one person can't use up everyone's free questions. Each IP address can also make at most
@@ -128,39 +128,9 @@ On your phone and your computer:
 
 ## 6. Payments: Stripe (optional at launch)
 
-You can launch free and turn on Pro later. Until Stripe keys are set, the Pro button says "Payments coming soon".
-
-1. Activate your Stripe account (business details, bank account) and switch to **live mode**.
-2. Developers → API keys: create a **restricted key** (`rk_live_...`) and copy the publishable key.
-   **Restricted key permissions** (everything else stays "None"):
-
-   | Resource | Permission |
-   |---|---|
-   | Customers | Write |
-   | Checkout Sessions | Write |
-   | Subscriptions | Write |
-   | Customer portal | Write |
-   | Refunds | Write (early fraud warnings are refunded automatically) |
-   | Prices | Read |
-   | Charges | Read |
-   | Invoices | Read |
-
-3. Product catalog → **Add product**: "CollegeCopilot Pro", $9.00 USD, recurring monthly. Copy the price id
-   (`price_...`). In production the app never creates prices by itself, so `STRIPE_PRICE_ID` is required.
-4. Developers → Webhooks → add endpoint `<APP_URL>/api/webhook` with the events listed in the README's
-   "Plans and payments" section; copy its signing secret.
-5. Settings → Billing → **Customer portal**: save a configuration (allow cancel and payment-method updates).
-6. Settings → Billing → **Subscriptions and emails**:
-   - Under failed payments ("Manage failed payments"), turn on Smart Retries and set
-     **"If all retries for a payment fail" → cancel the subscription**. (The app also stops giving Pro to a
-     past-due subscription 7 days after the unpaid month started.)
-   - Under customer emails, turn on **emails for successful payments** (receipts) and **failed payments**,
-     so parents always get a Stripe receipt and a notice if a card is declined.
-7. In Render, set `STRIPE_SECRET_KEY` (the `rk_live_` key), `STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`
-   and `STRIPE_PRICE_ID`. `APP_URL` must be set too: without it the app refuses to open checkout. The
-   app checks that the price, the key and incoming webhooks are all in the same mode (live or test).
-8. Buy Pro once with your own card, check that the plan shows as Pro, then cancel and refund yourself in Stripe
-   (a full refund ends Pro right away).
+You can launch free and turn on paid plans later. Until Stripe keys are set, the plan buttons say "Payments coming
+soon". The full owner guide (account, products and prices via `scripts/stripe_setup.py`, webhook, Render variables,
+test-mode checklist with test cards, going live, refund policy draft) is **docs/PAYMENTS.md**.
 
 ## 7. Alerts: know before your users do
 

@@ -11,7 +11,7 @@ services:
     region: virginia            # same area as a Supabase project in us-east-1, for fast queries
     dockerfilePath: ./backend/Dockerfile
     dockerContext: .
-    healthCheckPath: /health
+    healthCheckPath: /health          # uptime monitors use /health/deep (database, planner role, Redis)
     autoDeploy: true
     envVars:
       - key: DATABASE_URL       # Supabase session pooler URL (port 5432), see docs/LAUNCH.md
@@ -34,10 +34,28 @@ services:
         sync: false
       - key: STRIPE_WEBHOOK_SECRET
         sync: false
-      - key: STRIPE_PRICE_ID    # price_... of the Pro price; required in production (the app never creates live prices)
+      # Price ids (price_...) per plan, printed by scripts/stripe_setup.py (docs/PAYMENTS.md). The three below are
+      # required in production; the app never creates live prices. Old name STRIPE_PRICE_ID still works for Pro monthly.
+      - key: STRIPE_PRO_MONTHLY_PRICE_ID          # Pro $29.99/month
         sync: false
-      - key: SENTRY_DSN         # optional: error alerts by email
+      - key: STRIPE_PRO_YEARLY_PRICE_ID           # Pro $199/year
         sync: false
+      - key: STRIPE_PROFESSIONAL_MONTHLY_PRICE_ID # Professional $99/month (the app adds the 14-day trial at checkout)
+        sync: false
+      - key: STRIPE_PROFESSIONAL_YEARLY_PRICE_ID  # optional, leave empty until the owner sets a yearly price (suggested $990)
+        sync: false
+      - key: STRIPE_PORTAL_CONFIGURATION_ID       # optional bpc_...: Customer Portal settings made by stripe_setup.py --portal
+        sync: false
+      - key: STRIPE_AUTOMATIC_TAX                 # "on" after Stripe Tax is set up in the Dashboard (adds tax at checkout)
+        value: "off"
+      - key: SENTRY_DSN         # optional: error alerts by email (personal data scrubbed, backend/monitoring.py)
+        sync: false
+      - key: TURNSTILE_SITE_KEY     # optional: Cloudflare Turnstile bot check for signed-out questions (docs/LIMITS.md);
+        sync: false                 # public key. Off until both Turnstile keys are set
+      - key: TURNSTILE_SECRET_KEY   # Turnstile secret key (server only)
+        sync: false
+      - key: SUPABASE_CAPTCHA       # "on" only after Supabase Auth's CAPTCHA (Turnstile) is turned on with the same secret
+        value: "off"
       - key: ADMIN_TOKEN        # open /admin and paste this value into the sign-in form (never put it in a URL)
         generateValue: true
       - key: PROFILE_ENCRYPTION_KEY   # encrypts GPA, scores, income, budget in user_profiles (docs/SECURITY.md).
@@ -48,13 +66,24 @@ services:
         generateValue: true
       - key: CLIENT_IP_HEADER   # Render runs behind Cloudflare, which sets this header itself
         value: cf-connecting-ip
-      # FREE_QUESTIONS_DAILY_CAP (free AI questions per day, all visitors together) is not set here on
-      # purpose: the launch default (100/day, ~$30/month at most) lives in backend/plans.py. To change it,
-      # add the variable in the Render dashboard (0 = no cap).
+      # AI question limits per plan (Visitor 3/day; Free 10/day, 150/month; Pro 60/day, 800/month; Professional
+      # 200/day, 2,000/month) are defaults in backend/plans.py; override with VISITOR_DAILY_QUESTIONS,
+      # FREE_DAILY_QUESTIONS, FREE_MONTHLY_QUESTIONS, PRO_DAILY_QUESTIONS, PRO_MONTHLY_QUESTIONS,
+      # PROFESSIONAL_DAILY_QUESTIONS, PROFESSIONAL_MONTHLY_QUESTIONS (docs/LIMITS.md). Days reset at midnight Eastern.
+      - key: FREE_QUESTIONS_DAILY_CAP   # THE BUDGET DIAL: free AI questions per day, Free + visitors together (0 = no cap)
+        value: "150"
+      - key: ANON_QUESTIONS_DAILY_CAP   # of those, questions from signed-out visitors (all together) per day;
+        value: "40"                     # past it they're asked to sign in free to keep asking
+      - key: AI_SPEND_DAILY_LIMIT_USD   # global hard stop: new AI answers pause for everyone at this estimated spend
+        value: "15"                     # per Eastern day (0 = off). Keep it under the Anthropic Console limit
+      - key: AI_MONTHLY_BUDGET_USD      # /admin warns at 80% of this (AI_BUDGET_WARN_PCT)
+        value: "150"
+      - key: AI_BURST_PER_MINUTE        # AI questions per minute per account (and per IP for visitors)
+        value: "6"
+      - key: ANSWER_CACHE               # reuse checked answers to common public questions for the day (not counted)
+        value: "on"
       - key: REDIS_URL          # optional: Upstash Redis (free tier) rediss:// URL, shares rate limits across workers
         sync: false
-      - key: ANON_QUESTIONS_DAILY_CAP   # of those, questions from signed-out visitors (all together) per day;
-        value: "10"                     # past it they're asked to sign in free to keep asking
       - key: RETENTION_CLEANUP  # deletes old question logs, feedback, counts and inactive profiles daily (privacy policy)
         value: "on"
       # PROFILE_RETENTION_DAYS (365) and INACTIVE_ACCOUNT_DAYS (730) use the defaults in backend/accounts.py, which
