@@ -337,6 +337,14 @@ SUMMARY_MAX_TOKENS = 1500
 SUMMARY_EFFORT = "low"
 
 
+# Column names that read as something else to the summary writer (College Scorecard data dictionary).
+WRITER_COLUMN_NAMES = {"avg_loan_amount": "median_debt_of_graduates"}
+
+
+def _writer_row(row: dict) -> dict:
+    return {WRITER_COLUMN_NAMES.get(key, key): value for key, value in row.items()}
+
+
 def write_summary(question: str, rows: list[dict], context: str, order: str | None = None,
                   capped: int | None = None, stats: dict | None = None) -> str:
     """Claude's summary if every number in it is in the data and credited to the right school.
@@ -355,7 +363,7 @@ def write_summary(question: str, rows: list[dict], context: str, order: str | No
     messages = [{
         "role": "user",
         "content": f'TODAY: {today().isoformat()}\nQUESTION: "{question}"{order_line}\n\nDATA ({len(rows)} rows):\n'
-                   f"{json.dumps(rows, default=str)}",
+                   f"{json.dumps([_writer_row(r) for r in rows], default=str)}",
     }]
     aliases = school_aliases(rows)
     for attempt in range(2):

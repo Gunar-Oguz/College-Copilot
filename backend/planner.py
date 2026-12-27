@@ -60,6 +60,9 @@ COLUMN_NOTES = """
 - cost_avg_net_price is average annual net price. cost_net_price_income_* are net price by family
   income bracket; always get the right column from net_price_column.
 - earnings_median_10yr is median earnings 10 years after entry, in dollars.
+- avg_loan_amount is the MEDIAN federal loan debt of students who completed (not an average loan); call it median
+  debt. first_gen_rate, female_share and avg_age describe federal aid students of 2015-17 (old, discontinued), not
+  today's student body. loan_repayment_rate is discontinued and always NULL: never use it (cannot_answer).
 - completion_rate is loaded only for year '2024-25', and earnings_median_10yr only for '2020-21' and
   '2024-25' (NULL in other years means not loaded). For these columns over several years, filter
   schools.year to those years.

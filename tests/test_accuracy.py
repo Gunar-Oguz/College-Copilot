@@ -206,7 +206,8 @@ def test_data_years_name_each_source_and_year(monkeypatch):
         {"table_name": "school_deadlines", "source": "Common App", "data_year": "Fall 2027 entry"},
     ])
     texts = [d["text"] for d in school_profile.data_years(deadlines=True)]
-    assert texts[0] == "College Scorecard 2024-25 (graduation, retention, acceptance, earnings, net price)"
+    assert texts[0] == ("College Scorecard 2024-25 (acceptance, retention, net price; graduation and earnings follow "
+                        "students who started earlier)")
     assert "IPEDS 2023-24 (tuition, room and board, students, student-faculty ratio)" in texts
     assert "Clery Act 2024 (campus safety)" in texts
     assert any(t.startswith("Application deadlines Fall 2027 entry") for t in texts)

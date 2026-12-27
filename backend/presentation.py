@@ -11,7 +11,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 HIDDEN_COLUMNS = {"id", "school_id", "unitid", "role", "year", "latitude", "longitude", "carnegie_class", "highest_degree",  # noqa: E501
                   "source_url", "transfer_source_url", "deadline_source_url", "source_page", "retrieved_on", "opeid",
-                  "field_level"}
+                  "field_level", "loan_repayment_rate"}  # discontinued Scorecard field, never shown
 TEXT_COLUMNS = {"name", "title", "soc_code", "city", "state", "program_name", "credential_name", "cip_code", "school_url"}  # noqa: E501
 MAX_BARS = 25
 MAX_COMPARE_SCHOOLS = 6
@@ -62,18 +62,17 @@ COLUMNS = {
     "undergraduate_size": ("Undergraduates", "int", None),
     "pell_grant_rate": ("Pell grant recipients", "percent", None),
     "federal_loan_rate": ("Students with federal loans", "percent", None),
-    "avg_loan_amount": ("Average loan", "money", "lower"),
+    "avg_loan_amount": ("Median debt of graduates", "money", "lower"),
     "debt_median": ("Median debt", "money", "lower"),
     "debt_monthly_payment": ("Monthly loan payment", "money", "lower"),
-    "loan_repayment_rate": ("Loan repayment rate", "percent", "higher"),
-    "first_gen_rate": ("First-generation students", "percent", None),
+    "first_gen_rate": ("First-generation (federal aid applicants, 2015-17)", "percent", None),
     "part_time_rate": ("Part-time students", "percent", None),
-    "female_share": ("Women", "percent", None),
+    "female_share": ("Women (federal aid students, 2015-17)", "percent", None),
     "distance_miles": ("Distance", "miles", None),
     "value_ratio": ("Earnings per $1 of net price", "number", "higher"),
     "copilot_score": ("CollegeCopilot Score", "score100", "higher"),
     "copilot_rank": ("CollegeCopilot rank", "rank", None),
-    "criminal_offenses_per_1000_students": ("Crimes per 1,000 students", "number", "lower"),
+    "criminal_offenses_per_1000_students": ("On-campus crimes per 1,000 students", "number", "lower"),
     "similarity": ("Similarity", "score", "higher"),
     "similar_on": ("Similar on", "list", None),
     # Common Data Set (each college's own report; percents are 0-100)

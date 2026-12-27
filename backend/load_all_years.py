@@ -33,6 +33,12 @@ LAST_ACADEMIC_YEAR = 2024
 
 SCHEMA_PATH = ROOT_DIR / "data" / "schema.sql"
 
+# College Scorecard's "repayment.3_yr_repayment.overall" is RPY_3YR_N, the NUMBER of borrowers in the 3-year
+# repayment cohort (not a rate), and Scorecard discontinued the whole repayment-rate series (latest cohorts FY2013-14,
+# measured FY2016-17; data dictionary of the October 2026 release). Loading it as loan_repayment_rate showed counts
+# such as 278,519 as a percentage, so the column is kept for compatibility but always NULL.
+LOAN_REPAYMENT_NOTE = "Discontinued by College Scorecard; always NULL"
+
 INSERT_SQL = """
 INSERT INTO schools (
     id, year, name, city, state, zip, school_url, ownership,
@@ -126,7 +132,6 @@ def fields_for_api_year(api_year: int) -> str:
         f"{prefix}.student.demographics.female_share",
         f"{prefix}.earnings.6_yrs_after_entry.median",
         f"{prefix}.earnings.8_yrs_after_entry.median_earnings",
-        f"{prefix}.repayment.3_yr_repayment.overall",
         "school.online_only",
         "school.degrees_awarded.highest",
         "school.carnegie_basic",
@@ -186,7 +191,7 @@ def school_row(school: dict, year_label: str, api_year: int) -> tuple:
         school.get("school.carnegie_basic"),
         _get(school, api_year, "earnings.6_yrs_after_entry.median"),
         _get(school, api_year, "earnings.8_yrs_after_entry.median_earnings"),
-        _get(school, api_year, "repayment.3_yr_repayment.overall"),
+        None,  # loan_repayment_rate: see LOAN_REPAYMENT_NOTE
     )
 
 

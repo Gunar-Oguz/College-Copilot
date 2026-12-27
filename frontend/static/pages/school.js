@@ -120,7 +120,7 @@
       const accept = s.acceptance_rate == null && p.admissions?.applicants_total == null ? NR : show.pct(s.acceptance_rate);
       return '<div class="container"><dl class="glance" aria-label="At a glance">'
         + item("Acceptance rate", accept, p.admissions?.applicants_total ? show.int(p.admissions.applicants_total) + " applied" : "")
-        + item("Graduation rate", show.pct(s.graduation_rate), "within 6 years")
+        + item("Graduation rate", show.pct(s.graduation_rate), s.graduation_window || "within 150% of normal time")
         + item("Average net price", netPrice(s.net_price), "per year, after grants")
         + item("Median earnings", show.money(s.median_earnings), "10 years after starting")
         + item("Students", show.int(s.students), s.student_faculty_ratio ? show.ratio(s.student_faculty_ratio) + " students per faculty" : "")
@@ -267,7 +267,7 @@
         + tile("Undergraduates", show.int(s.undergraduates))
         + tile("Student-faculty ratio", show.ratio(s.student_faculty_ratio))
         + tile("First-year retention", show.pct(s.retention_rate), "return for year two")
-        + tile("First-generation", show.pct(st.first_gen_rate), "of students")
+        + tile("First-generation", show.pct(st.first_gen_rate), "of federal aid applicants, 2015-17")
         + tile("Part-time", show.pct(st.part_time_rate), "of undergraduates")
         + "</div>"
         + (facts.length ? '<dl class="facts-list">' + facts.map(([k, v]) => "<div><dt>" + k + "</dt><dd>" + escapeHtml(v) + "</dd></div>").join("") + "</dl>" : "")
@@ -353,7 +353,7 @@
         : '<p class="not-reported">Earnings: ' + NR + ".</p>";
       return section("sec-outcomes", sectionHead("sec-outcomes", "Outcomes and earnings", "Do students finish, and what do they earn later?")
         + '<div class="stat-grid">'
-        + tile("Graduation rate", show.pct(s.graduation_rate), "within 6 years")
+        + tile("Graduation rate", show.pct(s.graduation_rate), s.graduation_window || "within 150% of normal time")
         + tile("First-year retention", show.pct(s.retention_rate))
         + tile("Transfer out", show.pct(o.transfer_rate), "first-time, full-time students")
         + "</div>"

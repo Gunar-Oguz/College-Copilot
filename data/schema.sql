@@ -42,5 +42,14 @@ CREATE TABLE schools (
 );
 
 CREATE INDEX idx_schools_year ON schools(year);
+
+-- Column notes read by the answer planner (College Scorecard data dictionary, October 2026 release).
+COMMENT ON COLUMN schools.avg_loan_amount IS 'Median federal loan debt of students who completed (GRAD_DEBT_MDN), dollars; not an average loan';
+COMMENT ON COLUMN schools.completion_rate IS 'Share of first-time, full-time students who completed within 150% of normal time (6 years at four-year schools); pooled, suppressed for small cohorts';
+COMMENT ON COLUMN schools.first_gen_rate IS 'First-generation share among federal aid applicants (NSLDS, 2015-16 and 2016-17 pooled); discontinued, old';
+COMMENT ON COLUMN schools.female_share IS 'Women share of the federal-aid earnings cohort (NSLDS, 2015-17); not current enrollment; discontinued';
+COMMENT ON COLUMN schools.avg_age IS 'Average age at entry of the federal-aid earnings cohort (2015-17); discontinued';
+COMMENT ON COLUMN schools.loan_repayment_rate IS 'Discontinued by College Scorecard; always NULL';
+COMMENT ON COLUMN schools.cost_avg_net_price IS 'Average net price for first-time, full-time undergraduates receiving federal aid (in-state students at public schools)';
 CREATE INDEX idx_schools_state ON schools(state);
 CREATE INDEX idx_schools_name ON schools(name);
