@@ -25,6 +25,7 @@ from database import execute_sql, get_db_connection
 logger = logging.getLogger(__name__)
 
 TOKEN_CACHE_SEC = 300
+MAX_TOKEN_CHARS = 8192  # Supabase access tokens are about 1 KB
 _token_cache: dict[str, tuple[float, dict]] = {}  # sha256(token) -> (expires at, user); never the raw token
 
 SCHEMA_SQL = """
@@ -150,6 +151,13 @@ def get_user(token: str | None) -> dict:
     """The Supabase user for an access token, or AuthError."""
     if not token:
         raise AuthError("Sign in required")
+    # Cheap local checks before asking Supabase (security review 2026-12-27): no network call for oversized
+    # strings or for a JWT whose own exp claim says it has expired (Supabase would refuse it anyway).
+    if len(token) > MAX_TOKEN_CHARS:
+        raise AuthError("Session expired, please sign in again")
+    expiry = token_expiry(token)
+    if expiry is not None and expiry < time.time():
+        raise AuthError("Session expired, please sign in again")
     key = hashlib.sha256(token.encode()).hexdigest()
     cached = _token_cache.get(key)
     if cached and cached[0] > time.time():

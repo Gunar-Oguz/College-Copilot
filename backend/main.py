@@ -323,6 +323,7 @@ def _optional_user_id(authorization: str | None) -> str | None:
     if not age_confirmed(user):
         return None  # treated as signed out until they answer the age question
     accounts.record_activity(user["id"])
+    accounts.note_age_group(user["id"], user.get("user_metadata"))
     return user["id"]
 
 
@@ -344,11 +345,30 @@ def _client_ip(http: Request) -> str | None:
     Cloudflare: cf-connecting-ip). X-Forwarded-For is a fallback only: a visitor can send their own,
     and some proxies append to it instead of replacing it.
     """
-    trusted = os.getenv("CLIENT_IP_HEADER")
+    trusted = (os.getenv("CLIENT_IP_HEADER") or "").strip()
     if trusted and http.headers.get(trusted):
-        return http.headers[trusted].strip()
-    forwarded = http.headers.get("x-forwarded-for")
-    return forwarded.split(",")[0].strip() if forwarded else (http.client.host if http.client else None)
+        return http.headers[trusted].split(",")[0].strip()
+    if trusted and billing.production():
+        _warn_once("client-ip", "CLIENT_IP_HEADER (%s) is missing from a request; falling back to "
+                                "X-Forwarded-For. Check the host's proxy settings.", trusted)
+    # The left end of X-Forwarded-For is whatever the visitor sent; each proxy appends the address it saw, so
+    # the trustworthy entry is TRUSTED_PROXY_HOPS from the right (1: the address our own proxy saw).
+    # (request.client.host can't be used either: uvicorn runs with forwarded_allow_ips="*", which copies the
+    # left end into it.)
+    forwarded = [h.strip() for h in (http.headers.get("x-forwarded-for") or "").split(",") if h.strip()]
+    if forwarded:
+        hops = max(1, _env_int("TRUSTED_PROXY_HOPS", 1))
+        return forwarded[-hops] if len(forwarded) >= hops else forwarded[0]
+    return http.client.host if http.client else None
+
+
+_warned: set[str] = set()
+
+
+def _warn_once(key: str, message: str, *args) -> None:
+    if key not in _warned:
+        _warned.add(key)
+        logger.warning(message, *args)
 
 
 # AI questions per minute: per account (default 6) and per IP address (6 for visitors, 30 when signed in, since a
@@ -820,6 +840,7 @@ def _user_id(authorization: str | None, check_age: bool = True) -> str:
         raise HTTPException(status_code=403, detail={"message": AGE_CHECK_MESSAGE, "age_check": True})
     if confirmed:  # nothing is written about an account before it has answered the age question
         accounts.record_activity(user["id"])
+        accounts.note_age_group(user["id"], user.get("user_metadata"))
     return user["id"]
 
 
@@ -1033,6 +1054,8 @@ def _billing_call(fn, *args):
 def subscription(http: Request, sync: bool = False, authorization: str | None = Header(default=None)):
     """Current plan, limits and today's question count (works signed out too)."""
     user_id = _optional_user_id(authorization)
+    if sync and user_id:  # each sync asks Stripe: limit it, so one account can't use up the Stripe rate limit
+        _rate_limit(http, "billing")
     plan = _billing_call(billing.sync_from_stripe, user_id) if (sync and user_id) else plans.get_plan(user_id)
     limits = plans.limits_for(user_id)
     key = user_id or plans.visitor_id(_client_ip(http))
@@ -1046,7 +1069,7 @@ def subscription(http: Request, sync: bool = False, authorization: str | None = 
             # The prices the pages show: the Stripe prices checkout charges (billing.display_prices).
             "prices": billing.display_prices(), "pro_price": billing.display_price(),
             # Only adults (the sign-up age answer "18 or older") can buy a plan; None for visitors.
-            "can_purchase": _is_adult(authorization) if user_id else None,
+            "can_purchase": _can_purchase_display(authorization) if user_id else None,
             "professional_trial": billing.trial_preview(user_id), "workspace": _workspace_summary(user_id)}
 
 
@@ -1055,13 +1078,28 @@ MINOR_PURCHASE_MESSAGE = ("Paid plans can only be bought by an adult. Ask a pare
 
 
 def _is_adult(authorization: str | None) -> bool:
-    """The account answered the sign-up age question with 18 or older (a record of their answer, not proof)."""
+    """The account answered the sign-up age question with 18 or older (a record of their answer, not proof),
+    and the server never saw it answer "13-17" before.
+
+    The age answer lives in Supabase user metadata, which the user can edit from the browser
+    (supabase.auth.updateUser). Without the second check a teen could switch their answer to "18 or older" and buy
+    a plan or open the workspace (other children's data). accounts.note_age_group() records the first teen answer
+    on the server, where the browser can't change it."""
     token = (authorization or "").removeprefix("Bearer ").strip()
     try:
-        meta = user_data.get_user(token).get("user_metadata") or {}
+        user = user_data.get_user(token)
     except user_data.AuthError:
         return False
-    return meta.get("age_group") == "18_plus"
+    meta = user.get("user_metadata") or {}
+    return meta.get("age_group") == "18_plus" and not accounts.was_minor(user["id"])
+
+
+def _can_purchase_display(authorization: str | None) -> bool:
+    try:
+        return _is_adult(authorization)
+    except psycopg2.Error as e:  # the plan call still works; checkout itself checks again
+        logger.error("Adult check failed: %s", type(e).__name__)
+        return False
 
 
 class CheckoutRequest(BaseModel):
@@ -1446,8 +1484,7 @@ def workspace_trial(http: Request, authorization: str | None = Header(default=No
     _rate_limit(http, "workspace-write", scale=2)
     _check_write_origin(http)
     user_id = _user_id(authorization)
-    token = (authorization or "").removeprefix("Bearer ").strip()
-    if (user_data.get_user(token).get("user_metadata") or {}).get("age_group") != "18_plus":
+    if not _is_adult(authorization):
         raise HTTPException(status_code=403, detail={"message": "The student workspace is for adults (18 or older) "
                                                                  "who advise students.", "field": None})
     try:

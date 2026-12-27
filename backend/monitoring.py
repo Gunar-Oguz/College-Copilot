@@ -12,6 +12,7 @@ Set SENTRY_ENVIRONMENT (default "production") to tell staging from production.
 
 import logging
 import os
+import re
 
 from app_logs import scrub_personal
 
@@ -19,10 +20,17 @@ logger = logging.getLogger(__name__)
 
 SAFE_HEADERS = {"user-agent", "content-type", "content-length", "accept", "host", "x-forwarded-proto"}
 MAX_TEXT = 500
+# A family report link is a secret bearer link (/report/<token>): anyone holding it sees the family's school list
+# and income bracket. It never goes to Sentry (security review 2026-12-27).
+_REPORT_TOKEN = re.compile(r"(/report/)[A-Za-z0-9_-]+")
+
+
+def _strip_tokens(text):
+    return _REPORT_TOKEN.sub(r"\1[token]", text) if isinstance(text, str) else text
 
 
 def _clean(text):
-    return scrub_personal(text)[:MAX_TEXT] if isinstance(text, str) else text
+    return _strip_tokens(scrub_personal(text))[:MAX_TEXT] if isinstance(text, str) else text
 
 
 def scrub_event(event: dict, _hint=None) -> dict:
@@ -35,7 +43,9 @@ def scrub_event(event: dict, _hint=None) -> dict:
         if isinstance(headers, dict):
             request["headers"] = {k: v for k, v in headers.items() if k.lower() in SAFE_HEADERS}
         if isinstance(request.get("url"), str):
-            request["url"] = request["url"].split("?", 1)[0]
+            request["url"] = _strip_tokens(request["url"].split("?", 1)[0])
+    if isinstance(event.get("transaction"), str):
+        event["transaction"] = _strip_tokens(event["transaction"])
     event.pop("user", None)
     event.pop("breadcrumbs", None)
     event.pop("extra", None)

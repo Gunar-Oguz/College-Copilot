@@ -703,7 +703,7 @@
         } else if (data.kind === "result") {
           addMessage("answer", renderAnswer(data));
         } else {
-          const extra = (data.fallback ? renderFallback(data.fallback) : "") + (data.link?.url?.startsWith("/")
+          const extra = (data.fallback ? renderFallback(data.fallback) : "") + (/^\/(?!\/)/.test(data.link?.url || "")
             ? `<p class="answer-link"><a class="btn btn-primary btn-sm" href="${escapeHtml(data.link.url)}">${escapeHtml(data.link.label || "Open")}</a></p>` : "");
           addMessage(extra ? "answer" : "ai",
             `<div class="bubble">${escapeHtml(data.response)}</div>${quickReplies(data)}${extra}${feedbackButtons(data.log_id, data.vote_token)}`);

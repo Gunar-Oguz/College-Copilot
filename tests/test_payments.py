@@ -14,6 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 
+import accounts
 import billing
 import plans
 import test_billing
@@ -26,6 +27,7 @@ client, stripe_env = test_billing.client, test_billing.stripe_env
 
 pytestmark = pytest.mark.skipif(not _db_ready(), reason="Postgres with app tables not available")
 USER = "test-bill-free"
+TEEN = "test-bill-teen"
 CUSTOMER = "cus_test-bill-free"
 PRICE_IDS = {"STRIPE_PRO_MONTHLY_PRICE_ID": ("price_pro_m", "month", 2999),
              "STRIPE_PRO_YEARLY_PRICE_ID": ("price_pro_y", "year", 19900),
@@ -77,6 +79,9 @@ def pay(stripe_env, monkeypatch):
 def _forget_trials():
     for uid in (USER, "test-bill-pro"):
         workspace._run(uid, "DELETE FROM user_workspace WHERE user_id = %s", (uid,))
+    accounts.ensure_account_tables()
+    plans.execute_write("DELETE FROM user_activity WHERE user_id = ANY(%s)", ([USER, TEEN],))
+    accounts._minors_noted.difference_update({USER, TEEN})
 
 
 def _sub(sub_id, status, price="price_pro_m", interval="month", created=1, cancel=False, trial=None,
@@ -170,7 +175,7 @@ def test_an_earlier_stripe_trial_means_no_second_trial(client, pay):
 
 def test_minors_cannot_buy_and_see_ask_a_parent(client, pay, monkeypatch):
     def teen(token):
-        return {"id": USER, "email": "teen@example.com",
+        return {"id": TEEN, "email": "teen@example.com",
                 "user_metadata": {"age_confirmed_at": "2026-12-01T00:00:00Z", "age_group": "13_17"}}
 
     monkeypatch.setattr(user_data, "get_user", teen)

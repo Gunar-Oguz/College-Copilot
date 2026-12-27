@@ -17,7 +17,7 @@
     document.head.appendChild(link);
   }
 
-  const esc = text => String(text ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const esc = text => String(text ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   const currentSession = () => { try { return typeof session !== "undefined" ? session : null; } catch { return null; } };
   const authHeader = () => { const s = currentSession(); return s?.access_token ? { Authorization: `Bearer ${s.access_token}` } : {}; };
   const svg = path => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${path}</svg>`;

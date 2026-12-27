@@ -290,9 +290,10 @@ def test_token_cache_is_keyed_by_hash_and_respects_exp(monkeypatch):
     assert expires <= time.time() + 61  # the token's exp, not the 5-minute TTL
 
     expired = _jwt(time.time() - 5)
-    user_data.get_user(expired)
-    user_data.get_user(expired)
-    assert len(calls) == 3  # never cached
+    for _ in range(2):  # refused locally from its own exp claim: never cached, and no call to Supabase
+        with pytest.raises(user_data.AuthError):
+            user_data.get_user(expired)
+    assert len(calls) == 1
 
     assert user_data.token_expiry("not-a-jwt") is None
     user_data.get_user("not-a-jwt")  # no exp to read: the usual TTL

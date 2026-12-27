@@ -435,6 +435,10 @@ def validate_select(sql: str) -> str:
     for pattern in _FORBIDDEN_PATTERNS:
         if re.search(pattern, cleaned, re.IGNORECASE):
             raise UnsafeQueryError("Query uses a forbidden construct")
+    # Every app table by name, so a table added to APP_TABLES is refused here too, not only by the planner role
+    # (security review 2026-12-27: usage_monthly, ai_usage_daily and answer_cache were missing from the list above).
+    if any(word.lower() in APP_TABLES for word in re.findall(r"[A-Za-z_][A-Za-z0-9_$]*", cleaned)):
+        raise UnsafeQueryError("Query uses a forbidden construct")
     return cleaned
 
 
