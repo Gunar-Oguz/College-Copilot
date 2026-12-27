@@ -27,6 +27,7 @@ import re
 import time
 
 from database import database_token, execute_sql
+from majors import MAJOR_CIPS, resolve_major  # noqa: F401  (MAJOR_CIPS re-exported for callers and tests)
 from planner import INCOME_BRACKETS
 
 REACH, MATCH, SAFETY = "reach", "match", "safety"
@@ -72,90 +73,7 @@ class ListError(ValueError):
 
 # ---------- Majors (section 4.1) ----------
 
-# (key, label, pattern, primary CIPs, related CIPs, last-resort CIPs, competitive, note). First match wins,
-# so specific entries come before general ones. "14.*" means every engineering CIP.
-MAJOR_CIPS = [
-    ("neuroscience", "Neuroscience", r"neuro", ["26.15"], ["30.10", "30.25", "42.27"], ["26.01"], False, None),
-    ("nursing", "Nursing", r"nurs|\bbsn\b|registered nurse|\brn\b", ["51.38"], [], [], True, None),
-    ("premed", "Pre-med", r"pre-?med|pre-?health|medicine|doctor", ["26.01", "26.02"], ["26.15", "40.05"], [],
-     False, "Pre-med is a path, not a major: we look for biology programs."),
-    ("biomedical_engineering", "Biomedical engineering", r"biomedical eng|bioengineer|\bbme\b", ["14.05"],
-     ["14.01"], [], True, None),
-    ("computer_engineering", "Computer engineering", r"computer eng", ["14.09"], ["11.07", "14.10"], [], True, None),
-    ("mechanical_engineering", "Mechanical engineering", r"mechanical", ["14.19"], ["14.01"], [], True, None),
-    ("electrical_engineering", "Electrical engineering", r"electrical|electronics|\bece\b", ["14.10"],
-     ["14.01", "14.09"], [], True, None),
-    ("civil_engineering", "Civil engineering", r"civil eng", ["14.08"], ["14.01"], [], True, None),
-    ("chemical_engineering", "Chemical engineering", r"chemical eng", ["14.07"], ["14.01"], [], True, None),
-    ("aerospace_engineering", "Aerospace engineering", r"aerospace|aeronautic|astronautic", ["14.02"], ["14.01"],
-     [], True, None),
-    ("industrial_engineering", "Industrial engineering", r"industrial eng", ["14.35"], ["14.01"], [], True, None),
-    ("engineering", "Engineering", r"engineer", ["14.*"], [], [], True, None),
-    ("data_science", "Data science", r"data sci|analytics", ["30.70"], ["11.07", "27.05"], [], True, None),
-    ("computer_science", "Computer science", r"computer|\bcs\b|software|programming|coding|comp sci",
-     ["11.07", "11.01"], ["14.09", "11.04"], [], True, None),
-    ("information_technology", "Information technology", r"information tech|\bit\b|cyber", ["11.10", "11.01"],
-     ["11.07"], [], False, None),
-    ("finance", "Finance", r"financ", ["52.08"], ["52.02"], [], True, None),
-    ("accounting", "Accounting", r"account", ["52.03"], ["52.02"], [], True, None),
-    ("marketing", "Marketing", r"marketing", ["52.14"], ["52.02"], [], True, None),
-    ("economics", "Economics", r"econom", ["45.06"], ["52.06", "52.01"], [], False, None),
-    ("business", "Business", r"business|management|commerce|entrepreneur", ["52.02", "52.01"],
-     ["52.03", "52.08", "52.14", "45.06"], [], True, None),
-    ("education", "Education", r"educat|teach", ["13.12", "13.13", "13.10", "13.01"], [], [], False, None),
-    ("graphic_design", "Design", r"design", ["50.04"], ["50.07"], [], False, None),
-    ("art", "Studio art", r"studio art|fine art|\bart\b|\barts\b|painting|drawing|sculpt", ["50.07"], ["50.04"], [],
-     False, None),
-    ("music", "Music", r"music", ["50.09"], [], [], False, None),
-    ("theatre", "Theatre", r"theat|drama|acting", ["50.05"], [], [], False, None),
-    ("film", "Film", r"\bfilm|cinema", ["50.06"], ["09.07"], [], False, None),
-    ("psychology", "Psychology", r"psych", ["42.01"], ["42.27"], [], False, None),
-    ("biology", "Biology", r"biolog|life sci", ["26.01", "26.02"], ["26.15", "26.13"], [], False, None),
-    ("environmental", "Environmental science", r"environment|sustainab|ecolog|conservation", ["03.01", "26.13"],
-     ["03.02", "40.06"], [], False, None),
-    ("chemistry", "Chemistry", r"chemist", ["40.05"], [], [], False, None),
-    ("physics", "Physics", r"physics", ["40.08"], [], [], False, None),
-    ("math", "Mathematics", r"\bmath", ["27.01"], ["27.05"], [], False, None),
-    ("statistics", "Statistics", r"statistic", ["27.05"], ["27.01"], [], False, None),
-    ("political_science", "Political science", r"politic|government|pre-?law", ["45.10"], ["45.09"], [], False,
-     None),
-    ("international_relations", "International relations", r"international", ["45.09"], ["45.10"], [], False, None),
-    ("history", "History", r"histor", ["54.01"], [], [], False, None),
-    ("english", "English", r"english|literature|creative writing|writing", ["23.01", "23.13"], [], [], False, None),
-    ("communications", "Communication", r"communicat|media|journalis|public relations", ["09.01", "09.04", "09.09"],
-     [], [], False, None),
-    ("sociology", "Sociology", r"sociolog", ["45.11"], [], [], False, None),
-    ("anthropology", "Anthropology", r"anthropolog", ["45.02"], [], [], False, None),
-    ("philosophy", "Philosophy", r"philosoph", ["38.01"], [], [], False, None),
-    ("criminal_justice", "Criminal justice", r"criminal|criminolog|forensic|law enforcement", ["43.01"], ["45.04"],
-     [], False, None),
-    ("kinesiology", "Kinesiology", r"kinesiolog|exercise|sports? sci", ["31.05"], [], [], False, None),
-    ("public_health", "Public health", r"public health", ["51.22"], [], [], False, None),
-    ("social_work", "Social work", r"social work", ["44.07"], [], [], False, None),
-    ("architecture", "Architecture", r"architect", ["04.02"], ["04.09"], [], False, None),
-    ("pharmacy", "Pharmacy", r"pharma", ["51.20"], [], [], True, None),
-]
-UNDECIDED = r"undecided|undeclared|exploring|not sure|unsure|don.?t know|no idea|open|general studies|any"
-STOP_WORDS = {"and", "the", "studies", "general", "major", "degree", "bachelor", "bachelors", "science", "sciences",
-              "in", "of"}
-
-
-def resolve_major(text: str | None) -> dict | None:
-    """The CIP groups for a major text, or None when no major was given. See MAJOR_CIPS."""
-    text = (text or "").strip()
-    if not text:
-        return None
-    low = text.lower()
-    if re.fullmatch(rf"\s*({UNDECIDED})\s*", low):
-        return {"key": "undecided", "label": "Undecided", "text": text, "primary": [], "related": [], "last": [],
-                "competitive": False, "note": None, "undecided": True}
-    for key, label, pattern, primary, related, last, competitive, note in MAJOR_CIPS:
-        if re.search(pattern, low):
-            return {"key": key, "label": label, "text": text, "primary": primary, "related": related, "last": last,
-                    "competitive": competitive, "note": note, "undecided": False}
-    words = [w for w in re.findall(r"[a-z]{3,}", low) if w not in STOP_WORDS][:4]
-    return {"key": "search", "label": text, "text": text, "primary": [], "related": [], "last": [],
-            "competitive": False, "note": None, "undecided": False, "words": words}
+# The major -> CIP map is shared with the Ask planner: backend/majors.py (MAJOR_CIPS, resolve_major).
 
 
 def _cip_sql(cips: list[str], column: str = "cip_code") -> tuple[str, list]:

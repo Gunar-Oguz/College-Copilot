@@ -172,12 +172,14 @@ def deadline_flags(schools: list[dict], today: date, rows: list[dict] | None = N
         return []
     first, ids, window = best
     last = max(_as_date(r["deadline_date"]) for r in window)
-    span = f"{first:%b} {first.day}" + (f" to {last:%b} {last.day}" if last != first else "")
+    # "between Jan 1 and Jan 4", or "on Jan 1" when every deadline is the same day
+    span = (f"between {first:%b} {first.day} and {last:%b} {last.day}" if last != first
+            else f"on {first:%b} {first.day}")
     listed = [names[i] for i in names if i in ids]
     years = _years() if years is None else years
     year = years.get("school_deadlines") or (window[0].get("cycle") if window else None)
     return [flag("deadlines_bunched", "caution", f"{len(ids)} deadlines fall in the same week",
-                 f"{_list_names(listed)} have deadlines between {span}. Start those applications early so they "
+                 f"{_list_names(listed)} have deadlines {span}. Start those applications early so they "
                  "don't all land at once. Confirm dates on each school's admissions site.",
                  listed, DEADLINES, year)]
 

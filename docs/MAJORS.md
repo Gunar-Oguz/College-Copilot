@@ -7,8 +7,8 @@ computer science earnings are under 11.01). So a major is a family of codes, not
 `backend/majors.py` is the one place that maps majors to code families:
 
 - `MAJOR_CIPS`: key, label, form pattern, primary codes, related codes, last-resort codes, competitive flag, note.
-  It is the same table as LIST_METHOD.md section 4.1 (the list-v2 branch has a copy in `school_list.py`; when
-  that branch merges, `school_list` should import `MAJOR_CIPS` and `resolve_major` from here).
+  It is the same table as LIST_METHOD.md section 4.1; `school_list` imports `MAJOR_CIPS` and `resolve_major`
+  from here, so the list builder and the Ask planner share one map.
 - `resolve_major(text)`: for a major typed in a form ("neuro", "comp sci", "undecided").
 - `QUESTION_PATTERNS` and `majors_in_question(question)`: stricter patterns for free-text questions, so
   "financial aid" is not finance and "economic mobility" is not economics.

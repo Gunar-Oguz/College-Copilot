@@ -6,6 +6,7 @@ Most tests run without PostgreSQL (DuckDB or mocks); the ones marked needs_db us
 (CI has none, so they skip there).
 """
 
+import re
 from datetime import date, timedelta
 
 import pytest
@@ -466,6 +467,9 @@ def test_bunched_deadlines_and_full_check(federal_db):
                                                           key=list_health.LEVEL_ORDER.get)
     bunched = next(f for f in health["flags"] if f["code"] == "deadlines_bunched")
     assert "3 deadlines" in bunched["title"] and bunched["year"] == "Fall 2027"
+    # "between Jan 1 and Jan 4" (never "between ... to ..."), or "on Jan 1" for a single day
+    assert re.search(r"deadlines (between \w{3} \d+ and \w{3} \d+|on \w{3} \d+)\.", bunched["detail"])
+    assert " to " not in bunched["detail"].split(". ")[0]
     assert "federal cash monitoring" in health["checked"] and health["skipped"] == []
     assert all(f["source"] for f in health["flags"])
 

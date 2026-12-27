@@ -4,8 +4,8 @@ One shared map for every feature that works with majors:
 - the Ask planner (guardrails.major_hint adds the CIP codes to a question that names a major, and the system
   prompt lists every family, so "neuroscience under 30k" filters schools that award the degree, and a school
   that reports computer science under 11.01 instead of 11.07 isn't called "not reported");
-- the school list builder (docs/counseling/LIST_METHOD.md section 4.1; the list-v2 branch keeps the same table in
-  school_list.MAJOR_CIPS and should import it from here when it merges).
+- the school list builder (docs/counseling/LIST_METHOD.md section 4.1; school_list imports MAJOR_CIPS and
+  resolve_major from here, so there is exactly one table).
 
 Each entry: (key, label, pattern, primary CIPs, related CIPs, last-resort CIPs, competitive, note).
 - pattern matches a major typed in a form field ("neuro", "comp sci"); first match wins, so specific entries

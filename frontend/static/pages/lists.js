@@ -461,7 +461,7 @@ function renderList(data) {
   results.innerHTML = `<div class="report-head">
       <p class="eyebrow">Your school list</p>
       <h2 id="results-title" tabindex="-1">${total} school${total === 1 ? "" : "s"} to research</h2>
-      <p class="report-sub">Based on public data and counselor-designed rules; not a prediction. No AI, and it doesn't use your daily questions.</p>
+      <p class="report-sub"><span class="badge">Beta</span> A researched starting list, not a final list: public data and counselor-designed rules, not a prediction. Check each college's current test policy, major admission rules and scholarships before you apply; a counselor can adjust this list.</p>
       ${major}
       <div class="balance"><div class="balance-bar" aria-hidden="true">${bar}</div>
         <ul class="balance-key" aria-label="Schools in each group">${key}</ul></div>
