@@ -309,7 +309,8 @@ def trial_state(user_id: str, now: datetime | None = None) -> dict:
 def record_stripe_trial(user_id: str, started_at: datetime, ends_at: datetime | None) -> None:
     """A Stripe subscription with a free trial counts as this account's one trial (written by billing webhooks).
 
-    Only fills an empty trial record: an earlier in-app trial keeps its own dates."""
+    Only fills an empty trial record: an earlier in-app trial keeps its own dates. Billing passes ends_at equal to
+    started_at, so the record only marks the trial as used (access during a Stripe trial comes from the plan)."""
     _run(user_id, """
         INSERT INTO user_workspace (user_id, trial_started_at, trial_ends_at, last_access_on)
         VALUES (%s, %s, %s, CURRENT_DATE)

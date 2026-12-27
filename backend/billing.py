@@ -519,7 +519,9 @@ def _store_subscription(subscription, user_id: str | None = None) -> None:
         trial_end=trial_end if subscription["status"] == "trialing" else None,
     )
     if trial_start:  # a Stripe trial uses up the account's one free trial
-        workspace.record_stripe_trial(user_id, trial_start, trial_end)
+        # Recorded as already over: during the Stripe trial access comes from the plan, and a trial cancelled in
+        # Stripe must not keep the workspace open through the in-app trial record.
+        workspace.record_stripe_trial(user_id, trial_start, trial_start)
 
 
 def sync_customer(customer_id: str | None, user_id: str | None = None) -> None:
