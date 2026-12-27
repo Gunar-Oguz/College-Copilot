@@ -146,7 +146,7 @@ def test_middle_50_and_ratio_wording_are_allowed():
 def test_code_summary_writes_school_years_readably():
     row = {"tuition_fees_2020_21": 18450, "tuition_fees_2022_23": 19835}
     text = answering.fallback_summary([row])
-    assert text.startswith("In the data: tuition fees 2020-21 $18,450") and "2022-23" in text
+    assert text.startswith("The tuition and fees, 2020-21 is $18,450.") and "2022-23 $19,835" in text
 
 
 # ---------- 3. Dates compared in U.S. Eastern time ----------

@@ -180,6 +180,123 @@ def check_similar(case, truth_rows, rows):
     return True, ""
 
 
+# ---------- "rules" cases (inspection 2026-12-27): several checks on the rows and, with --summaries, the summary ----
+
+def _ids_any(rows):
+    return [r.get("id", r.get("school_id", r.get("unitid"))) for r in rows]
+
+
+def _school_ids(rows):
+    return [i for i in _ids_any(rows) if isinstance(i, int)]
+
+
+def _raw_label(label: str) -> bool:
+    import re
+    return bool(re.search(r"_|\b(?:ft|ftfy|pct|avg)\b|^[a-z]", label))
+
+
+def row_rule(rule: dict, case: dict, rows: list[dict], answer) -> tuple[bool, str]:
+    import re
+
+    import guardrails
+    import presentation
+
+    keys = list(dict.fromkeys(k for r in rows for k in r))
+    if "value_sql" in rule:
+        truth = execute_sql(rule["value_sql"])
+        return check_value(case, truth, rows)
+    if "includes_ids" in rule:
+        missing = set(rule["includes_ids"]) - set(_ids_any(rows))
+        return not missing, f"missing school ids {sorted(missing)}"
+    if "all_where" in rule or "none_where" in rule:
+        ids = _school_ids([r for r in rows if r.get("role") != "reference"])
+        if not ids:
+            return False, "no school ids in result"
+        condition = rule.get("all_where") or rule["none_where"]
+        sql = ("SELECT id, name FROM schools WHERE id = ANY(%s) AND year = (SELECT max(year) FROM schools) AND "
+               + (f"NOT ({condition})" if "all_where" in rule else f"({condition})"))
+        bad = execute_sql(sql, (ids,))
+        return not bad, f"{'not' if 'all_where' in rule else 'unexpected'} {condition}: {[r['name'] for r in bad][:5]}"
+    if "offers_cip" in rule:
+        ids = _school_ids(rows)
+        if not ids:
+            return False, "no school ids in result"
+        ok = {r["school_id"] for r in execute_sql(
+            "SELECT DISTINCT school_id FROM program_awards WHERE school_id = ANY(%s) AND cip_code = ANY(%s) "
+            "AND credential_level = 3 AND awards_latest > 0", (ids, rule["offers_cip"]))}
+        missing = [i for i in ids if i not in ok]
+        return not missing, f"schools without a {rule['offers_cip']} bachelor's: {missing[:5]}"
+    if "not_column" in rule:
+        found = [k for k in keys if re.fullmatch(rule["not_column"], k)]
+        return not found, f"unwanted columns {found}"
+    if "has_column" in rule:
+        return any(re.search(rule["has_column"], k) for k in keys), f"no column like {rule['has_column']}: {keys}"
+    if "max_columns" in rule:
+        pattern, most = rule["max_columns"]
+        found = [k for k in keys if re.search(pattern, k)]
+        return len(found) <= most, f"{len(found)} columns like {pattern}: {found}"
+    if "not_sorted_by" in rule:
+        sql = answer.source or ""
+        return rule["not_sorted_by"] not in guardrails._order_by_columns(sql), f"sorted by {rule['not_sorted_by']}"
+    if "sql_contains" in rule:
+        text = (answer.source or "") + " ".join(answer.trace)
+        return rule["sql_contains"] in text, f"query never used {rule['sql_contains']}"
+    if "school_has_value" in rule:
+        school, pattern = rule["school_has_value"]
+        mine = [r for r in rows if school in (r.get("id"), r.get("school_id"))]
+        ok = any(_numeric(v) is not None for r in mine for k, v in r.items()
+                 if re.search(pattern, k) and k not in ID_KEYS)
+        return ok, f"no {pattern} value for school {school}: {mine[:2]}"
+    if "labels_plain" in rule:
+        labels = [i["label"] for b in presentation.build_blocks(rows) for i in b.get("items", [])]
+        labels += [r["label"] for b in presentation.build_blocks(rows) for r in b.get("rows", []) if "label" in r]
+        labels += [c["label"] for b in presentation.build_blocks(rows) for c in b.get("columns", [])]
+        bad = [lab for lab in labels if _raw_label(lab)]
+        return not bad, f"raw labels {bad}"
+    if "notes_has" in rule:
+        _, notes = guardrails.check_answer(case["question"], rows, answer.source or "")
+        return any(re.search(rule["notes_has"], n, re.IGNORECASE) for n in notes), f"notes: {notes}"
+    return True, ""  # a summary rule, checked after the summary
+
+
+def summary_rule(rule: dict, case: dict, rows: list[dict], summary: dict | None) -> tuple[bool, str]:
+    import re
+
+    import presentation
+
+    if summary is None:
+        return True, ""
+    text = summary.get("text") or ""
+    if "summary_not" in rule:
+        bad = re.search(rule["summary_not"], text, 0 if rule.get("case_sensitive") else re.IGNORECASE)
+        return not bad, f"summary says {bad.group(0)!r}: {text[:160]}" if bad else ""
+    if "summary_checks" in rule:
+        problems = presentation.derived_stat_problems(text, rows, case["question"])
+        return not problems, f"{problems}: {text[:200]}"
+    if "summary_names_lowest" in rule:
+        column = rule["summary_names_lowest"]
+        values = [(r[column], str(r.get("name", ""))) for r in rows if _numeric(r.get(column)) is not None]
+        if not values:
+            return False, f"no {column} values"
+        name = min(values)[1]
+        short = re.split(r"-| at ", name)[-1 if name.startswith("University of Massachusetts") else 0].strip()
+        first = text.split(".")[0]
+        return short.lower() in first.lower() or name.lower() in first.lower(), \
+            f"summary's first sentence doesn't name {name!r}: {text[:160]}"
+    return True, ""
+
+
+def check_rules(case, rows, answer, summary=None) -> tuple[bool, str]:
+    failures = []
+    for rule in case["rules"]:
+        ok, reason = row_rule(rule, case, rows, answer)
+        if ok:
+            ok, reason = summary_rule(rule, case, rows, summary)
+        if not ok:
+            failures.append(reason)
+    return not failures, "; ".join(failures)
+
+
 CHECKS = {
     "value": check_value,
     "top_n": check_top_n,
@@ -190,6 +307,11 @@ CHECKS = {
 
 def load_truth(case) -> list[dict]:
     if case["check"] in ("cannot_answer", "clarify", "similar"):
+        return []
+    if case["check"] == "rules":  # each value_sql must give a value
+        for rule in case["rules"]:
+            if "value_sql" in rule and (not (found := execute_sql(rule["value_sql"])) or found[0]["value"] is None):
+                raise ValueError(f"value_sql gave no value: {rule['value_sql']}")
         return []
     rows = execute_sql(case["truth_sql"])
     if not rows:
@@ -206,9 +328,10 @@ def summary_check(case, answer) -> dict:
     import answering  # imported here: only --summaries needs it
 
     stats: dict = {}
-    response, _, _ = answering.answer_question(case["question"], summary_stats=stats, plan=answer)
+    response, rows, _ = answering.answer_question(case["question"], summary_stats=stats, plan=answer)
     return {"kind": response.kind, "outcome": stats.get("outcome", "not_needed"), "calls": stats.get("calls", 0),
-            "usage": stats.get("usage", {}), "refused": stats.get("refused", False), "text": response.response}
+            "usage": stats.get("usage", {}), "refused": stats.get("refused", False), "text": response.response,
+            "rows": rows, "notes": response.notes}
 
 
 def run_case(case, truth=None, model=None, effort=None, summaries=False, spend=None, think=None) -> dict:
@@ -221,7 +344,16 @@ def run_case(case, truth=None, model=None, effort=None, summaries=False, spend=N
         if isinstance(truth, Exception):
             raise truth
         truth_rows = truth if truth is not None else load_truth(case)
-        answer = plan_answer(case["question"], model=model, effort=effort, think=think)
+        question = case["question"]
+        if case.get("strip_personal"):  # the app removes a teen's personal details before the AI sees the question
+            import personal_details
+
+            cleaned, removed = personal_details.remove_identifiers(question)
+            question = personal_details.without_placeholders(cleaned)
+            if not removed or "Emma" in question or "Maple" in question:
+                raise ValueError(f"personal details not removed: {question!r}")
+            case = {**case, "question": question}
+        answer = plan_answer(question, model=model, effort=effort, think=think)
         result["seconds_planner"] = round(time.perf_counter() - start, 2)
         result["trace"] = answer.trace
         result["usage"] = answer.usage
@@ -240,11 +372,19 @@ def run_case(case, truth=None, model=None, effort=None, summaries=False, spend=N
             passed, reason = False, "said it can't answer"
         else:
             result["row_count"] = len(answer.rows)
-            passed, reason = CHECKS[case["check"]](case, truth_rows, answer.rows)
+            if case["check"] != "rules":
+                passed, reason = CHECKS[case["check"]](case, truth_rows, answer.rows)
         if summaries and answer.kind == "result":
             result["summary"] = summary_check(case, answer)
             if spend is not None:
                 spend.add(result["summary"]["usage"])
+        if case["check"] == "rules" and answer.kind == "result":
+            # The rows the user sees: after the guardrails (seminaries, closed schools, non-degree programs left out).
+            import guardrails
+
+            shown = result["summary"].pop("rows") if "summary" in result else \
+                guardrails.check_answer(question, answer.rows, answer.source)[0]
+            passed, reason = check_rules(case, shown, answer, result.get("summary"))
     except Exception as exc:  # report every failure as a result, keep going
         passed, reason = False, f"{type(exc).__name__}: {exc}".strip()
     result.update(passed=passed, reason=reason, seconds=round(time.perf_counter() - start, 2))
