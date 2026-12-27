@@ -166,6 +166,8 @@ def test_writes_from_another_site_are_refused(api, monkeypatch):
 def test_only_adults_can_start_a_trial(api, monkeypatch):
     started = []
     monkeypatch.setattr(workspace, "start_trial", lambda user_id: started.append(user_id) or {"allowed": True})
+    monkeypatch.setattr(accounts, "note_age_group", lambda user_id, metadata: None)
+    monkeypatch.setattr(accounts, "was_minor", lambda user_id: False)
     assert api.post("/me/workspace/trial", headers={"Authorization": "Bearer tok-teen"}).status_code == 403
     assert api.post("/me/workspace/trial", headers={"Authorization": "Bearer tok-pro"}).status_code == 200
     assert started == ["consultant-a"]
@@ -227,6 +229,9 @@ def test_subscription_reports_workspace_access(api, monkeypatch):
     monkeypatch.setattr(plans, "get_plan", lambda user_id: {"plan": "free", "status": None})
     monkeypatch.setattr(plans, "limits_for", lambda user_id: {})
     monkeypatch.setattr(plans, "questions_today", lambda key: 0)
+    monkeypatch.setattr(plans, "questions_this_month", lambda *a, **kw: 0)
+    monkeypatch.setattr(accounts, "note_age_group", lambda user_id, metadata: None)
+    monkeypatch.setattr(accounts, "was_minor", lambda user_id: False)
     body = api.get("/api/subscription", headers={"Authorization": "Bearer tok-pro"}).json()
     assert body["workspace"] == {"allowed": True, "reason": "trial", "days_left": 9}
     assert api.get("/api/subscription").json()["workspace"] is None
