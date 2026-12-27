@@ -443,7 +443,7 @@ def ask(request: AskRequest, http: Request, authorization: str | None = Header(d
         response.memory = response.response
         return response
     asked = personal_details.without_placeholders(cleaned) if removed else question
-    if removed and (not asked or is_vague(asked)):
+    if removed and (not asked or is_vague(asked) or personal_details.asks_nothing(asked)):
         response = AskResponse(question=question, kind="clarify", quick_replies=QUICK_REPLIES,
                                response=f"{personal_details.REMOVED_NOTE} {VAGUE_MESSAGE}")
         _log(cleaned, None, response.response, started, "clarify")

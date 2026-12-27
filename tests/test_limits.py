@@ -258,6 +258,31 @@ def test_identifiers_are_removed_before_the_ai():
         "What is UCLA's acceptance rate?", False)
 
 
+@pytest.mark.parametrize("question, kept, gone", [
+    ("Hi I'm Emma Johnson, what is the acceptance rate at UCLA?", "acceptance rate at UCLA", "Emma"),
+    ("I am Jake Smith from Ohio, which colleges are cheapest?", "from Ohio", "Jake"),
+    ("My son Jacob Lee wants to study nursing in Texas", "wants to study nursing", "Jacob"),
+    ("my daughter Maya likes Michigan", "likes Michigan", "Maya"),
+])
+def test_introduced_names_are_removed(question, kept, gone):
+    cleaned, removed = personal_details.remove_identifiers(question)
+    assert removed and kept in cleaned and gone not in cleaned
+
+
+@pytest.mark.parametrize("question", [
+    "I'm interested in Boston College", "I'm Looking For nursing schools", "I am Hispanic, which colleges are diverse?",
+    "I'm First Gen, which schools help?", "My daughter Is applying to Ohio State", "Im Ohio State fan, cost?",
+])
+def test_ordinary_capitalized_words_are_not_names(question):
+    assert personal_details.remove_identifiers(question) == (question, False)
+
+
+def test_details_with_no_question_get_the_kind_reply_without_ai(ask):
+    data = post(ask, "My name is Emma Johnson and I was born 04/12/2009").json()
+    assert data["kind"] == "clarify" and personal_details.REMOVED_NOTE in data["response"]
+    assert not ask.calls and not ask.quota.consumed
+
+
 @pytest.mark.parametrize("question", [
     "What are my chances at Harvard with a 1450 SAT?",
     "Can I get into UCLA with a 3.8 GPA?",
@@ -309,6 +334,9 @@ def test_jargon_is_caught_and_replaced():
     plain = answering.plain_english("Graduation rate is null for 2 rows.")
     assert plain == "Graduation rate is not reported for 2 results."
     assert "row" in answering.SUMMARY_SYSTEM_PROMPT and "plain English" in answering.SUMMARY_SYSTEM_PROMPT
+    # A closed-school answer once said a college "is still listed in schools" (the table's name).
+    assert answering.jargon_problems("Sterling College closed on 2026-08-31, and it is still listed in schools.")
+    assert answering.plain_english("It is still listed in schools.") == "It is still listed in federal college data."
 
 
 def test_summary_with_database_words_is_rewritten_then_made_plain(monkeypatch):

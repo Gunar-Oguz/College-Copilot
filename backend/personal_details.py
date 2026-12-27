@@ -23,6 +23,22 @@ _BIRTH_DATE = re.compile(
     r"(?:,? \d{4})?|\d{4})", re.IGNORECASE)
 _NAME = re.compile(r"\b(?:my name is|my (?:son|daughter|child|kid|student)'?s? name is|i am called)\s+"
                    r"[A-Z][a-z'-]+(?:\s+[A-Z][a-z'-]+)?", re.IGNORECASE)
+# Introductions without "my name is": "Hi, I'm Emma Johnson", "my daughter Maya wants...". Case-sensitive (names are
+# capitalized), two capitalized words after "I'm"/"I am" so "I'm Hispanic" or "I'm Looking for..." are left alone.
+_NOT_NAMES = (r"(?!(?:Interested|Looking|Applying|Planning|Thinking|Trying|Wondering|Curious|Going|Not|Also|Just|"
+              r"Currently|Really|Very|From|In|At|An|The|Pre|Hispanic|Latino|Latina|Black|Asian|White|Native|"
+              r"International|Undecided|Jewish|Catholic|Christian|Muslim|First|Junior|Senior|Sophomore|Freshman|"
+              r"Is|Was|Has|Had|Wants|Will|Would|Can|Could|And|Who|Got|Gets|Needs|Plans|Likes|Loves)\b)")
+_NAME_WORD = r"[A-Z][a-z'-]+"
+_PLACE_WORDS = r"(?!(?:State|University|College|Tech|Institute|Community)\b)"
+_INTRO_NAME = re.compile(
+    rf"(\b(?:[Ii]'?m|I am)\s+){_NOT_NAMES}{_NAME_WORD}\s+{_PLACE_WORDS}{_NAME_WORD}"
+    rf"|(\b[Mm]y (?:son|daughter|child|kid)\s+){_NOT_NAMES}{_NAME_WORD}(?:\s+{_PLACE_WORDS}{_NAME_WORD})?")
+# Words left over once identifiers are cut that ask nothing ("... and I was"): such a message gets the kind
+# "we removed your details" reply instead of going to the AI.
+_FILLER = {"a", "and", "am", "an", "at", "born", "but", "call", "contact", "dob", "email", "hello", "hey", "hi",
+           "i", "im", "is", "it", "its", "me", "my", "name", "number", "of", "on", "or", "phone", "so", "text",
+           "the", "this", "was", "address", "birthday", "birth", "date", "live", "here", "there", "thanks"}
 
 _PERSONAL_LIST = re.compile(
     r"\b(?:(?:what|whats|what's)\s+(?:are|is)\s+(?:my|our|his|her|their)\s+chances?"
@@ -48,6 +64,7 @@ def remove_identifiers(question: str) -> tuple[str, bool]:
     cleaned = scrub_personal(question) or ""
     cleaned = _BIRTH_DATE.sub("[birth date removed]", cleaned)
     cleaned = _NAME.sub("[name removed]", cleaned)
+    cleaned = _INTRO_NAME.sub(lambda m: (m.group(1) or m.group(2)) + "[name removed]", cleaned)
     return cleaned, cleaned != question
 
 
@@ -59,3 +76,9 @@ def without_placeholders(question: str) -> str:
     """The cleaned question with the [... removed] markers taken out, for the AI."""
     text = re.sub(r"\[(?:number|email|phone|address|birth date|name) removed\]", " ", question)
     return re.sub(r"\s+([,.?!])", r"\1", re.sub(r"\s{2,}", " ", text)).strip(" ,;")
+
+
+def asks_nothing(text: str) -> bool:
+    """True when only filler words remain (e.g. "and I was" after a name and birth date were cut)."""
+    words = [w.replace("'", "") for w in re.findall(r"[a-z']+", text.lower())]
+    return not [w for w in words if w not in _FILLER]

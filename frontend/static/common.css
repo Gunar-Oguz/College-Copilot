@@ -542,7 +542,7 @@ body.nav-open .nav-toggle .when-closed { display: none; }
 .user-menu-name:empty { display: none; }
 .user-menu-email { font-size: var(--fs-xs); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; padding: 2px 10px 0; }
 .user-menu-billing { margin: 10px 2px 6px; padding: 10px; border-radius: var(--r-md); background: var(--bg-sunken); }
-.user-menu-label { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-subtle); }
+.user-menu-label { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
 .user-menu-plan { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: var(--fs-sm); font-weight: 600; color: var(--text-strong); }
 .user-menu-status { margin-top: 4px; font-size: var(--fs-xs); line-height: 1.45; color: var(--text-muted); max-width: 30ch; }
 .user-menu-status.warn { color: var(--negative); font-weight: 550; }

@@ -199,3 +199,91 @@ connection limit under load.
   once anyone has paid.
 - `terms.html` and the pricing page's meta description say "$9" in text; update them if the price changes.
 - Legal review (COPPA, FERPA, state laws) is still open (docs/SECURITY.md).
+
+---
+
+# Release v3 QA (2026-12-27, branch qa-v3 from release-v3)
+
+**Setup.** Local copy of the database (`collegecopilot_qa3`, made from `postgresql:///collegecopilot`; production never touched),
+`tests/load/fake_supabase.py` for sign-in, Turnstile off, Stripe keys absent (pages) or a fake key with signed test
+webhooks and a stubbed subscription list (webhook checks). AI answers mocked except for the real-question checks below.
+Clock moved forward in the server to cross Eastern midnight and the month boundary. Headless Chrome at 1440 and 390,
+light and dark, for 7 personas: 101 page loads with console, network, accessibility, contrast, jargon and keyboard checks.
+
+**Result: 81 scripted behaviour checks plus 101 browser page audits, all pass after 5 fixes. ruff clean, pytest 966 passed, 2 skipped.**
+
+## Fixed on this branch
+
+| # | Problem found | Fix |
+|---|---|---|
+| 1 | "Hi I'm Emma Johnson…" / "my son Jacob Lee…": the name reached the AI and the question log (only "my name is…" was caught) | `personal_details`: introduced names removed (two capitalised words after "I'm/I am"; name after "my son/daughter/child/kid"), common words excluded ("I'm Hispanic", "I'm Looking for…") |
+| 2 | "My name is Emma Johnson and I was born 04/12/2009" went to the AI as "and I was" and used a question | Messages with nothing left to ask get the kind "we removed your details" reply, no AI, not counted |
+| 3 | Pro parent opening compare with 4+ schools: first request went out before sign-in finished, refused (402 in console, upgrade message flash) | compare.html waits for sign-in when more than 3 schools are in the link |
+| 4 | "rows" on the landing page (2x) and privacy page | "numbers" / "records" |
+| 5 | Closed-school answer said a college "is still listed in schools" (table name); "BILLING" label in the account menu 3.2:1 contrast (dark 4.1:1) | Phrase caught by the jargon check and replaced; label uses the muted text colour (5.4:1) |
+
+## Checks (pass/fail)
+
+| Area | Check | Result |
+|---|---|---|
+| Visitor | 3 questions answered, 4th shows "Create a free account" limit; /api/subscription shows 3/3 | PASS |
+| Free student 13-17 | can_purchase false, checkout refused; 10/day limit message with Pro upsell; 150/month message ("come back on January 1") | PASS |
+| Free student 13-17 | email/phone/name stripped before AI and log, note shown; details-only message gets a kind reply; "can I get into…" points to the list builder | PASS (after fixes 1-2) |
+| Limits | still limited 2 min before Eastern midnight, back after; monthly count carries over days; month change clears it | PASS |
+| Pro parent | limits 60/800 (60th answered, 61st and 801st get fair-use message); list 8 per group; compare 6 schools; free compare of 4 refused; billing menu (plan, renewal date, Manage billing) | PASS |
+| Family report | link created, opens with no-store and noindex, shows income bracket not exact income, revoked link 404, expired link "expired" 404; sources listed | PASS |
+| Answer cache | same public question for a second user: same answer, not counted, logged as cached; personal-context question not cached; question text not stored | PASS |
+| Stripe webhooks (mocked) | checkout -> Professional trial (200/2,000, workspace open); trial -> active; downgrade to Pro closes workspace (402) and sets 60/800; upgrade reopens; past_due within 7 days keeps access, after 7 days -> Free; invoice.paid restores; cancel -> Free 10/150; no second trial; duplicate event ignored; bad signature 400 without echo | PASS |
+| Consultant | free account gets 402 upsell; trial starts (14 days), second trial refused, minors refused; 30 students via API (0.3 s); full names, emails in fields and phone numbers in notes refused, unknown fields dropped | PASS |
+| Consultant | suggested list, schools, notes, dashboard 30 students (< 2 s) with 76 deadlines and per-student warnings; report link create/expire/revoke; paid Professional without trial has access; another consultant's folder 404; cross-site write 403; delete student; delete account removes rows in every user_id table and the sign-in | PASS |
+| Admin | form without token (401), ?token= refused, cookie HttpOnly, dashboard with AI costs, usage, feedback (new entry visible), CSV, clear cache with CSRF, sign out | PASS |
+| Console errors | 101 loads: none except expected (404 page, visitor compare of 4 = 402) and /me/fit 500 only because the mocked server has no AI key | PASS |
+| Links | 31 internal and 13 external links: none broken | PASS |
+| Accessibility | lang, main landmark, labelled controls, image alt, no horizontal scroll at 390, visible keyboard focus (hero box uses a focus ring on its wrapper) | PASS |
+| Contrast | all text 4.5:1 (large 3:1) in light and dark | PASS (after fix 5) |
+| Plain English | page text: no rows/null/SQL (after fix 4); 20 real answers: no database words except fix 5 | PASS |
+| Sources | school, compare, report and answers show a source and year for numbers; workspace numbers are counts of the consultant's own data | PASS |
+
+## Real AI questions (Claude Haiku 5.5)
+
+- 20 key questions: 19 answered, all with a source; "Which universities in Massachusetts have the most computer science
+  graduates?" said "I don't know" although program completions are loaded (planner gap). 3 answers fell back to a bare
+  summary ("Found 6 results.", "Here is the data for…": nursing earnings at Ohio State, Michigan SAT, Penn State tuition trend).
+  Dates appear as 2026-08-31 in two answers.
+- `evals/run_eval.py --summaries --budget 0.5`: **92/93**; the miss (Stanford net price at $25k) picked a 2024-25 row whose value
+  differs from the eval's; the written summary was consistent with its numbers. Summaries 82 written, 4 fallbacks.
+- **Claude API spend: $0.164** (20 questions $0.041 from the app's cost ledger + evals $0.123 measured), cap $1.
+
+## Load (3 workers, DB_POOL_MAX=4, AI mocked 300 ms, laptop)
+
+200 concurrent, 2,000 requests per endpoint (`ab`): 0 errors.
+
+| Endpoint | Req/s | p50 | p95 |
+|---|---|---|---|
+| Pages (/, /chat, /lists, /pricing, /privacy, /compare) | 3,900-5,600 | 33-41 ms | 57-78 ms |
+| /school/{id} | 2,986 | 63 ms | 102 ms |
+| /api/subscription, /api/stats | 3,600 | 38-50 ms | 86-109 ms |
+| /api/compare (3 schools) | 749 | 237 ms | 543 ms |
+| /api/school/{id} | 448 | 379 ms | 854 ms |
+| /sitemap.xml | 639 | 280 ms | 467 ms |
+| **/api/schools/search (slowest)** | 227 | 690 ms | 1,629 ms |
+
+- 50 planner questions at once (signed in, mocked model, real SQL): all answered, p50 971 ms, p95 1,905 ms.
+- Slowest query: school name search (~30 ms each, fuzzy matching) used by the compare search box; fine at launch scale,
+  worth an index or cache if traffic grows. A mixed Python-client run (1,000 requests at 200 at once) showed p95 5.3 s, but
+  the client was the limit (the same server answers 3,000+ req/s to `ab`).
+
+## Still open (not fixed here)
+
+- Planner: "most computer science graduates in <state>" can't be answered; ~15% of real answers use the plain fallback.
+- Deadline "passed" and health-check dates use the server's local date (`date.today()`, UTC on Render) while limits use
+  Eastern time: from 7 pm to midnight Eastern a deadline can show as passed a few hours early.
+- /me/fit returns 500 when the AI call raises something other than an API error (seen only with no key).
+- Minors still see the Upgrade button in the header (checkout correctly refuses them).
+- Compare table headers wrap long college names into 5 lines at 1440 (polish).
+- Privacy policy wording changed one word ("rows" -> "records"); include it in the lawyer review.
+
+Security notes for the security engineer: none blocking found in behaviour testing. Name stripping is pattern-based (a
+lone first name like "I'm Emma." is kept); the search endpoint is the cheapest to overload (rate limit 3x scale).
+
+Screenshots: docs/design/screenshots/qa-v3-*.png (36 files).
