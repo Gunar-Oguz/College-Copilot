@@ -219,7 +219,7 @@ def test_workspace_files_use_tokens_and_no_new_external_resources():
 
 def test_navigation_shows_students_to_professional_users_only():
     auth = (ROOT / "frontend/static/auth.js").read_text()
-    assert '{ key: "workspace", label: "Students", href: "/workspace", professional: true }' in auth
+    assert '{ key: "workspace", label: "Workspace", href: "/workspace", professional: true }' in auth
     assert "plan.workspace?.allowed" in auth and '"/workspace"' in auth
 
 

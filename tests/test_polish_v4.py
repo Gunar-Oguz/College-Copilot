@@ -206,8 +206,8 @@ def test_teens_get_guardian_text_instead_of_upgrade_buttons():
     auth = (FRONTEND / "static" / "auth.js").read_text()
     assert 'const GUARDIAN_TEXT = "Ask a parent or guardian";' in auth
     assert "plan.can_purchase === false && !isPro()" in auth  # the server's teen flag decides
-    assert "upgrade.hidden = isPro() || isMinorAccount();" in auth
-    assert "if (cta) cta.hidden = soon || minor;" in auth
+    assert "upgrade.hidden = !session || isPro() || isMinorAccount();" in auth
+    assert "if (cta) cta.hidden = minor;" in auth  # payments off: the dialog offers "Notify me" instead
     assert "new MutationObserver" in auth  # answers and limit messages drawn later are covered too
     for selector in ("#upgrade-btn", ".upgrade-cta:not([data-auth])", '.locked-feature a[href="/pricing"]',
                      'button[data-action="upgrade"]'):

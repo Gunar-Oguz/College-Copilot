@@ -29,7 +29,7 @@ Live site: https://collegecopilot.onrender.com · Owner's day-to-day guide: [doc
 | Admin | Usage, AI costs, feedback, reviews to moderate, account deletions to finish | `backend/admin_page.py`, `admin_auth.py` |
 
 Plan limits (defaults in `backend/plans.py`, each overridable by env var): Visitor 3 AI questions a day; Free 10 a
-day and 150 a month; Pro ($29.99/month or $199/year) 60 and 800; Professional ($99/month, 14-day trial) 200 and 2,000.
+day and 150 a month; Pro ($14.99/month or a $79 season pass) 60 and 800; Professional ($49/month, $39 for the first 50, 14-day trial) 200 and 2,000.
 Days reset at midnight Eastern. Details: [docs/LIMITS.md](docs/LIMITS.md), [docs/PAYMENTS.md](docs/PAYMENTS.md).
 
 ## Architecture

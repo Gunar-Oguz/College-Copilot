@@ -134,7 +134,7 @@ def admin_stats() -> dict:
         """
         SELECT f.created_at, f.question, f.answer, q.sql_generated, q.kind
         FROM feedback f LEFT JOIN query_logs q ON q.id = f.query_log_id
-        WHERE f.rating = 'down'
+        WHERE f.rating = 'down' AND f.created_at > NOW() - INTERVAL '30 days'
         ORDER BY f.created_at DESC LIMIT 25
         """
     )

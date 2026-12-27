@@ -269,7 +269,7 @@ function updateUsage(used, limit, planName) {
       <button type="button" class="link-btn" data-auth="signup">Create a free account for more</button>`;
   } else {
     line.innerHTML = proComingSoon()
-      ? `${left} of ${limit} free questions left today · Pro is coming soon`
+      ? `${left} of ${limit} free questions left today · ${notifyButtonHtml("pro", "link-btn")}`
       : `${left} of ${limit} free questions left today ·
       <a href="/pricing">See Pro: up to ${plan.plans?.pro?.daily_questions || 60} a day</a>`;
   }
@@ -343,10 +343,10 @@ function renderLimit(data) {
     ${planCompareTable()}
     <div class="limit-actions">
       ${proComingSoon()
-        ? `<span class="upgrade-cta coming-soon" aria-disabled="true">Pro is coming soon</span>`
+        ? notifyButtonHtml("pro")
         : `<a class="upgrade-cta" href="/pricing">${price ? `See Pro: ${price}` : "See what Pro includes"}</a>`}
     </div>
-    <p class="plan-hint">${signup}${proComingSoon() ? "Everything on the Free plan keeps working." : "Free stays free. Pro is optional and you can cancel any time."}</p>
+    <p class="plan-hint">${signup}${proComingSoon() ? "Paid plans aren't open yet. Everything on the Free plan keeps working." : "Free stays free. Pro is optional and you can cancel any time."}</p>
   </div>`;
 }
 
@@ -672,8 +672,9 @@ async function showSaved() {
   messages.hidden = true;
   savedView.hidden = false;
   document.body.classList.add("saved-page");
+  setPageTitle(true);
   newChatBtn.hidden = true;
-  savedView.innerHTML = `<div class="saved-head"><div><h2 class="title-1" id="saved-title" tabindex="-1">My schools</h2>
+  savedView.innerHTML = `<div class="saved-head"><div><h2 class="title-1" id="saved-title" tabindex="-1">My Schools</h2>
       <p>Saved schools, your notes and application steps.</p></div>
     <div class="saved-actions"><a class="btn btn-secondary btn-sm" href="/compare">${icon("scale")}Compare schools</a>
     <button type="button" class="btn btn-ghost btn-sm" data-action="back">${icon("back")}Back to questions</button></div></div>
@@ -692,7 +693,7 @@ async function showSaved() {
     const limit = plan.limits?.saved_schools;
     const lock = isPro() ? "" : icon("lock");
     const tools = `<div class="pro-tools">
-        ${limit ? `<span class="plan-hint">${list.length} of ${limit} saved on Free · <a href="/pricing">Save unlimited with Pro</a></span>`
+        ${limit ? `<span class="plan-hint">${list.length} of ${limit} saved on Free · <a href="/pricing" data-upgrade>Save unlimited with Pro</a></span>`
                 : `<span class="plan-hint"><span class="pro-badge">PRO</span> Unlimited saved schools</span>`}
         <div class="tool-with-help">
           <button type="button" class="btn btn-secondary btn-sm" data-action="ics">${lock || icon("calendar")}Deadline calendar</button>
@@ -706,6 +707,7 @@ async function showSaved() {
         <button type="button" class="btn btn-primary btn-sm" data-action="share-report">Share family report</button></div>
       <div class="shared-links-box" id="shared-links" hidden></div>` : "";
     savedView.innerHTML = savedView.querySelector(".saved-head").outerHTML + tools + report + body;
+    document.getElementById("saved-title")?.focus({ preventScroll: true });
     if (list.length) { loadSavedHealth(); window.renderSharedLinks?.(document.getElementById("shared-links")); }
   } catch (err) {
     if (err.message !== "signed out") savedView.querySelector(".loading-bubble").textContent = err.message;
@@ -728,10 +730,19 @@ async function loadSavedHealth() {
 }
 window.onReportsChanged = () => window.renderSharedLinks?.(document.getElementById("shared-links"));
 
+// The document title and the page's h1 follow the view (My Schools or questions), for tabs and screen readers.
+const CHAT_TITLE = document.title;
+function setPageTitle(saved) {
+  document.title = saved ? "My Schools · CollegeCopilot" : CHAT_TITLE;
+  const h1 = document.querySelector("#chat > h1");
+  if (h1) h1.textContent = saved ? "My Schools" : "Ask CollegeCopilot";
+}
+
 function showChat() {
   messages.hidden = false;
   savedView.hidden = true;
   document.body.classList.remove("saved-page");
+  setPageTitle(false);
   newChatBtn.hidden = !messages.querySelector(".message");
 }
 

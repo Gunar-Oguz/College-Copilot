@@ -68,6 +68,7 @@ PAGE = """<!DOCTYPE html>
     <div><h1>Dashboard</h1><p>Usage and answer quality. Times are database server time (UTC on Render).</p></div>
     <ul class="admin-jump" aria-label="Sections">
       <li><a class="chip" href="#feedback">Feedback {feedback_count}</a></li>
+      <li><a class="chip" href="#plans">Paid plans</a></li>
       <li><a class="chip" href="#costs">AI costs</a></li>
       <li><a class="chip" href="#usage">Usage</a></li>
       <li><a class="chip" href="#reviews">Reviews {review_count}</a></li>
@@ -79,11 +80,12 @@ PAGE = """<!DOCTYPE html>
   </div>
   <div class="stat-grid" aria-label="Totals">{tiles}</div>
   <section class="surface-card admin-section" id="feedback" aria-labelledby="feedback-title"><div class="admin-section-head"><h2 class="title-3" id="feedback-title">Product feedback</h2>{feedback_count}</div>{feedback}</section>
+  <section class="surface-card admin-section" id="plans" aria-labelledby="plans-title"><div class="admin-section-head"><h2 class="title-3" id="plans-title">Paid plans: notify me and founding places</h2></div>{plan_interest}</section>
   <section class="surface-card admin-section" id="costs" aria-labelledby="costs-title"><div class="admin-section-head"><h2 class="title-3" id="costs-title">AI costs</h2>{cost_badge}</div>{costs}</section>
   <section class="surface-card admin-section" id="usage" aria-labelledby="usage-title"><div class="admin-section-head"><h2 class="title-3" id="usage-title">Usage, last 14 days</h2></div>{usage}</section>
   <section class="surface-card admin-section" id="reviews" aria-labelledby="reviews-title"><div class="admin-section-head"><h2 class="title-3" id="reviews-title">Reviews to moderate</h2>{review_count}</div>{reviews}</section>
   <section class="surface-card admin-section" id="deletions" aria-labelledby="deletions-title"><div class="admin-section-head"><h2 class="title-3" id="deletions-title">Account deletions to finish</h2>{deletion_count}</div>{deletions}</section>
-  <section class="surface-card admin-section" id="thumbs-down" aria-labelledby="down-title"><div class="admin-section-head"><h2 class="title-3" id="down-title">Recent 👎 answers to review</h2></div>{thumbs_down}</section>
+  <section class="surface-card admin-section" id="thumbs-down" aria-labelledby="down-title"><div class="admin-section-head"><h2 class="title-3" id="down-title">Not-helpful answers to review (last 30 days)</h2></div>{thumbs_down}</section>
   <section class="surface-card admin-section" id="common" aria-labelledby="common-title"><div class="admin-section-head"><h2 class="title-3" id="common-title">Most common questions</h2></div>{common}</section>
   <section class="surface-card admin-section" id="recent" aria-labelledby="recent-title"><div class="admin-section-head"><h2 class="title-3" id="recent-title">Latest questions</h2></div>{recent}</section>
 </main>
@@ -207,7 +209,22 @@ def render(stats: dict, csrf: str = "", signed_in: bool = False) -> str:
                        reviews=_reviews(reviews, token), deletions=_deletions(deletions, token),
                        review_count=_count(len(reviews)), deletion_count=_count(len(deletions)),
                        feedback=_feedback(stats), feedback_count=_count(len(feedback)), usage=_usage(stats.get("usage")),  # noqa: E501
-                       costs=_costs(stats.get("costs"), token), cost_badge=_cost_badge(stats.get("costs")))
+                       costs=_costs(stats.get("costs"), token), cost_badge=_cost_badge(stats.get("costs")),
+                       plan_interest=_plan_interest(stats.get("plan_interest"), stats.get("founding")))
+
+
+def _plan_interest(counts: dict | None, founding: dict | None) -> str:
+    """Accounts that asked to hear when paid plans open, by plan, and founding Professional places taken."""
+    if counts is None:
+        return '<p class="empty">Counts unavailable.</p>'
+    rows = [f'<tr><td>{escape(label)}</td><td class="num">{counts.get(key, 0):,}</td></tr>'
+            for key, label in (("pro", "Pro (families)"), ("professional", "Professional (consultants)"))]
+    rows.append(f'<tr><th scope="row">Total</th><td class="num"><b>{sum(counts.values()):,}</b></td></tr>')
+    note = ('<p class="help">Signed-in adults who pressed "Notify me when paid plans open". Only a flag and the plan '
+            'are stored; use their account email when paid plans open.</p>')
+    seats = (f'<p class="help">Founding Professional places taken: <b>{founding["claimed"]:,} of '
+             f'{founding["limit"]:,}</b>.</p>' if founding else "")
+    return note + _table(["Plan", "Accounts"], rows, num=(1,)) + seats
 
 
 RATING_WORDS = {1: "Very poor", 2: "Poor", 3: "Okay", 4: "Good", 5: "Great"}

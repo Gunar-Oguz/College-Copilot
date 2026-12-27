@@ -106,6 +106,10 @@ def delete_app_data(user_id: str) -> None:
     pro_features._run(user_id, "DELETE FROM user_checklist_items WHERE user_id = %s", (user_id,))
     pro_features._run(user_id, "DELETE FROM user_profiles WHERE user_id = %s", (user_id,))
     plans.execute_write("DELETE FROM user_plans WHERE user_id = %s", (user_id,))
+    plans.execute_write("DELETE FROM plan_interest WHERE user_id = %s", (user_id,))
+    # A founding place stays taken (the counter of the first 50), but no longer points at the account.
+    plans.execute_write("UPDATE founding_subscribers SET user_id = 'deleted-' || md5(random()::text), "
+                        "subscription_id = NULL WHERE user_id = %s", (user_id,))
     plans.execute_write("DELETE FROM usage_tracking WHERE user_id = ANY(%s)",
                         ([user_id, review_usage_key(user_id), f"feedback:{user_id}"],))
     plans.execute_write("DELETE FROM usage_monthly WHERE user_id = %s", (user_id,))

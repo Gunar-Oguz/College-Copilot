@@ -1,6 +1,17 @@
 """
-Stripe billing for CollegeCopilot: Pro ($29.99/month or $199/year) and Professional ($99/month with a 14-day free
-trial; a yearly Professional price is supported but off until STRIPE_PROFESSIONAL_YEARLY_PRICE_ID is set).
+Stripe billing for CollegeCopilot (owner prices, 2026-12-27): Pro for families at $14.99/month or a $79 season pass
+(one payment, Pro for 12 months, no renewal), and Professional at $49/month with a 14-day free trial and a founding
+price of $39/month for the first 50 consultants (a Stripe coupon, $10 off for 12 months). A yearly Professional price
+is supported but off until STRIPE_PROFESSIONAL_YEARLY_PRICE_ID is set.
+
+- Season pass: a Checkout Session in payment mode with a one-time price. checkout.session.completed (paid) or
+  checkout.session.async_payment_succeeded stores plans.grant_season_pass (12 months from the purchase); the plan ends
+  by itself when the period is over (plans.get_plan compares the date), or at once on a full refund, dispute or
+  early fraud warning (plans.end_season_pass).
+- Founding price: STRIPE_FOUNDING_COUPON_ID (locally the coupon id collegecopilot_founding that
+  scripts/stripe_setup.py creates, with max_redemptions 50 so Stripe itself never gives more). Checkout adds it to a
+  Professional monthly subscription while plans.founding_remaining() > 0; the webhook records the subscriber in
+  founding_subscribers, the server-side counter the pages read.
 
 - Checkout Sessions (mode=subscription) for signing up, the Customer Portal for managing billing (card, invoices,
   switching monthly/yearly or Pro/Professional, cancelling at the end of the period).
@@ -20,9 +31,10 @@ trial; a yearly Professional price is supported but off until STRIPE_PROFESSIONA
 - Disputes, early fraud warnings and full refunds cancel the subscription right away.
 
 Environment (docs/PAYMENTS.md): STRIPE_SECRET_KEY (a restricted rk_ key is recommended), STRIPE_WEBHOOK_SECRET,
-STRIPE_PRO_MONTHLY_PRICE_ID, STRIPE_PRO_YEARLY_PRICE_ID, STRIPE_PROFESSIONAL_MONTHLY_PRICE_ID (all required in
-production), optional STRIPE_PROFESSIONAL_YEARLY_PRICE_ID, STRIPE_PORTAL_CONFIGURATION_ID, STRIPE_AUTOMATIC_TAX
-("on" turns on Stripe Tax in Checkout; off by default). Old names still work: STRIPE_PRICE_ID (Pro monthly) and
+STRIPE_PRO_MONTHLY_PRICE_ID, STRIPE_PRO_SEASON_PRICE_ID (one-time), STRIPE_PROFESSIONAL_MONTHLY_PRICE_ID (all
+required in production), STRIPE_FOUNDING_COUPON_ID, optional STRIPE_PROFESSIONAL_YEARLY_PRICE_ID,
+STRIPE_PORTAL_CONFIGURATION_ID, STRIPE_AUTOMATIC_TAX ("on" turns on Stripe Tax in Checkout; off by default).
+Old names still work: STRIPE_PRICE_ID (Pro monthly) and
 STRIPE_PROFESSIONAL_PRICE_IDS (extra comma-separated Professional price ids). Locally, without price ids, prices
 are found by lookup key (scripts/stripe_setup.py creates them in test mode); the app never creates prices itself.
 """
@@ -48,28 +60,35 @@ CHECKOUT_EXPIRES = 30 * 60  # Stripe's minimum lifetime for a Checkout Session
 ENDED_STATUSES = {"canceled", "incomplete_expired"}
 PRICE_RETRY_SEC = 300
 
-# Every plan and interval we sell. amount_cents is what the pages show while Stripe is off (the owner's launch
-# prices, 2026-12-26); with Stripe on, the pages show the amount of the Stripe price checkout charges.
-# Professional yearly has no default: it is only offered once its price id is set (suggested $990/year).
+# Every plan and interval we sell. amount_cents is what the pages show while Stripe is off (the owner's prices,
+# 2026-12-27); with Stripe on, the pages show the amount of the Stripe price checkout charges. "season" is the
+# families' one-time season pass (Checkout payment mode). Professional yearly has no default: it is only offered once
+# its price id is set (suggested $490/year, docs/strategy/VERDICT.md).
 PRICES = {
     ("pro", "month"): {"env": "STRIPE_PRO_MONTHLY_PRICE_ID", "legacy_env": "STRIPE_PRICE_ID",
-                       "lookup_key": "collegecopilot_pro_monthly", "amount_cents": 2999, "required": True},
-    ("pro", "year"): {"env": "STRIPE_PRO_YEARLY_PRICE_ID", "lookup_key": "collegecopilot_pro_yearly",
-                      "amount_cents": 19900, "required": True},
+                       "lookup_key": "collegecopilot_pro_monthly", "amount_cents": 1499, "required": True},
+    ("pro", "season"): {"env": "STRIPE_PRO_SEASON_PRICE_ID", "lookup_key": "collegecopilot_pro_season",
+                        "amount_cents": 7900, "required": True, "one_time": True},
     ("professional", "month"): {"env": "STRIPE_PROFESSIONAL_MONTHLY_PRICE_ID",
-                                "lookup_key": "collegecopilot_professional_monthly", "amount_cents": 9900,
+                                "lookup_key": "collegecopilot_professional_monthly", "amount_cents": 4900,
                                 "required": True},
     ("professional", "year"): {"env": "STRIPE_PROFESSIONAL_YEARLY_PRICE_ID",
                                "lookup_key": "collegecopilot_professional_yearly", "amount_cents": None,
                                "required": False},
 }
+CHECKOUT_INTERVALS = ("month", "year", "season")
+SEASON = "season"
+FOUNDING_COUPON_ID = "collegecopilot_founding"  # the coupon scripts/stripe_setup.py creates (test mode)
+FOUNDING_DEFAULT = {"amount_off": 1000, "months": 12}  # $49 - $10 = $39 a month for 12 months
 PRICE_CENTS = PRICES[("pro", "month")]["amount_cents"]  # old name: the Pro monthly price shown without Stripe
-UNAVAILABLE = "Paid plans are coming soon. Payments aren't switched on yet, so nobody can be charged."
+UNAVAILABLE = ("Paid plans aren't open yet, so nobody can be charged. Use \"Notify me\" and we'll tell you when they "
+               "open.")
 
 _client = None
 _price_ids: dict = {}     # (plan, interval) -> price id checkout uses
 _price_infos: dict = {}   # price id -> {"amount_cents", "currency", "interval"}
 _retry_at: dict = {}      # (plan, interval) -> time.monotonic() before which a failed lookup isn't repeated
+_coupon: dict = {}        # the founding coupon as read from Stripe: {"id", "amount_off", "percent_off", "months"}
 
 
 class BillingError(Exception):
@@ -96,6 +115,7 @@ def reset_cache() -> None:
     _price_ids.clear()
     _price_infos.clear()
     _retry_at.clear()
+    _coupon.clear()
 
 
 def configured() -> bool:
@@ -147,8 +167,14 @@ def _price_interval(price) -> str | None:
 
 
 def _check_interval(price, interval: str, env_name: str) -> None:
-    """A yearly price id in the monthly setting (or the other way round) would charge the wrong amount."""
+    """A yearly price id in the monthly setting (or the other way round), or a subscription price as the one-time
+    season pass, would charge the wrong amount or the wrong way."""
     found = _price_interval(price)
+    if interval == SEASON:
+        if found:
+            logger.error("%s is a %sly subscription price; the season pass needs a one-time price", env_name, found)
+            raise BillingError(UNAVAILABLE)
+        return
     if found and found != interval:
         logger.error("%s is a %sly price, expected %sly", env_name, found, interval)
         raise BillingError(UNAVAILABLE)
@@ -158,7 +184,7 @@ def _remember(price) -> None:
     amount = _get(price, "unit_amount")
     if isinstance(amount, int):
         _price_infos[_get(price, "id")] = {"amount_cents": amount, "currency": _get(price, "currency") or "usd",
-                                           "interval": _price_interval(price) or "month"}
+                                           "interval": _price_interval(price) or SEASON}
 
 
 def env_price_id(plan: str, interval: str) -> str | None:
@@ -197,6 +223,7 @@ def price_id(plan: str, interval: str = "month") -> str:
             raise BillingError(UNAVAILABLE if spec["required"] else "That plan isn't available yet.")
         price = found.data[0]
         _check_mode(price)
+        _check_interval(price, interval, spec["lookup_key"])
     _remember(price)
     _price_ids[key] = _get(price, "id")
     return _price_ids[key]
@@ -246,7 +273,79 @@ def display_prices() -> dict:
     for info in out["professional"].values():
         if info:
             info["trial_days"] = TRIAL_DAYS
+    if out["pro"].get(SEASON):
+        out["pro"][SEASON]["months"] = plans.SEASON_PASS_MONTHS
     return out
+
+
+# ---------- Founding price ----------
+
+def founding_coupon_id() -> str | None:
+    """The founding coupon: STRIPE_FOUNDING_COUPON_ID, or (not in production) the one stripe_setup.py creates."""
+    value = os.getenv("STRIPE_FOUNDING_COUPON_ID", "").strip()
+    if value:
+        return value
+    return None if production() else FOUNDING_COUPON_ID
+
+
+def _founding_coupon() -> dict | None:
+    """The founding coupon read from Stripe (once per process; again after PRICE_RETRY_SEC on failure)."""
+    coupon_id = founding_coupon_id()
+    if not coupon_id or not configured():
+        return None
+    if _coupon.get("id") == coupon_id:
+        return dict(_coupon)
+    if time.monotonic() < _retry_at.get("founding", 0.0):
+        return None
+    try:
+        coupon = _plain(client().v1.coupons.retrieve(coupon_id))
+    except Exception as e:  # never break the pages over a coupon lookup
+        _retry_at["founding"] = time.monotonic() + PRICE_RETRY_SEC
+        logger.warning("Could not read the founding coupon from Stripe: %s", type(e).__name__)
+        return None
+    if not coupon.get("valid", True) or bool(coupon.get("livemode", False)) != live_key():
+        _retry_at["founding"] = time.monotonic() + PRICE_RETRY_SEC
+        return None
+    months = coupon.get("duration_in_months") if coupon.get("duration") == "repeating" else None
+    _coupon.clear()
+    _coupon.update({"id": coupon_id, "amount_off": coupon.get("amount_off"), "percent_off": coupon.get("percent_off"),
+                    "months": months, "forever": coupon.get("duration") == "forever"})
+    return dict(_coupon)
+
+
+def founding_offer() -> dict | None:
+    """The founding price for Professional monthly, for the pages: {"amount_cents", "currency", "months",
+    "limit", "remaining"}, or None when it isn't offered (no coupon, or every place is taken).
+
+    remaining is the exact number of places left from the server-side counter of founding subscribers, and only
+    while payments are on (with payments off it would be a number nobody can act on); None otherwise."""
+    if plans.FOUNDING_LIMIT <= 0:
+        return None
+    month = _display("professional", "month")
+    if not month:
+        return None
+    if configured():
+        coupon = _founding_coupon()
+        if not coupon:
+            return None
+        if coupon.get("amount_off"):
+            amount = month["amount_cents"] - int(coupon["amount_off"])
+        elif coupon.get("percent_off"):
+            amount = round(month["amount_cents"] * (1 - float(coupon["percent_off"]) / 100))
+        else:
+            return None
+        months = coupon.get("months")
+    else:
+        amount, months = month["amount_cents"] - FOUNDING_DEFAULT["amount_off"], FOUNDING_DEFAULT["months"]
+    remaining = None
+    try:
+        remaining = plans.founding_remaining()
+    except Exception as e:  # the counter can't be read: offer the price, but show no count
+        logger.error("Founding counter unavailable: %s", type(e).__name__)
+    if remaining == 0:
+        return None
+    return {"amount_cents": max(amount, 0), "currency": month.get("currency", "usd"), "months": months,
+            "limit": plans.FOUNDING_LIMIT, "remaining": remaining if configured() else None}
 
 
 def display_price() -> dict:
@@ -330,14 +429,33 @@ def _already_message(plan: str, status: str | None = None) -> str:
     return f"You are already on {label}. To switch plans or billing period, use Manage billing."
 
 
+def _founding_discount(user_id: str, plan: str, interval: str) -> str | None:
+    """The founding coupon for this checkout, or None (not Professional monthly, no places left, already used)."""
+    if plan != "professional" or interval != "month" or plans.FOUNDING_LIMIT <= 0:
+        return None
+    coupon_id = founding_coupon_id()
+    if not coupon_id:
+        return None
+    try:
+        if plans.founding_remaining() <= 0 or plans.is_founding(user_id):
+            return None
+    except Exception as e:  # can't count: no founding discount rather than more than 50
+        logger.error("Founding counter unavailable: %s", type(e).__name__)
+        return None
+    return coupon_id
+
+
 def create_checkout_session(user_id: str, email: str | None, origin: str, plan: str = "pro",
                             interval: str = "month") -> str:
-    """URL of a Stripe Checkout page for a plan ('pro' or 'professional') and interval ('month' or 'year')."""
-    if plan not in plans.PAID_PLANS or interval not in INTERVALS:
+    """URL of a Stripe Checkout page for a plan ('pro' or 'professional') and interval ('month', 'year', or
+    'season' for the families' one-time season pass)."""
+    if plan not in plans.PAID_PLANS or interval not in CHECKOUT_INTERVALS:
         raise BillingError("That plan isn't available.")
     current = plans.get_plan(user_id)
-    if current["plan"] in plans.PAID_PLANS:
-        raise BillingError(_already_message(current["plan"]))
+    if current.get("subscription_live"):
+        raise BillingError(_already_message(current["subscribed_plan"] or current["plan"]))
+    if current.get("season_pass_until") and plan == "pro":
+        raise BillingError(f"Your season pass already includes Pro until {current['season_pass_until']:%B %-d, %Y}.")
     _check_ready()
     if not offered(plan, interval):
         raise BillingError("That plan isn't available yet.")
@@ -349,21 +467,12 @@ def create_checkout_session(user_id: str, email: str | None, origin: str, plan: 
     if best and best.get("status") in plans.PRO_STATUSES:
         _store_subscription(best, user_id)
         raise BillingError(_already_message(paid_plan_for(best), best["status"]))
-    subscription_data: dict = {"metadata": {"user_id": user_id, "plan": plan, "interval": interval}}
-    trial = trial_offer(user_id, subscriptions) if plan == "professional" else None
-    if trial:
-        subscription_data.update(trial)
-        # Card required up front; if a trial somehow ends without one, the subscription cancels instead of
-        # staying unpaid.
-        subscription_data["trial_settings"] = {"end_behavior": {"missing_payment_method": "cancel"}}
     window = int(time.time() // CHECKOUT_WINDOW)
+    metadata = {"user_id": user_id, "plan": plan, "interval": interval}
     params = {
-        "mode": "subscription",
         "customer": customer_id,
         "client_reference_id": user_id,
         "line_items": [{"price": price, "quantity": 1}],
-        "subscription_data": subscription_data,
-        "payment_method_collection": "always",
         "allow_promotion_codes": True,
         "success_url": f"{origin}/pricing?success=true&session_id={{CHECKOUT_SESSION_ID}}",
         "cancel_url": f"{origin}/pricing?cancelled=true",
@@ -371,13 +480,45 @@ def create_checkout_session(user_id: str, email: str | None, origin: str, plan: 
         # Fixed per window so a retried request has the same parameters; always 30-40 minutes away.
         "expires_at": (window + 1) * CHECKOUT_WINDOW + CHECKOUT_EXPIRES,
     }
+    coupon = None
+    if interval == SEASON:
+        # One payment, no subscription: the webhook stores the pass for plans.SEASON_PASS_MONTHS months.
+        params.update({"mode": "payment", "metadata": {**metadata, "kind": "season_pass"},
+                       "payment_intent_data": {"metadata": {**metadata, "kind": "season_pass"}},
+                       "invoice_creation": {"enabled": True}})
+    else:
+        subscription_data: dict = {"metadata": metadata}
+        trial = trial_offer(user_id, subscriptions) if plan == "professional" else None
+        if trial:
+            subscription_data.update(trial)
+            # Card required up front; if a trial somehow ends without one, the subscription cancels instead of
+            # staying unpaid.
+            subscription_data["trial_settings"] = {"end_behavior": {"missing_payment_method": "cancel"}}
+        coupon = _founding_discount(user_id, plan, interval)
+        if coupon:
+            subscription_data["metadata"] = {**metadata, "founding": "1"}
+            params["discounts"] = [{"coupon": coupon}]
+            params.pop("allow_promotion_codes")  # Checkout takes either a discount or promotion codes
+        params.update({"mode": "subscription", "subscription_data": subscription_data,
+                       "payment_method_collection": "always"})
     if automatic_tax():
         params["automatic_tax"] = {"enabled": True}
         # Stripe Tax needs the customer's address; save what they type in Checkout on the customer.
         params["customer_update"] = {"address": "auto", "name": "auto"}
     # Same user and price within 10 minutes (double clicks, two tabs) gets the same session back.
-    session = client().v1.checkout.sessions.create(
-        params=params, options={"idempotency_key": f"checkout-{user_id}-{plan}-{interval}-{window}"})
+    key = f"checkout-{user_id}-{plan}-{interval}{'-founding' if coupon else ''}-{window}"
+    try:
+        session = client().v1.checkout.sessions.create(params=params, options={"idempotency_key": key})
+    except stripe.InvalidRequestError as e:
+        if not coupon:
+            raise
+        # The coupon reached its 50 redemptions (or was turned off) in Stripe before our counter knew: full price.
+        logger.warning("Founding coupon refused by Stripe (%s); checkout at the regular price", getattr(e, "code", ""))
+        params.pop("discounts")
+        params["allow_promotion_codes"] = True
+        params["subscription_data"]["metadata"] = metadata
+        session = client().v1.checkout.sessions.create(
+            params=params, options={"idempotency_key": f"checkout-{user_id}-{plan}-{interval}-{window}"})
     return session.url
 
 
@@ -502,6 +643,19 @@ def interval_for(subscription: dict) -> str | None:
     return None
 
 
+def _has_founding_discount(subscription: dict) -> bool:
+    """The subscription carries the founding coupon (discounts list in recent API versions, discount before)."""
+    coupon_id = founding_coupon_id()
+    if (subscription.get("metadata") or {}).get("founding") == "1":
+        return True
+    found = []
+    for discount in subscription.get("discounts") or []:
+        found.append(discount if isinstance(discount, str) else ((discount or {}).get("coupon") or {}).get("id"))
+    legacy = subscription.get("discount") or {}
+    found.append((legacy.get("coupon") or {}).get("id"))
+    return bool(coupon_id) and coupon_id in found
+
+
 def _store_subscription(subscription, user_id: str | None = None) -> None:
     subscription = _plain(subscription)
     customer_id = subscription.get("customer")
@@ -518,6 +672,9 @@ def _store_subscription(subscription, user_id: str | None = None) -> None:
         interval=interval_for(subscription),
         trial_end=trial_end if subscription["status"] == "trialing" else None,
     )
+    if (subscription["status"] in plans.PRO_STATUSES and paid_plan_for(subscription) == "professional"
+            and _has_founding_discount(subscription)):
+        plans.claim_founding(user_id, subscription["id"])
     if trial_start:  # a Stripe trial uses up the account's one free trial
         # Recorded as already over: during the Stripe trial access comes from the plan, and a trial cancelled in
         # Stripe must not keep the workspace open through the in-app trial record.
@@ -582,6 +739,8 @@ def _process(event_type: str, obj: dict) -> None:
     elif event_type in CHECKOUT_EVENTS:
         if obj.get("mode") == "subscription":
             sync_customer(obj.get("customer"), obj.get("client_reference_id"))
+        elif obj.get("mode") == "payment" and (obj.get("metadata") or {}).get("kind") == "season_pass":
+            _store_season_pass(obj)
     elif event_type == "checkout.session.async_payment_failed":
         logger.warning("Checkout payment failed for customer %s (session %s)", obj.get("customer"), obj.get("id"))
     elif event_type in INVOICE_EVENTS:
@@ -594,7 +753,7 @@ def _process(event_type: str, obj: dict) -> None:
     elif event_type == "charge.dispute.created":
         charge = _plain(client().v1.charges.retrieve(obj["charge"]))
         logger.warning("Dispute %s on charge %s (customer %s)", obj.get("id"), charge.get("id"), charge.get("customer"))
-        _revoke(charge.get("customer"), f"dispute {obj.get('id')}")
+        _revoke(charge.get("customer"), f"dispute {obj.get('id')}", charge.get("payment_intent"))
     elif event_type == "radar.early_fraud_warning.created":
         charge = _plain(client().v1.charges.retrieve(obj["charge"]))
         logger.warning("Early fraud warning %s on charge %s (customer %s)",
@@ -603,17 +762,37 @@ def _process(event_type: str, obj: dict) -> None:
             client().v1.refunds.create(params={"charge": charge["id"], "reason": "fraudulent"},
                                        options={"idempotency_key": f"efw-refund-{charge['id']}"})
             logger.warning("Refunded charge %s (early fraud warning)", charge["id"])
-        _revoke(charge.get("customer"), f"early fraud warning {obj.get('id')}")
+        _revoke(charge.get("customer"), f"early fraud warning {obj.get('id')}", charge.get("payment_intent"))
     elif event_type == "charge.refunded":
         if obj.get("refunded"):  # fully refunded; partial refunds keep the plan
             logger.warning("Charge %s fully refunded (customer %s)", obj.get("id"), obj.get("customer"))
-            _revoke(obj.get("customer"), f"full refund of {obj.get('id')}")
+            _revoke(obj.get("customer"), f"full refund of {obj.get('id')}", obj.get("payment_intent"))
         else:
             logger.info("Charge %s partly refunded (customer %s)", obj.get("id"), obj.get("customer"))
 
 
-def _revoke(customer_id: str | None, reason: str) -> None:
-    """Cancel the customer's live subscriptions now; the plan ends through the normal sync path."""
+def _store_season_pass(session: dict) -> None:
+    """A season pass checkout finished. Only a paid session counts (a delayed payment method sends
+    checkout.session.async_payment_succeeded once the money arrives)."""
+    if session.get("payment_status") != "paid":
+        logger.info("Season pass session %s not paid yet (%s)", session.get("id"), session.get("payment_status"))
+        return
+    customer_id = session.get("customer")
+    user_id = plans.user_for_customer(customer_id) if customer_id else None
+    user_id = user_id or session.get("client_reference_id") or (session.get("metadata") or {}).get("user_id")
+    if not user_id:
+        logger.warning("Season pass session %s has no matching user", session.get("id"))
+        return
+    purchased = _ts(session.get("created")) or datetime.now(timezone.utc).replace(tzinfo=None)
+    ends = plans.grant_season_pass(user_id, customer_id, session["id"], session.get("payment_intent"), purchased)
+    logger.info("Season pass stored until %s (session %s)", ends.date(), session.get("id"))
+
+
+def _revoke(customer_id: str | None, reason: str, payment_intent: str | None = None) -> None:
+    """Cancel the customer's live subscriptions now (the plan ends through the normal sync path) and end a season
+    pass paid with that payment (or the customer's pass)."""
+    if plans.end_season_pass(customer_id, payment_intent):
+        logger.warning("Ended season pass now (%s)", reason)
     if not customer_id:
         logger.warning("No customer to cancel for %s", reason)
         return

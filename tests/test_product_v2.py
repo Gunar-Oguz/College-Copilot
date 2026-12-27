@@ -448,7 +448,12 @@ def test_balance_flags():
     no_match = list_health.balance_flags([S(1, "A", "reach"), S(2, "B", "safety")])
     assert [f["code"] for f in no_match] == ["no_match"]
     assert list_health.balance_flags([S(1, "A", "reach"), S(2, "B", "match"), S(3, "C", "safety")]) == []
-    assert list_health.balance_flags([S(1, "A", "reach")]) == []  # one school: nothing to balance
+    # One reach is not "no problems" (docs/INSPECTION.md M6): a one-school list is flagged too.
+    assert [f["code"] for f in list_health.balance_flags([S(1, "A", "reach")])] == ["all_reach"]
+    assert list_health.balance_flags([{"id": 1, "name": "A"}]) == []  # nothing placed: nothing to balance
+    short = list_health.short_list_flags([S(1, "A", "reach")])
+    assert short[0]["code"] == "short_list" and short[0]["level"] == "caution"
+    assert list_health.short_list_flags([S(i, "A", "match") for i in range(6)]) == []
 
 
 def test_bunched_deadlines_and_full_check(federal_db):

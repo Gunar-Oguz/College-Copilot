@@ -1,6 +1,7 @@
 """
-Payments (Stripe Billing) for the final launch plans: Pro monthly/yearly, Professional monthly with a 14-day trial,
-an optional Professional yearly price. Stripe is a fake (no network); the database is real. Builds on the fixtures in
+Payments (Stripe Billing) for the launch plans (owner prices 2026-12-27): Pro $14.99 monthly or the $79 season pass,
+Professional $49 monthly with a 14-day trial and a founding coupon, an optional Professional yearly price. Stripe is a
+fake (no network); the database is real. Builds on the fixtures in
 tests/test_billing.py.
 
 Covers: price ids per plan and interval (and the old env names), adults-only checkout, the trial rules (no double
@@ -29,9 +30,9 @@ pytestmark = pytest.mark.skipif(not _db_ready(), reason="Postgres with app table
 USER = "test-bill-free"
 TEEN = "test-bill-teen"
 CUSTOMER = "cus_test-bill-free"
-PRICE_IDS = {"STRIPE_PRO_MONTHLY_PRICE_ID": ("price_pro_m", "month", 2999),
-             "STRIPE_PRO_YEARLY_PRICE_ID": ("price_pro_y", "year", 19900),
-             "STRIPE_PROFESSIONAL_MONTHLY_PRICE_ID": ("price_prof_m", "month", 9900)}
+PRICE_IDS = {"STRIPE_PRO_MONTHLY_PRICE_ID": ("price_pro_m", "month", 1499),
+             "STRIPE_PRO_SEASON_PRICE_ID": ("price_pro_s", None, 7900),  # one-time: the season pass
+             "STRIPE_PROFESSIONAL_MONTHLY_PRICE_ID": ("price_prof_m", "month", 4900)}
 
 
 class PayStripe(FakeStripe):
@@ -40,9 +41,15 @@ class PayStripe(FakeStripe):
     def __init__(self):
         super().__init__()
         self.prices = {pid: (interval, amount) for pid, interval, amount in PRICE_IDS.values()}
-        self.prices["price_prof_y"] = ("year", 99000)
+        self.prices["price_prof_y"] = ("year", 49000)
+        self.prices["price_pro_y"] = ("year", 19900)  # an old Pro yearly price: existing subscribers keep it
+        # The founding coupon scripts/stripe_setup.py creates: $10 off for 12 months, 50 redemptions.
+        self.coupon = {"id": "collegecopilot_founding", "object": "coupon", "amount_off": 1000, "currency": "usd",
+                       "duration": "repeating", "duration_in_months": 12, "max_redemptions": 50, "valid": True,
+                       "livemode": False}
         ns = SimpleNamespace
         self.v1.prices = ns(retrieve=self._price, list=lambda params: ns(data=[]))
+        self.v1.coupons = ns(retrieve=self._coupon)
         self.v1.subscriptions.retrieve = self._retrieve
         self.v1.billing_portal = ns(sessions=ns(create=self._portal))
 
@@ -50,7 +57,13 @@ class PayStripe(FakeStripe):
         self.calls.append(("prices.retrieve", price_id))
         interval, amount = self.prices[price_id]
         return SimpleNamespace(id=price_id, livemode=False, unit_amount=amount, currency="usd",
-                               recurring=SimpleNamespace(interval=interval))
+                               recurring=SimpleNamespace(interval=interval) if interval else None)
+
+    def _coupon(self, coupon_id):
+        self.calls.append(("coupons.retrieve", coupon_id))
+        if not self.coupon or coupon_id != self.coupon["id"]:
+            raise KeyError(coupon_id)
+        return dict(self.coupon)
 
     def _retrieve(self, sub_id):
         for subs in self.subs.values():
@@ -113,8 +126,8 @@ def _last_checkout(fake):
 
 def test_checkout_uses_the_price_for_each_plan_and_interval(client, pay):
     plans.execute_write("DELETE FROM user_plans WHERE user_id = %s", (USER,))
+    plans.execute_write("DELETE FROM founding_subscribers WHERE user_id = %s", (USER,))
     for body, price in (({"plan": "pro", "interval": "month"}, "price_pro_m"),
-                        ({"plan": "pro", "interval": "year"}, "price_pro_y"),
                         ({"plan": "professional", "interval": "month"}, "price_prof_m"),
                         (None, "price_pro_m")):  # old clients send no body: Pro monthly
         assert _checkout(client, body).status_code == 200, body
@@ -123,13 +136,19 @@ def test_checkout_uses_the_price_for_each_plan_and_interval(client, pay):
         assert params["mode"] == "subscription" and params["payment_method_collection"] == "always"
         assert params["subscription_data"]["metadata"]["user_id"] == USER
         assert "automatic_tax" not in params  # Stripe Tax is off by default
+    assert _checkout(client, {"plan": "pro", "interval": "season"}).status_code == 200
+    params = _last_checkout(pay)
+    assert params["mode"] == "payment" and params["line_items"] == [{"price": "price_pro_s", "quantity": 1}]
+    assert params["metadata"] == {"user_id": USER, "plan": "pro", "interval": "season", "kind": "season_pass"}
+    assert "subscription_data" not in params and "payment_method_collection" not in params
     keys = {c[2]["idempotency_key"].rsplit("-", 1)[0] for c in pay.called("checkout")}
-    assert keys == {f"checkout-{USER}-pro-month", f"checkout-{USER}-pro-year", f"checkout-{USER}-professional-month"}
+    assert keys == {f"checkout-{USER}-pro-month", f"checkout-{USER}-professional-month-founding",
+                    f"checkout-{USER}-pro-season"}
 
 
 def test_only_pro_gets_no_trial_and_professional_gets_fourteen_days(client, pay):
     plans.execute_write("DELETE FROM user_plans WHERE user_id = %s", (USER,))
-    _checkout(client, {"plan": "pro", "interval": "year"})
+    _checkout(client, {"plan": "pro", "interval": "month"})
     assert "trial_period_days" not in _last_checkout(pay)["subscription_data"]
     _checkout(client, {"plan": "professional", "interval": "month"})
     data = _last_checkout(pay)["subscription_data"]
@@ -209,14 +228,15 @@ def test_professional_yearly_is_off_until_its_price_id_is_set(client, pay, monke
     assert _checkout(client, {"plan": "professional", "interval": "year"}).status_code == 200
     assert _last_checkout(pay)["line_items"][0]["price"] == "price_prof_y"
     shown = client.get("/api/subscription").json()["prices"]["professional"]["year"]
-    assert shown == {"amount_cents": 99000, "currency": "usd", "interval": "year", "trial_days": 14}
+    assert shown == {"amount_cents": 49000, "currency": "usd", "interval": "year", "trial_days": 14}
 
 
 def test_production_needs_every_required_price_id(client, pay, monkeypatch):
     monkeypatch.setenv("APP_URL", "https://collegecopilot.example")
-    monkeypatch.delenv("STRIPE_PRO_YEARLY_PRICE_ID")
+    monkeypatch.delenv("STRIPE_PRO_SEASON_PRICE_ID")
     plans.execute_write("DELETE FROM user_plans WHERE user_id = %s", (USER,))
-    assert _checkout(client, {"plan": "pro", "interval": "year"}).status_code == 400
+    assert _checkout(client, {"plan": "pro", "interval": "season"}).status_code == 400
+    assert _checkout(client, {"plan": "pro", "interval": "year"}).status_code == 400  # no Pro yearly any more
     assert _checkout(client, {"plan": "pro", "interval": "month"}).status_code == 200
 
 
@@ -255,8 +275,9 @@ def test_launch_prices_are_shown_without_stripe(client, monkeypatch):
     monkeypatch.delenv("STRIPE_SECRET_KEY", raising=False)
     billing.reset_cache()
     prices = client.get("/api/subscription").json()["prices"]
-    assert prices["pro"]["month"]["amount_cents"] == 2999 and prices["pro"]["year"]["amount_cents"] == 19900
-    assert prices["professional"]["month"] == {"amount_cents": 9900, "currency": "usd", "interval": "month",
+    assert prices["pro"]["month"]["amount_cents"] == 1499 and "year" not in prices["pro"]
+    assert prices["pro"]["season"] == {"amount_cents": 7900, "currency": "usd", "interval": "season", "months": 12}
+    assert prices["professional"]["month"] == {"amount_cents": 4900, "currency": "usd", "interval": "month",
                                                "trial_days": 14}
     assert prices["professional"]["year"] is None
     assert client.get("/api/subscription").json()["payments_enabled"] is False
@@ -406,13 +427,13 @@ def test_portal_and_switch_flow(client, pay, monkeypatch):
     params = pay.called("portal")[-1][1]
     assert params == {"customer": CUSTOMER, "return_url": "https://app.example/pricing"}
     monkeypatch.setenv("STRIPE_PORTAL_CONFIGURATION_ID", "bpc_123")
-    client.post("/api/billing-portal", json={"plan": "pro", "interval": "year"}, headers=auth("tok-free"))
+    client.post("/api/billing-portal", json={"plan": "professional", "interval": "month"}, headers=auth("tok-free"))
     params = pay.called("portal")[-1][1]
     assert params["configuration"] == "bpc_123"
     flow = params["flow_data"]
     assert flow["type"] == "subscription_update_confirm"
-    assert flow["subscription_update_confirm"] == {"subscription": "sub_s",
-                                                   "items": [{"id": "si_sub_s", "price": "price_pro_y", "quantity": 1}]}
+    assert flow["subscription_update_confirm"] == {
+        "subscription": "sub_s", "items": [{"id": "si_sub_s", "price": "price_prof_m", "quantity": 1}]}
     same = client.post("/api/billing-portal", json={"plan": "pro", "interval": "month"}, headers=auth("tok-free"))
     assert same.status_code == 400 and "already on that plan" in same.json()["detail"]
 

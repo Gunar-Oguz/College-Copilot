@@ -9,7 +9,7 @@ const GUARDIAN_TEXT = "Ask a parent or guardian";
 const GUARDIAN_TITLE = "Paid plans are bought by a parent or guardian, with their own account.";
 // Upgrade links and buttons anywhere on a page (header, limit messages, locked features, compare, lists).
 const UPGRADE_SELECTOR = '#upgrade-btn, .upgrade-cta:not([data-auth]), .locked-feature a[href="/pricing"], '
-  + 'a[data-upgrade], button[data-action="upgrade"], #pro-cta';
+  + 'a[data-upgrade], button[data-action="upgrade"], #pro-cta, [data-notify]';
 
 document.body.insertAdjacentHTML("beforeend", `
   <dialog class="auth" id="auth-dialog" aria-labelledby="auth-title" aria-describedby="auth-reason">
@@ -96,7 +96,7 @@ document.body.insertAdjacentHTML("beforeend", `
         <li>Save unlimited schools and compare more side by side</li>
         <li>Bigger reach, match and safety lists</li>
         <li>Deadline calendar, CSV export and application checklists</li>
-        <li>"Why this school?" fit analysis and all student reviews</li>
+        <li>"Why this school?" fit analysis</li>
       </ul>
       <p class="auth-note" id="upgrade-free-note"></p>
       <div class="auth-actions">
@@ -377,7 +377,7 @@ function isPro() {  // any paid plan (Pro or Professional) unlocks the Pro featu
   return plan.plan === "pro" || plan.plan === "professional";
 }
 
-// "$29.99", "$199": whole dollars without cents.
+// "$14.99", "$79": whole dollars without cents.
 function formatMoney(cents, currency = "usd") {
   const amount = cents / 100;
   return amount.toLocaleString("en-US", { style: "currency", currency: (currency || "usd").toUpperCase(),
@@ -392,17 +392,19 @@ function planPrice(planName, interval) {
   return null;
 }
 
-// "$29.99/month" (for buttons), from the price /api/subscription reports; "" until it loads.
+// "$14.99/month" (for buttons), from the price /api/subscription reports; "" until it loads.
 function proPriceText() {
   const month = planPrice("pro", "month");
   return month ? `${formatMoney(month.amount_cents, month.currency)}/month` : "";
 }
 
-// "$29.99/month or $199/year", for sentences.
+// "$14.99/month or a $79 season pass (12 months, one payment)", for sentences.
 function proPricesText() {
   const month = planPrice("pro", "month");
-  const year = planPrice("pro", "year");
-  const parts = [month, year].filter(Boolean).map(p => `${formatMoney(p.amount_cents, p.currency)}/${p.interval}`);
+  const season = planPrice("pro", "season");
+  const parts = [];
+  if (month) parts.push(`${formatMoney(month.amount_cents, month.currency)}/month`);
+  if (season) parts.push(`a ${formatMoney(season.amount_cents, season.currency)} season pass (${season.months || 12} months, one payment)`);
   return parts.join(" or ");
 }
 
@@ -418,6 +420,12 @@ function formatPlanDay(value) {
 // One plain line about the subscription for the account menu and the pricing page ("" on Free).
 function billingStatusText() {
   const label = (plan.plan === "professional" || plan.subscribed_plan === "professional") ? "Professional" : "Pro";
+  if (plan.source === "app_trial" && plan.trial_end) {
+    return `Free Professional trial until ${formatPlanDay(plan.trial_end)}. No card on file, so nothing is charged.`;
+  }
+  if (plan.source === "season_pass") {
+    return `Season pass: Pro until ${formatPlanDay(plan.current_period_end)}. It doesn't renew, so nothing more is charged.`;
+  }
   if (plan.status === "past_due") {
     return isPro() ? `Your last ${label} payment didn't go through. Update your card in Manage billing to keep ${label}.`
       : `Your ${label} payment didn't go through, so you're on Free. Update your card in Manage billing.`;
@@ -471,7 +479,7 @@ function renderUpgradeList() {
     `Save unlimited schools${compare ? ` and compare up to ${compare} side by side` : ""}`,
     perGroup ? `Reach, match and safety lists with up to ${perGroup} schools per group` : "Bigger reach, match and safety lists",
     "Deadline calendar, CSV export and application checklists",
-    '"Why this school?" fit analysis and all student reviews',
+    '"Why this school?" fit analysis',
   ].map(item => `<li>${escapeHtml(item)}</li>`).join("");
   const free = plan.plans.free || {};
   const note = document.getElementById("upgrade-free-note");
@@ -494,33 +502,84 @@ async function loadPlan() {
   return plan;
 }
 
-// Payments are turned off on this server: upgrade buttons say "Pro is coming soon" instead of opening checkout.
+// Payments are turned off on this server: upgrade buttons offer "Notify me when paid plans open" instead of checkout.
 function proComingSoon() {
   return plan.payments_enabled === false;
 }
 
-// Turn an upgrade link into a "Pro is coming soon" label (or back) depending on whether payments are on.
-function setUpgradeCta(link, normalText) {
+// ---------- "Notify me when paid plans open" (payments off) ----------
+// One tap stores a flag and the plan on the account (POST /me/plan-interest); no email is asked for, the account
+// already has one. Visitors are asked to create a free account first; teens see "Ask a parent or guardian".
+const NOTIFY_TEXT = "Notify me when paid plans open";
+const NOTIFIED_TEXT = "You're on the list";
+
+function notifyLabel() {
+  return plan.notify ? NOTIFIED_TEXT : NOTIFY_TEXT;
+}
+
+// A notify button for rendered HTML (limit cards, locked tools); the click is handled below for every page.
+function notifyButtonHtml(planName = "pro", cls = "upgrade-cta") {
+  return `<button type="button" class="${cls}" data-notify="${planName === "professional" ? "professional" : "pro"}"${plan.notify ? " aria-pressed=\"true\"" : ""}>${notifyLabel()}</button>`;
+}
+
+function refreshNotifyButtons() {
+  document.querySelectorAll("[data-notify]").forEach(el => {
+    el.textContent = notifyLabel();
+    if (plan.notify) el.setAttribute("aria-pressed", "true");
+    else el.removeAttribute("aria-pressed");
+  });
+}
+
+async function notifyMe(planName = "pro") {
+  if (!session) {
+    openAuth("signup", "Create a free account (adults only for paid plans), then tap Notify me. We'll tell you at your account email when paid plans open.");
+    return;
+  }
+  if (isMinorAccount()) { showToast(`${GUARDIAN_TEXT}: ${GUARDIAN_TITLE}`); return; }
+  if (plan.notify) { showToast("You're already on the list. We'll email you at your account address when paid plans open."); return; }
+  try {
+    const { notify } = await api("/me/plan-interest", { method: "POST", body: JSON.stringify({ plan: planName }) });
+    plan = { ...plan, notify };
+    refreshNotifyButtons();
+    window.onPlanChanged?.(plan);
+    showToast("Thanks! We'll email you at your account address when paid plans open. Nothing else is shared.");
+  } catch (err) { handleError(err); }
+}
+
+document.addEventListener("click", event => {
+  const button = event.target.closest?.("[data-notify]");
+  if (!button) return;
+  event.preventDefault();
+  notifyMe(button.dataset.notify);
+});
+
+// An upgrade link opens Pricing while payments are on; while they are off it becomes a "Notify me" button.
+function setUpgradeCta(link, normalText, planName = "pro") {
   if (!link) return;
   if (!link.dataset.href) link.dataset.href = link.getAttribute("href") || "/pricing";
   const soon = proComingSoon();
-  if (soon) link.removeAttribute("href");
-  else link.setAttribute("href", link.dataset.href);
-  link.classList.toggle("coming-soon", soon);
-  if (soon) link.setAttribute("aria-disabled", "true");
-  else link.removeAttribute("aria-disabled");
-  link.textContent = soon ? "Pro is coming soon" : normalText;
+  link.setAttribute("href", soon ? "#notify" : link.dataset.href);
+  if (soon) {
+    link.dataset.notify = planName;
+    link.setAttribute("role", "button");
+  } else {
+    delete link.dataset.notify;
+    link.removeAttribute("role");
+  }
+  link.classList.remove("coming-soon");
+  link.removeAttribute("aria-disabled");
+  link.textContent = soon ? notifyLabel() : normalText;
 }
 
-// While payments are off the dialog says so in its title and offers the plan comparison instead of checkout.
+// While payments are off the dialog says so in its title and offers "Notify me" plus the plan comparison.
 function syncUpgradeDialog() {
   const soon = proComingSoon();
   const minor = isMinorAccount();
   const title = document.getElementById("upgrade-title-text");
-  if (title) title.textContent = minor ? "Pro is for adults" : soon ? "Pro is coming soon" : "Upgrade to Pro";
+  if (title) title.textContent = minor ? "Pro is for adults" : soon ? "Paid plans open soon" : "Upgrade to Pro";
   const cta = document.getElementById("upgrade-cta");
   setUpgradeCta(cta, proCtaText());
-  if (cta) cta.hidden = soon || minor;
+  if (cta) cta.hidden = minor;
   const compare = document.getElementById("upgrade-compare");
   if (compare) compare.hidden = !soon;
   const later = document.getElementById("upgrade-later");
@@ -531,7 +590,7 @@ function showUpgrade(message) {
   document.getElementById("upgrade-reason").textContent =
     (message || "Get more questions and every tool for building your college list.")
     + (proPricesText() && !proComingSoon() && !isMinorAccount() ? ` Pro is ${proPricesText()}.` : "")
-    + (proComingSoon() ? " Pro isn't available yet; everything on the Free plan keeps working."
+    + (proComingSoon() ? " Paid plans aren't open yet. Tap Notify me and we'll tell you at your account email; everything on Free keeps working."
       : plan.can_purchase === false ? ` ${GUARDIAN_TEXT}: ${GUARDIAN_TITLE.charAt(0).toLowerCase()}${GUARDIAN_TITLE.slice(1)}` : "");
   renderUpgradeList();
   syncUpgradeDialog();
@@ -570,7 +629,7 @@ async function downloadFile(path, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-// The Students tab (Professional workspace) is shown when the plan or trial includes it, and on its own page.
+// The Workspace tab (Professional workspace) is shown when the plan or trial includes it, and on its own page.
 function updateWorkspaceTab() {
   const tab = document.querySelector('#app-nav a[data-tab="workspace"]');
   if (tab) tab.hidden = !(plan.workspace?.allowed || location.pathname === "/workspace");
@@ -618,7 +677,9 @@ function updatePlanUI() {
       `<a class="header-btn upgrade-btn" id="upgrade-btn" href="/pricing" aria-label="Upgrade to Pro"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/></svg><span class="btn-label">Upgrade</span></a>`);
   }
   const upgrade = document.getElementById("upgrade-btn");
-  if (upgrade) upgrade.hidden = isPro() || isMinorAccount();
+  // Visitors get Sign up only (no Upgrade next to it); paid plans and trials, and teens, get none.
+  if (upgrade) upgrade.hidden = !session || isPro() || isMinorAccount();
+  refreshNotifyButtons();
   watchUpgrades();
   syncUpgradeDialog();
   renderUpgradeList();
@@ -629,8 +690,9 @@ function updatePlanUI() {
   if (badge) {
     const every = isPro() && plan.interval ? ` · ${plan.interval === "year" ? "yearly" : "monthly"}` : "";
     const trial = isPro() && plan.status === "trialing" ? " · trial" : "";
+    const season = plan.source === "season_pass" ? " · season pass" : "";
     badge.innerHTML = isPro()
-      ? `<span class="pro-badge">PRO</span> ${plan.plan === "professional" ? "Professional" : "Pro"} plan${every}${trial}` : "Free plan";
+      ? `<span class="pro-badge">PRO</span> ${plan.plan === "professional" ? "Professional" : "Pro"} plan${plan.interval === "season" ? "" : every}${trial}${season}` : "Free plan";
   }
   const status = document.getElementById("menu-billing-status");
   if (status) {
@@ -1203,7 +1265,7 @@ const NAV_TABS = [
   { key: "saved", label: "My Schools", href: "/chat#saved" },
   { key: "pricing", label: "Pricing", href: "/pricing" },
   // Professional workspace: shown to Professional users and during the trial (see updateWorkspaceTab).
-  { key: "workspace", label: "Students", href: "/workspace", professional: true },
+  { key: "workspace", label: "Workspace", href: "/workspace", professional: true },
 ];
 
 function currentTab() {

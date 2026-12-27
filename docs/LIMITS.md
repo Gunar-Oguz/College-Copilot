@@ -1,7 +1,7 @@
 # Limits, costs and reliability
 
 Owner decisions (2026-12-26, docs/team/HANDOFFS.md): Visitor 3 AI questions a day; Free 10 a day and 150 a month;
-Pro ($29.99) 60 a day and 800 a month; Professional ($99) 200 a day and 2,000 a month. No Deep answers at launch.
+Pro ($14.99/month or $79 season pass) 60 a day and 800 a month; Professional ($49/month, $39 founding) 200 a day and 2,000 a month. No Deep answers at launch.
 This page explains how the code enforces that, what protects the AI budget, and what the owner sets up.
 Code: `backend/plans.py`, `ai_costs.py`, `answer_cache.py`, `bot_check.py`, `monitoring.py`,
 `personal_details.py`; tests: `tests/test_limits.py`.

@@ -126,7 +126,7 @@
   async function openDashboard() {
     $("view-student").hidden = true;
     $("view-dashboard").hidden = false;
-    document.title = "Student workspace · CollegeCopilot";
+    document.title = "Professional workspace · CollegeCopilot";
     try {
       dash = await api(`/me/workspace/dashboard?include_archived=${$("student-show").value === "archived" || $("student-show").value === "all"}`);
     } catch (err) {
@@ -293,7 +293,7 @@
       $("activity-list").innerHTML = activity.length ? activity.map(a => `<li><span>${esc(a.label)}${
         a.student_ref ? `: ${names[a.student_ref] ? esc(names[a.student_ref]) : "a deleted folder"}` : ""}${a.detail ? ` <span class="muted-text">(${esc(a.detail)})</span>` : ""}</span>
         <time class="muted-text" datetime="${esc(a.created_at)}">${stamp(a.created_at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</time></li>`).join("")
-        : '<li class="muted-text">Nothing yet.</li>';
+        : '<li class="muted-text">Nothing yet. Adding students, schools and reports shows here.</li>';
     } catch (err) { if (err.message !== "signed out") showToast(err.message); }
   }
 
@@ -406,7 +406,7 @@
 
   function renderStudent() {
     const s = current.student;
-    document.title = `${s.display_name} · Student workspace · CollegeCopilot`;
+    document.title = `${s.display_name} · Professional workspace · CollegeCopilot`;
     $("student-title").textContent = s.display_name;
     $("student-eyebrow").textContent = s.grad_year ? `Class of ${s.grad_year}` : "Student folder";
     const facts = [
