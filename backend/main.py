@@ -42,6 +42,7 @@ import school_list
 import site_feedback
 import stripe
 import user_data
+import workspace
 from answering import (  # noqa: F401 (re-exported: tests and evals use main.<name>)
     HISTORY_TURNS,
     MEMORY_CHARS,
@@ -99,6 +100,7 @@ async def lifespan(_app: FastAPI):
             site_feedback.ensure_tables()
             analytics.ensure_tables()
             family_report.ensure_tables()
+            workspace.ensure_tables()
             restrict_public_api()
         except psycopg2.Error as e:
             logger.error("Could not create user or log tables: %s", e)
@@ -108,6 +110,10 @@ async def lifespan(_app: FastAPI):
             pro_features.migrate_profile_encryption()
         except psycopg2.Error as e:
             logger.error("Profile encryption migration failed: %s", type(e).__name__)
+        try:
+            workspace.migrate_encryption()
+        except psycopg2.Error as e:
+            logger.error("Workspace encryption migration failed: %s", type(e).__name__)
     stop_cleanup = accounts.start_cleanup_thread()  # retention: daily, from startup
     yield
     analytics.flush()  # usage counts still in memory
@@ -871,7 +877,20 @@ def subscription(http: Request, sync: bool = False, authorization: str | None = 
     return {**plan, "limits": limits, "questions_today": used, "signed_in": bool(user_id),
             "payments_enabled": billing.configured(), "plans": plans.plan_catalog(),
             # The price the upgrade screens show: the Stripe price checkout charges (billing.display_price).
-            "pro_price": billing.display_price()}
+            "pro_price": billing.display_price(), "workspace": _workspace_summary(user_id)}
+
+
+def _workspace_summary(user_id: str | None) -> dict | None:
+    """For the navigation: whether to show the Students tab (Professional plan or an active trial)."""
+    if not user_id:
+        return None
+    try:
+        found = workspace.access(user_id, touch=False)
+    except Exception as e:  # never break the plan call over this
+        logger.error("Workspace access check failed: %s", type(e).__name__)
+        return None
+    return {"allowed": found["allowed"], "reason": found["reason"],
+            "days_left": (found["trial"] or {}).get("days_left") if found["reason"] == "trial" else None}
 
 
 @app.post("/api/create-checkout-session")
@@ -1137,6 +1156,252 @@ def report_page(token: str, http: Request):
     return HTMLResponse(_page_html("report.html").replace("<!--report-->", body), headers=headers)
 
 
+# ---------- Professional workspace (independent consultants) ----------
+# Student folders, per-student lists and notes, a dashboard across students and family reports per student.
+# See backend/workspace.py. Every route checks the signed-in user, their Professional plan or trial, and that
+# the folder belongs to them (someone else's folder is "not found"). Sign-in is a bearer token, not a cookie,
+# so a cross-site form can't act for the user; write routes also refuse requests from another site's Origin.
+
+WORKSPACE_UPGRADE = ("The student workspace is part of the Professional plan. Start a free 14-day trial or "
+                     "upgrade to keep using it.")
+
+
+class StudentRequest(BaseModel):
+    """A student folder. Only these fields exist: no email, phone, full name or birthdate fields on purpose."""
+    display_name: str = Field(max_length=60)
+    grad_year: int | None = None
+    sat: int | None = None
+    act: int | None = None
+    home_state: str | None = Field(default=None, max_length=2)
+    home_zip: str | None = Field(default=None, max_length=5)
+    income_bracket: str | None = Field(default=None, max_length=20)
+    budget: int | None = None
+    intended_major: str | None = Field(default=None, max_length=200)
+
+
+class StudentNoteRequest(BaseModel):
+    text: str = Field(max_length=workspace.NOTE_MAX_CHARS + 500)
+
+
+class SuggestRequest(BaseModel):
+    """Filters on top of the student's folder for a suggested list (nothing is stored)."""
+    states: list[Annotated[str, Field(pattern=r"^[A-Za-z]{2}$")]] = Field(default=[], max_length=15)
+    max_distance_miles: int | None = Field(default=None, ge=1, le=3000)
+    ownership: Literal["any", "public", "private", "private_nonprofit"] = "any"
+    size: Literal["any", "small", "medium", "large"] = "any"
+    test_optional: bool = False
+    per_category: int | None = Field(default=None, ge=1, le=plans.PRO_LIST_PER_CATEGORY_MAX)
+
+
+def _workspace_error(e: workspace.WorkspaceError, status: int = 400):
+    raise HTTPException(status_code=status, detail={"message": str(e), "field": e.field})
+
+
+def _check_write_origin(http: Request) -> None:
+    if not _same_origin(http):
+        raise HTTPException(status_code=403, detail="This request came from another site.")
+
+
+def _workspace_user(http: Request, authorization: str | None, write: bool = False) -> str:
+    """The signed-in consultant with workspace access (Professional or trial); 402 with an upsell otherwise."""
+    _rate_limit(http, "workspace-write" if write else "workspace", scale=2 if write else 4)
+    if write:
+        _check_write_origin(http)
+    user_id = _user_id(authorization)
+    if not workspace.access(user_id)["allowed"]:
+        raise HTTPException(status_code=402, detail={"message": WORKSPACE_UPGRADE, "upgrade": True, "workspace": True})
+    return user_id
+
+
+def _student(user_id: str, student_id: str) -> dict:
+    student = workspace.get_student(user_id, student_id)
+    if not student:
+        raise HTTPException(status_code=404, detail="Student not found")
+    return student
+
+
+@app.get("/me/workspace/access")
+def workspace_access(http: Request, authorization: str | None = Header(default=None)):
+    """Whether the workspace is open to this user, and their trial state (works on every plan)."""
+    _rate_limit(http, "workspace", scale=4)
+    return workspace.access(_user_id(authorization))
+
+
+@app.post("/me/workspace/trial")
+def workspace_trial(http: Request, authorization: str | None = Header(default=None)):
+    """Start the one free 14-day workspace trial. Adults only: consultants keep other people's children's data."""
+    _rate_limit(http, "workspace-write", scale=2)
+    _check_write_origin(http)
+    user_id = _user_id(authorization)
+    token = (authorization or "").removeprefix("Bearer ").strip()
+    if (user_data.get_user(token).get("user_metadata") or {}).get("age_group") != "18_plus":
+        raise HTTPException(status_code=403, detail={"message": "The student workspace is for adults (18 or older) "
+                                                                 "who advise students.", "field": None})
+    try:
+        return workspace.start_trial(user_id)
+    except workspace.WorkspaceError as e:
+        _workspace_error(e)
+
+
+@app.get("/me/workspace/dashboard")
+def workspace_dashboard(http: Request, include_archived: bool = False,
+                        authorization: str | None = Header(default=None)):
+    user_id = _workspace_user(http, authorization)
+    return workspace.dashboard(user_id, include_archived=include_archived)
+
+
+@app.get("/me/workspace/activity")
+def workspace_activity(http: Request, authorization: str | None = Header(default=None)):
+    return {"activity": workspace.activity(_workspace_user(http, authorization))}
+
+
+@app.post("/me/workspace/students")
+def create_student(request: StudentRequest, http: Request, authorization: str | None = Header(default=None)):
+    user_id = _workspace_user(http, authorization, write=True)
+    try:
+        student = workspace.create_student(user_id, request.model_dump())
+    except workspace.WorkspaceError as e:
+        _workspace_error(e)
+    analytics.count("student_added", "/workspace")
+    return {"student": workspace.public(student)}
+
+
+@app.get("/me/workspace/students/{student_id}")
+def get_student(student_id: str, http: Request, authorization: str | None = Header(default=None)):
+    user_id = _workspace_user(http, authorization)
+    return workspace.student_detail(user_id, _student(user_id, student_id))
+
+
+@app.put("/me/workspace/students/{student_id}")
+def update_student(student_id: str, request: StudentRequest, http: Request,
+                   authorization: str | None = Header(default=None)):
+    user_id = _workspace_user(http, authorization, write=True)
+    try:
+        student = workspace.update_student(user_id, _student(user_id, student_id), request.model_dump())
+    except workspace.WorkspaceError as e:
+        _workspace_error(e)
+    return {"student": workspace.public(student)}
+
+
+@app.post("/me/workspace/students/{student_id}/archive")
+def archive_student(student_id: str, http: Request, authorization: str | None = Header(default=None)):
+    user_id = _workspace_user(http, authorization, write=True)
+    return {"student": workspace.public(workspace.set_archived(user_id, _student(user_id, student_id), True))}
+
+
+@app.post("/me/workspace/students/{student_id}/restore")
+def restore_student(student_id: str, http: Request, authorization: str | None = Header(default=None)):
+    user_id = _workspace_user(http, authorization, write=True)
+    return {"student": workspace.public(workspace.set_archived(user_id, _student(user_id, student_id), False))}
+
+
+@app.delete("/me/workspace/students/{student_id}")
+def delete_student(student_id: str, http: Request, authorization: str | None = Header(default=None)):
+    """Delete a folder with its list, notes and report links (recorded in the activity log, counts only)."""
+    user_id = _workspace_user(http, authorization, write=True)
+    return {"deleted": True, **workspace.delete_student(user_id, _student(user_id, student_id))}
+
+
+@app.put("/me/workspace/students/{student_id}/schools/{unitid}")
+def add_student_school(student_id: str, unitid: int, http: Request, authorization: str | None = Header(default=None)):
+    user_id = _workspace_user(http, authorization, write=True)
+    try:
+        added = workspace.add_school(user_id, _student(user_id, student_id), unitid)
+    except workspace.WorkspaceError as e:
+        _workspace_error(e)
+    return {"added": added}
+
+
+@app.delete("/me/workspace/students/{student_id}/schools/{unitid}")
+def remove_student_school(student_id: str, unitid: int, http: Request,
+                          authorization: str | None = Header(default=None)):
+    user_id = _workspace_user(http, authorization, write=True)
+    if not workspace.remove_school(user_id, _student(user_id, student_id), unitid):
+        raise HTTPException(status_code=404, detail="That school isn't on this student's list")
+    return {"removed": True}
+
+
+@app.post("/me/workspace/students/{student_id}/suggest")
+def suggest_for_student(student_id: str, request: SuggestRequest, http: Request,
+                        authorization: str | None = Header(default=None)):
+    """Reach / match / safety suggestions from the student's folder (the same rules as the list builder)."""
+    _rate_limit(http, "lists")
+    user_id = _workspace_user(http, authorization)
+    student = _student(user_id, student_id)
+    filters = request.model_dump()
+    per_category = filters.pop("per_category") or plans.PRO_LIST_PER_CATEGORY
+    try:
+        result = workspace.suggest(student, filters, per_category)
+    except school_list.ListError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error("Workspace suggestions failed: %s", type(e).__name__)
+        raise HTTPException(status_code=500, detail="Couldn't build suggestions right now. Please try again.")
+    result["on_list"] = workspace.school_ids(user_id, student)
+    return result
+
+
+@app.post("/me/workspace/students/{student_id}/notes")
+def add_student_note(student_id: str, request: StudentNoteRequest, http: Request,
+                     authorization: str | None = Header(default=None)):
+    user_id = _workspace_user(http, authorization, write=True)
+    try:
+        return workspace.add_note(user_id, _student(user_id, student_id), request.text)
+    except workspace.WorkspaceError as e:
+        _workspace_error(e)
+
+
+@app.put("/me/workspace/students/{student_id}/notes/{note_id}")
+def edit_student_note(student_id: str, note_id: int, request: StudentNoteRequest, http: Request,
+                      authorization: str | None = Header(default=None)):
+    user_id = _workspace_user(http, authorization, write=True)
+    try:
+        note = workspace.update_note(user_id, _student(user_id, student_id), note_id, request.text)
+    except workspace.WorkspaceError as e:
+        _workspace_error(e)
+    if not note:
+        raise HTTPException(status_code=404, detail="Note not found")
+    return note
+
+
+@app.delete("/me/workspace/students/{student_id}/notes/{note_id}")
+def delete_student_note(student_id: str, note_id: int, http: Request, authorization: str | None = Header(default=None)):
+    user_id = _workspace_user(http, authorization, write=True)
+    if not workspace.delete_note(user_id, _student(user_id, student_id), note_id):
+        raise HTTPException(status_code=404, detail="Note not found")
+    return {"deleted": True}
+
+
+@app.post("/me/workspace/students/{student_id}/reports")
+def create_student_report(student_id: str, http: Request, authorization: str | None = Header(default=None)):
+    """A private, expiring (30 days), revocable family report link for this student's list."""
+    _rate_limit(http, "reports")
+    user_id = _workspace_user(http, authorization, write=True)
+    try:
+        created = workspace.create_report(user_id, _student(user_id, student_id))
+    except (workspace.WorkspaceError, ValueError) as e:
+        raise HTTPException(status_code=400, detail={"message": str(e), "field": None})
+    analytics.count("report_shared", "/workspace")
+    return _report_view(created, http)
+
+
+@app.delete("/me/workspace/students/{student_id}/reports/{report_id}")
+def revoke_student_report(student_id: str, report_id: int, http: Request,
+                          authorization: str | None = Header(default=None)):
+    user_id = _workspace_user(http, authorization, write=True)
+    if not workspace.revoke_report(user_id, _student(user_id, student_id), report_id):
+        raise HTTPException(status_code=404, detail="Report not found")
+    return {"revoked": True}
+
+
+@app.delete("/me/workspace")
+def delete_workspace(http: Request, authorization: str | None = Header(default=None)):
+    """Delete every student folder now. Works on any plan, so data can always be removed."""
+    _rate_limit(http, "workspace-write", scale=2)
+    _check_write_origin(http)
+    return {"deleted": True, **workspace.delete_all(_user_id(authorization), log=True)}
+
+
 @app.get("/me/checklist/{unitid}")
 def my_checklist(unitid: int, authorization: str | None = Header(default=None)):
     return {"items": pro_features.get_checklist(_require_pro(authorization), unitid)}
@@ -1266,6 +1531,11 @@ def compare_page():
 @app.get("/lists")
 def lists_page():
     return _page("lists.html")
+
+
+@app.get("/workspace")
+def workspace_page():
+    return _page("workspace.html")
 
 
 @app.get("/pricing")

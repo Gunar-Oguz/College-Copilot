@@ -354,6 +354,7 @@ async function api(path, options = {}) {
     const detail = typeof data.detail === "object" && data.detail ? data.detail : { message: data.detail };
     const err = new Error(detail.message || "Something went wrong");
     err.upgrade = Boolean(detail.upgrade);
+    err.field = detail.field || null;  // the form field a validation message is about (workspace forms)
     throw err;
   }
   return data;
@@ -513,7 +514,14 @@ async function downloadFile(path, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+// The Students tab (Professional workspace) is shown when the plan or trial includes it, and on its own page.
+function updateWorkspaceTab() {
+  const tab = document.querySelector('#app-nav a[data-tab="workspace"]');
+  if (tab) tab.hidden = !(plan.workspace?.allowed || location.pathname === "/workspace");
+}
+
 function updatePlanUI() {
+  updateWorkspaceTab();
   document.body.classList.toggle("is-pro", isPro());
   // "Upgrade" button in the header (not on the landing or pricing pages).
   const account = document.querySelector("header .header-inner > .account");
@@ -1075,6 +1083,8 @@ const NAV_TABS = [
   { key: "compare", label: "Compare", href: "/compare" },
   { key: "saved", label: "My Schools", href: "/chat#saved" },
   { key: "pricing", label: "Pricing", href: "/pricing" },
+  // Professional workspace: shown to Professional users and during the trial (see updateWorkspaceTab).
+  { key: "workspace", label: "Students", href: "/workspace", professional: true },
 ];
 
 function currentTab() {
@@ -1082,6 +1092,7 @@ function currentTab() {
   if (location.pathname === "/lists") return "lists";
   if (location.pathname === "/compare") return "compare";
   if (location.pathname === "/pricing") return "pricing";
+  if (location.pathname === "/workspace") return "workspace";
   return null;  // school profiles: no tab is current
 }
 
@@ -1092,15 +1103,18 @@ const NAV_ICONS = {
   compare: '<path d="M12 4v16M6 8l-3 6a3 3 0 0 0 6 0zM18 8l-3 6a3 3 0 0 0 6 0zM6 8h12"/>',
   saved: '<path d="M12 20s-7-4.4-8.6-8.7C2.2 8 4 5 7.2 5c2 0 3.4 1.1 4.8 2.7C13.4 6.1 14.8 5 16.8 5 20 5 21.8 8 20.6 11.3 19 15.6 12 20 12 20z"/>',
   pricing: '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><path d="M8 8h.01"/>',
+  workspace: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M17.5 14.6A6.5 6.5 0 0 1 21.5 20"/>',
 };
 const navIcon = key => NAV_ICONS[key]
   ? `<svg class="nav-icon icon" viewBox="0 0 24 24" aria-hidden="true">${NAV_ICONS[key]}</svg>` : "";
 
 function renderAppNav() {
   const inner = document.querySelector("header .header-inner");
-  const appPage = ["/chat", "/lists", "/compare", "/pricing"].includes(location.pathname) || location.pathname.startsWith("/school/");
+  const appPage = ["/chat", "/lists", "/compare", "/pricing", "/workspace"].includes(location.pathname)
+    || location.pathname.startsWith("/school/");
   if (!inner || !appPage || document.getElementById("app-nav")) return;
-  const tabs = NAV_TABS.map(tab => `<a href="${tab.href}" data-tab="${tab.key}">${navIcon(tab.key)}<span>${tab.label}</span>${
+  const tabs = NAV_TABS.map(tab => `<a href="${tab.href}" data-tab="${tab.key}"${
+    tab.professional && location.pathname !== tab.href ? " hidden" : ""}>${navIcon(tab.key)}<span>${tab.label}</span>${
     tab.key === "saved" ? `<span class="saved-count" id="saved-count" hidden>0</span>` : ""}</a>`).join("");
   const brand = inner.querySelector(".brand") || inner.querySelector("div");
   brand.insertAdjacentHTML("afterend", `<nav class="app-nav" id="app-nav" aria-label="Main">${tabs}</nav>`);
