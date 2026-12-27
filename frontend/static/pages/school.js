@@ -684,7 +684,7 @@ let fitCache = null;  // one AI analysis per page view, until the profile change
           await api(`/api/reviews/${reportBtn.dataset.reviewId}/report`, { method: "POST" });
           reportBtn.replaceWith(Object.assign(document.createElement("span"), {
             className: "when", textContent: "Thanks, we'll review it" }));
-          showToast("Thanks, we'll review it");
+          showToast("Thanks. We'll take a look.");
         } catch (err) { if (err.message !== "signed out") showToast(err.message); }
         return;
       }
@@ -692,7 +692,7 @@ let fitCache = null;  // one AI analysis per page view, until the profile change
         if (!await confirmDialog({ title: "Delete your review?", message: "Your review of this school is removed. This can't be undone.", confirmLabel: "Delete review", danger: true })) return;
         try {
           await api(`/me/reviews/${schoolId}`, { method: "DELETE" });
-          showToast("Review deleted");
+          showToast("Review deleted.");
           myReview = null;
           await loadProfile();
         } catch (err) { if (err.message !== "signed out") showToast(err.message); }
@@ -703,13 +703,13 @@ let fitCache = null;  // one AI analysis per page view, until the profile change
       if (event.target.id !== "review-form") return;
       event.preventDefault();
       const rating = Number(event.target.querySelector("input[name=rating]:checked")?.value);
-      if (!rating) { showToast("Pick a star rating"); return; }
+      if (!rating) { showToast("Choose a star rating first."); return; }
       try {
         const saved = await api(`/me/reviews/${schoolId}`, {
           method: "PUT", body: JSON.stringify({ rating, review_text: document.getElementById("review-text").value }),
         });
         myReview = saved.review;
-        showToast(myReview.status === "pending" ? "Thanks! Your review will appear after a quick check." : "Thanks for your review!");
+        showToast(myReview.status === "pending" ? "Thanks. Your review will appear after a quick check." : "Thanks for your review.");
         await loadProfile();
       } catch (err) { if (err.message !== "signed out") showToast(err.message); }
     });

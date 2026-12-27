@@ -360,7 +360,7 @@ async function api(path, options = {}) {
   }
   if (!res.ok) {
     const detail = typeof data.detail === "object" && data.detail ? data.detail : { message: data.detail };
-    const err = new Error(detail.message || "Something went wrong");
+    const err = new Error(detail.message || "We couldn't finish that. Please try again.");
     err.upgrade = Boolean(detail.upgrade);
     err.status = res.status;  // callers show a kind note instead of a raw server message for 5xx
     err.field = detail.field || null;  // the form field a validation message is about (workspace forms)
@@ -612,7 +612,7 @@ function updatePlanUI() {
   document.body.classList.toggle("is-pro", isPro());
   // "Upgrade" button in the header (not on the landing or pricing pages).
   const account = document.querySelector("header .header-inner > .account");
-  const skip = ["/", "/pricing"].includes(location.pathname);
+  const skip = ["/", "/pricing", "/for-consultants"].includes(location.pathname);
   if (account && !skip && !document.getElementById("upgrade-btn")) {
     account.insertAdjacentHTML("afterbegin",
       `<a class="header-btn upgrade-btn" id="upgrade-btn" href="/pricing" aria-label="Upgrade to Pro"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/></svg><span class="btn-label">Upgrade</span></a>`);
@@ -815,7 +815,7 @@ async function toggleSave(schoolId) {
   refreshHearts();
   try {
     await api(`/me/favorites/${schoolId}`, { method: wasSaved ? "DELETE" : "PUT" });
-    showToast(wasSaved ? "Removed from saved schools" : "Saved to your schools");
+    showToast(wasSaved ? "Removed from your schools." : "Saved to your schools.");
   } catch (err) {
     wasSaved ? favorites.add(schoolId) : favorites.delete(schoolId);
     refreshHearts();
@@ -1229,7 +1229,7 @@ const navIcon = key => NAV_ICONS[key]
 
 function renderAppNav() {
   const inner = document.querySelector("header .header-inner");
-  const appPage = ["/chat", "/lists", "/compare", "/pricing", "/workspace"].includes(location.pathname)
+  const appPage = ["/chat", "/lists", "/compare", "/pricing", "/workspace", "/help"].includes(location.pathname)
     || location.pathname.startsWith("/school/");
   if (!inner || !appPage || document.getElementById("app-nav")) return;
   const tabs = NAV_TABS.map(tab => `<a href="${tab.href}" data-tab="${tab.key}"${

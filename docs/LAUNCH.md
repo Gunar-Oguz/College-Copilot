@@ -185,7 +185,7 @@ Redirect URLs, the Stripe webhook URL, and the Google consent screen links.
     jsDelivr's generated `supabase.min.js`, whose bytes may change) with
     `integrity="sha384-rwykjmWNwVxboyFmvK9OXN0wj9hnMHA2aAHtits54DuACyCq0M2PrSNxhRb+hvXT"`, computed from the file
     fetched from that exact URL on 2026-12-27 and matching jsDelivr's published SHA-256 for it. To upgrade supabase-js,
-    change the version in all 7 pages and in `SUPABASE_JS_SOURCE` (backend/main.py) and recompute:
+    change the version in every page that loads it and in `SUPABASE_JS_SOURCE` (backend/main.py) and recompute:
     `curl -s https://cdn.jsdelivr.net/npm/@supabase/supabase-js@<version>/dist/umd/supabase.js | openssl dgst -sha384 -binary | openssl base64 -A`.
   - Logs: the server logs never contain questions or IP addresses (access logs are off). Questions are kept only in
     the `query_logs` table for `/admin`.

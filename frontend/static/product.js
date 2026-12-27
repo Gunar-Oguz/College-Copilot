@@ -63,7 +63,7 @@
     if (!res.ok) {
       const detail = typeof data.detail === "string" ? data.detail : data.detail?.message;
       const err = new Error(res.status === 429 ? (detail || "Please wait a minute and try again.")
-        : detail || "Something went wrong. Please try again.");
+        : detail || "We couldn't finish that. Please try again in a moment.");
       err.status = res.status;
       throw err;
     }

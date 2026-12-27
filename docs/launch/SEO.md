@@ -158,7 +158,7 @@ submit the sitemap, check "Pages" and "URL inspection" monthly.
 | 7 | done | /lists indexable |
 | 8 | done | Organization + WebSite JSON-LD on /; description 148 chars |
 | 9 | done | section 3 titles; compare description no longer says "up to 3"; pricing description shortened to 150 chars |
-| 10 | skipped | /for-consultants needs designed marketing copy and demo-data screenshots: designer + owner task |
+| 10 | done (branch content) | /for-consultants (real workspace screenshots with sample students, no testimonials) and /help, both server-rendered with canonical tags, in pages.xml, linked from the footer, landing, pricing and workspace |
 | 11 | done | /static URLs get ?v=<content hash> when pages are served; versioned files cached 1 year immutable, bare URLs 10 min |
 | 12 | partly | preconnect to jsDelivr; campus photo preloaded on school pages. `defer` skipped: all scripts already sit at the end of <body> (no gain) and the landing redirect script must stay blocking |
 | 13 | done | tests/test_seo.py (26 tests, pass without a database) + updated tests/test_launch.py |

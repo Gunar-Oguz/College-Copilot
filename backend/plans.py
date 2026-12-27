@@ -477,8 +477,8 @@ def limit_message(reason: str, plan: str, limits: dict | None = None, support_em
         return ("Free questions are taking a short break until midnight Eastern because of high demand. School pages, "
                 "lists and compare still work.")
     if plan == "visitor":
-        return (f"You've asked {daily} questions today. Create a free account to keep going: it's free, takes 30 "
-                f"seconds, and saves your lists.")
+        return (f"You've asked {daily} questions today. Create a free account to keep going: it's free, "
+                f"takes about a minute, and lets you save schools and build lists.")
     if plan == "free" and reason == "daily":
         pro = question_limits("pro")["daily"]
         return (f"You've used today's {daily} free questions. They come back at midnight Eastern. Pro gives you up to "

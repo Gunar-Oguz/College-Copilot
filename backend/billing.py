@@ -64,7 +64,7 @@ PRICES = {
                                "required": False},
 }
 PRICE_CENTS = PRICES[("pro", "month")]["amount_cents"]  # old name: the Pro monthly price shown without Stripe
-UNAVAILABLE = "Payments aren't set up on this server yet."
+UNAVAILABLE = "Paid plans are coming soon. Payments aren't switched on yet, so nobody can be charged."
 
 _client = None
 _price_ids: dict = {}     # (plan, interval) -> price id checkout uses

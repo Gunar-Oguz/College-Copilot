@@ -192,7 +192,7 @@ function renderAnswer(data) {
     const html = (RENDERERS[b.type] || (() => ""))(b);
     if (!(hasBars && b.type === "table")) return html;
     return `<details class="more-data"><summary>${icon("chevron")}<span>Show the full table</span>
-      <span class="more-count">${b.rows.length} rows · ${b.columns.length} columns</span></summary>${html}</details>`;
+      <span class="more-count">${b.rows.length} ${b.rows.length === 1 ? "result" : "results"} · ${b.columns.length} columns</span></summary>${html}</details>`;
   }).join("");
   const links = (data.source_links || []).filter(l => /^https?:\/\//.test(l.url || ""));
   const source = (data.source
@@ -496,10 +496,10 @@ function showError(message, retryQuestion) {
 function friendlyError(status, detail, question) {
   if (status === 422 && question.length > 500) return "Please shorten your question to 500 characters or fewer.";
   if (status === 429) return "You're going a little fast. Wait a moment and try again.";
-  if (status >= 500) return "Something went wrong on our side. Please try again.";
+  if (status >= 500) return "We couldn't get an answer just now. Please try again in a moment.";
   if (typeof detail === "string" && detail && status !== 422) return detail;
   if (detail && typeof detail.message === "string") return detail.message;
-  return "Something went wrong. Please try again.";
+  return "We couldn't get an answer. Please try again.";
 }
 
 let busy = false;
@@ -817,7 +817,7 @@ async function handleSavedClick(event) {
       noteEl.querySelector("textarea").focus();
     } else if (action === "save-note") {
       const text = noteEl.querySelector("textarea").value.trim();
-      if (!text) { showToast("Note cannot be empty"); return; }
+      if (!text) { showToast("Write something before saving the note."); return; }
       const note = await api(`/me/notes/${noteEl.dataset.noteId}`, {
         method: "PUT", body: JSON.stringify({ note_text: text }),
       });

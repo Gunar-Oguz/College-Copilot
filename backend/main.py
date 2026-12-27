@@ -35,6 +35,7 @@ import billing
 import bot_check
 import counters
 import family_report
+import help_page
 import federal_oversight  # noqa: F401 (used by school_profile; imported here so tests can patch it)
 import field_crypto
 import list_health
@@ -466,7 +467,7 @@ def ask(request: AskRequest, http: Request, authorization: str | None = Header(d
     _rate_limit(http, "ask")
     question = request.question.strip()
     if not question:
-        raise HTTPException(status_code=400, detail="Question cannot be empty")
+        raise HTTPException(status_code=400, detail="Type a question first.")
 
     # Questions are not written to the server log (they go to query_logs, scrubbed, kept 90 days).
     started = time.monotonic()
@@ -563,7 +564,7 @@ def ask(request: AskRequest, http: Request, authorization: str | None = Header(d
         logger.error("Claude API error: %s", type(e).__name__)
         give_back()
         _log(asked, None, f"Claude API error: {type(e).__name__}", started, "error")
-        raise HTTPException(status_code=502, detail="AI service error, please try again")
+        raise HTTPException(status_code=502, detail="We couldn't get an answer just now. Please try again in a moment.")
 
     tokens = ai_costs.merge_usage(stats.get("plan_usage"), stats.get("usage"))
     model = stats.get("model") or default_model()
@@ -890,9 +891,9 @@ def _user_id(authorization: str | None, check_age: bool = True) -> str:
 def _note_text(request: NoteRequest) -> str:
     text = request.note_text.strip()
     if not text:
-        raise HTTPException(status_code=400, detail="Note cannot be empty")
+        raise HTTPException(status_code=400, detail="Write something before saving the note.")
     if len(text) > 5000:
-        raise HTTPException(status_code=400, detail="Note is too long (5,000 characters max)")
+        raise HTTPException(status_code=400, detail="Notes can be up to 5,000 characters.")
     return text
 
 
@@ -1028,10 +1029,10 @@ def put_my_review(unitid: int, request: ReviewRequest, http: Request,
     _rate_limit(http, "reviews")
     user_id = _user_id(authorization)
     if not 1 <= request.rating <= 5:
-        raise HTTPException(status_code=400, detail="Rating must be 1 to 5 stars")
+        raise HTTPException(status_code=400, detail="Choose 1 to 5 stars.")
     text = request.review_text.strip()
     if len(text) > user_data.REVIEW_TEXT_MAX:
-        raise HTTPException(status_code=400, detail="Review is too long (2,000 characters max)")
+        raise HTTPException(status_code=400, detail="Reviews can be up to 2,000 characters.")
     error, status = moderation.check_review(text)
     if error:
         raise HTTPException(status_code=400, detail=error)
@@ -1093,7 +1094,8 @@ def _billing_call(fn, *args):
         raise HTTPException(status_code=400, detail=str(e))
     except stripe.StripeError as e:
         logger.error("Stripe error: %s", e)
-        raise HTTPException(status_code=502, detail="Payment service error, please try again")
+        raise HTTPException(status_code=502,
+                            detail="We couldn't reach our payment provider. Please try again in a moment.")
 
 
 @app.get("/api/subscription")
@@ -1257,11 +1259,11 @@ class ChecklistItemRequest(BaseModel):
 
 def _check_profile(p: ProfileRequest) -> dict:
     data = p.model_dump()
-    checks = [("gpa", 0, 5), ("sat", 400, 1600), ("act", 1, 36), ("family_income", 0, 10_000_000),
-              ("budget", 0, 1_000_000)]
-    for field, lo, hi in checks:
+    checks = [("gpa", "GPA", 0, 5), ("sat", "SAT score", 400, 1600), ("act", "ACT score", 1, 36),
+              ("family_income", "Family income", 0, 10_000_000), ("budget", "Budget", 0, 1_000_000)]
+    for field, label, lo, hi in checks:
         if data[field] is not None and not lo <= data[field] <= hi:
-            raise HTTPException(status_code=400, detail=f"{field.replace('_', ' ')} must be between {lo:,} and {hi:,}")
+            raise HTTPException(status_code=400, detail=f"{label} must be between {lo:,} and {hi:,}.")
     if data["home_state"]:
         data["home_state"] = data["home_state"].strip().upper()[:2]
     if data["preferred_size"] not in (None, "small", "medium", "large", "any"):
@@ -1712,7 +1714,7 @@ def add_checklist_item(unitid: int, request: ChecklistItemRequest, authorization
     user_id = _require_pro(authorization)
     text = (request.item_text or "").strip()
     if not text or len(text) > 300:
-        raise HTTPException(status_code=400, detail="Item must be 1 to 300 characters")
+        raise HTTPException(status_code=400, detail="Checklist items can be 1 to 300 characters.")
     return pro_features.add_checklist_item(user_id, unitid, text)
 
 
@@ -1721,7 +1723,7 @@ def update_checklist_item(item_id: int, request: ChecklistItemRequest, authoriza
     user_id = _require_pro(authorization)
     text = request.item_text.strip() if request.item_text is not None else None
     if text is not None and not 1 <= len(text) <= 300:
-        raise HTTPException(status_code=400, detail="Item must be 1 to 300 characters")
+        raise HTTPException(status_code=400, detail="Checklist items can be 1 to 300 characters.")
     item = pro_features.update_checklist_item(user_id, item_id, text, request.done)
     if not item:
         raise HTTPException(status_code=404, detail="Item not found")
@@ -1912,6 +1914,24 @@ def lists_page(http: Request):
     return _page("lists.html", http, "/lists")
 
 
+HELP_SOURCES_PATTERN = re.compile(r"<!--help-sources-->.*?<!--/help-sources-->", re.S)
+
+
+@app.get("/help")
+def help_center(http: Request):
+    """Help and FAQ: data sources with their years (data_sources), plan limits (plans.py), privacy and support."""
+    response = _page("help.html", http, "/help")
+    text = HELP_SOURCES_PATTERN.sub(lambda _: help_page.sources_table(), response.body.decode("utf-8"), count=1)
+    return HTMLResponse(help_page.fill_numbers(text))
+
+
+@app.get("/for-consultants")
+def consultants_page(http: Request):
+    """Marketing page for the Professional workspace (independent educational consultants)."""
+    response = _page("for-consultants.html", http, "/for-consultants")
+    return HTMLResponse(help_page.fill_numbers(response.body.decode("utf-8")))
+
+
 @app.get("/workspace")
 def workspace_page():
     return _page("workspace.html")
@@ -1969,7 +1989,7 @@ def robots(http: Request):
     return ROBOTS_TXT.format(base=_base_url(http))
 
 
-SITEMAP_PAGES = ["/", "/chat", "/compare", "/lists", "/pricing", "/privacy", "/terms"]
+SITEMAP_PAGES = ["/", "/chat", "/compare", "/lists", "/pricing", "/for-consultants", "/help", "/privacy", "/terms"]
 SITEMAP_SCHOOLS_PER_FILE = 45000  # under the 50,000-URL limit
 SITEMAP_HEADERS = {"Cache-Control": "public, max-age=86400"}
 SITEMAP_NS = "http://www.sitemaps.org/schemas/sitemap/0.9"

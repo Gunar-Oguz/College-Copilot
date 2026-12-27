@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Help and FAQ: data, limits, privacy · CollegeCopilot</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f7f5f0" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0c151c" media="(prefers-color-scheme: dark)">
+  <meta name="description" content="Where every number comes from, what "Not reported" means, plan limits and resets, privacy for teens, family report links and deleting your account.">
+  <meta property="og:image" content="/static/og-image.png">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="/static/common.css">
+  <link rel="stylesheet" href="/static/legal.css">
+  <link rel="stylesheet" href="/static/content.css">
+</head>
+<body class="page theme-auto help-page">
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header>
+    <div class="header-inner">
+      <a href="/" class="brand" aria-label="CollegeCopilot home">
+        <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect class="logo-bg" width="32" height="32" rx="9"/><path class="logo-bars" d="M9 23v-4.5M14.5 23v-7.5M20 23v-10.5" fill="none" stroke-width="3" stroke-linecap="round"/><circle class="logo-dot" cx="24.25" cy="8.25" r="2.75"/></svg>
+        <span class="brand-name">College<span class="accent">Copilot</span></span>
+      </a>
+      <div class="account">
+        <div id="signed-out" class="account" hidden>
+          <button type="button" class="header-btn" data-auth="signin">Sign in</button>
+          <button type="button" class="header-btn primary signup" data-auth="signup">Sign up</button>
+        </div>
+        <div id="signed-in" class="account" hidden></div>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <div class="container legal-shell">
+      <div class="legal-head help-head">
+        <span class="eyebrow">Help</span>
+        <h1 class="legal-title">Help and answers</h1>
+        <p class="lead">How CollegeCopilot gets its numbers, what each plan includes, and how we handle your data. Short answers first, details after.</p>
+      </div>
+
+      <div class="legal-layout">
+        <nav class="toc" aria-labelledby="toc-title">
+          <details class="toc-box" open>
+            <summary id="toc-title">On this page</summary>
+            <ol>
+              <li><a href="#sources">Where the numbers come from</a></li>
+              <li><a href="#ai">Why numbers never come from the AI</a></li>
+              <li><a href="#not-reported">What "Not reported" means</a></li>
+              <li><a href="#limits">Plan limits and resets</a></li>
+              <li><a href="#cache">Repeated questions</a></li>
+              <li><a href="#teens">Privacy for teens and families</a></li>
+              <li><a href="#reports">Family report links</a></li>
+              <li><a href="#delete">Deleting your account</a></li>
+              <li><a href="#cant-do">What CollegeCopilot doesn't do</a></li>
+              <li><a href="#quick">Quick answers</a></li>
+              <li><a href="#contact">Contact and support</a></li>
+            </ol>
+          </details>
+          <a class="toc-other" href="/privacy">Read the Privacy Policy</a>
+        </nav>
+        <script src="/static/pages/legal-toc.js"></script>
+
+        <article class="legal help">
+          <ul class="help-topics" aria-label="Most asked">
+            <li><a href="#sources"><span class="icon-tile"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg></span><span><b>Where the numbers come from</b>Official sources, each with its year</span></a></li>
+            <li><a href="#limits"><span class="icon-tile"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span><b>Limits and resets</b>Questions per day and month, by plan</span></a></li>
+            <li><a href="#teens"><span class="icon-tile"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2 2 4-4"/></svg></span><span><b>Privacy for teens</b>What we keep and what we don't</span></a></li>
+            <li><a href="#delete"><span class="icon-tile"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></span><span><b>Delete your account</b>Yourself, any time, in two steps</span></a></li>
+          </ul>
+
+        <section class="legal-section" id="sources" aria-labelledby="sources-title">
+          <h2 id="sources-title">Where the numbers come from</h2>
+          <p>Every number comes from an official public source and is stored with its source, its year and a link. Answers, school pages and reports show that source line next to the numbers, so you can check them yourself.</p>
+          <!--help-sources-->
+          <p class="help-fallback">Our sources include the U.S. Department of Education's <a href="https://collegescorecard.ed.gov/data/" rel="noopener" target="_blank">College Scorecard</a>, <a href="https://nces.ed.gov/ipeds/datacenter/DataFiles.aspx" rel="noopener" target="_blank">IPEDS</a> and Federal Student Aid, the Census Bureau, the Bureau of Labor Statistics and colleges' own Common Data Sets.</p>
+          <!--/help-sources-->
+          <p><strong>Deadlines</strong> are for Fall 2027 entry and come from colleges' official admissions pages (a few from the Common App's published deadline list). Each deadline shows its source. <strong>State grants</strong> come from state student-aid agency websites, linked on each program. Colleges change deadlines and prices, so confirm anything important on the college's site.</p>
+          <p><strong>The CollegeCopilot Score</strong> is our own formula, built from College Scorecard and IPEDS numbers. It is not an official ranking.</p>
+        </section>
+
+        <section class="legal-section" id="ai" aria-labelledby="ai-title">
+          <h2 id="ai-title">Why numbers never come from the AI</h2>
+          <p>AI writing tools can produce numbers that sound right and aren't. A wrong cost or acceptance rate can steer a real decision, so we split the work:</p>
+          <ol class="help-steps">
+            <li><b>The AI reads your question</b> and turns it into a search of the official data. That search can only read public college data, never anyone's account.</li>
+            <li><b>Code fills in every number.</b> The tiles, charts and tables come straight from the search results.</li>
+            <li><b>The AI writes a short summary</b>, and code checks every number in it against the results. A summary that doesn't match is rewritten or replaced with one written by code.</li>
+          </ol>
+          <p>If the data can't answer a question, we say so instead of guessing.</p>
+        </section>
+
+        <section class="legal-section" id="not-reported" aria-labelledby="not-reported-title">
+          <h2 id="not-reported-title">What "Not reported" means</h2>
+          <p>"Not reported" means we don't have a trustworthy number for that item. It never means zero. Common reasons:</p>
+          <ul>
+            <li>The college didn't report it to the source, or the source doesn't cover that college.</li>
+            <li>The source held it back to protect privacy, because too few students were in the group.</li>
+            <li>The number failed our checks (for example, it didn't match federal records), so we left it out.</li>
+            <li>The item comes from a report only some colleges publish, such as the Common Data Set.</li>
+          </ul>
+          <p>Values we can't measure exactly are marked "estimate" right next to the number.</p>
+        </section>
+
+        <section class="legal-section" id="limits" aria-labelledby="limits-title">
+          <h2 id="limits-title">Plan limits and resets</h2>
+          <p>Only AI answers count toward limits. Searching schools, reading school pages, comparing schools, building lists and family reports never use a question.</p>
+          <p class="table-hint">Scroll the table sideways to see every plan.</p>
+          <div class="table-scroll">
+            <table class="data-table plan-table">
+              <caption class="sr-only">What each plan includes</caption>
+              <thead>
+                <tr><th scope="col"><span class="sr-only">Feature</span></th><th scope="col">Visitor<span class="th-sub">no account</span></th><th scope="col">Free</th><th scope="col">Pro</th><th scope="col">Professional</th></tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">AI questions a day</th><td class="num"><span data-plan-value="visitor.daily_questions">3</span></td><td class="num"><span data-plan-value="free.daily_questions">10</span></td><td class="num"><span data-plan-value="pro.daily_questions">60</span></td><td class="num"><span data-plan-value="professional.daily_questions">200</span></td></tr>
+                <tr><th scope="row">AI questions a month</th><td class="num"><span aria-hidden="true">–</span><span class="sr-only">No monthly limit</span></td><td class="num"><span data-plan-value="free.monthly_questions">150</span></td><td class="num"><span data-plan-value="pro.monthly_questions">800</span></td><td class="num"><span data-plan-value="professional.monthly_questions">2,000</span></td></tr>
+                <tr><th scope="row">Saved schools</th><td>Needs an account</td><td class="num"><span data-plan-value="free.saved_schools">3</span></td><td class="num"><span data-plan-value="pro.saved_schools">Unlimited</span></td><td class="num"><span data-plan-value="professional.saved_schools">Unlimited</span></td></tr>
+                <tr><th scope="row">Schools compared at once</th><td class="num"><span data-plan-value="free.compare_schools">3</span></td><td class="num"><span data-plan-value="free.compare_schools">3</span></td><td class="num"><span data-plan-value="pro.compare_schools">10</span></td><td class="num"><span data-plan-value="professional.compare_schools">10</span></td></tr>
+                <tr><th scope="row">Schools per list group</th><td>Needs an account</td><td class="num"><span data-plan-value="free.school_list_per_category">2</span></td><td class="num">up to <span data-plan-value="pro.school_list_per_category">10</span></td><td class="num">up to <span data-plan-value="professional.school_list_per_category">10</span></td></tr>
+                <tr><th scope="row">Student workspace</th><td><span class="sr-only">Not included</span><span aria-hidden="true">–</span></td><td><span class="sr-only">Not included</span><span aria-hidden="true">–</span></td><td><span class="sr-only">Not included</span><span aria-hidden="true">–</span></td><td>Included</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <ul>
+            <li><strong>Daily limits reset at midnight Eastern time</strong> (New York). Monthly limits reset on the 1st of each month, Eastern time.</li>
+            <li>If an answer fails on our side, the question is given back.</li>
+            <li>Asking very fast (several questions in a minute) pauses you for about a minute.</li>
+            <li>On busy days free questions can pause for everyone until midnight Eastern. Paid plans aren't affected, and school pages, lists and compare keep working.</li>
+            <li>Paid plans have the fair-use limits shown above. If you need more for real work, <a href="#contact">contact us</a>.</li>
+          </ul>
+          <p>Prices and the full comparison are on the <a href="/pricing">Pricing page</a>.</p>
+        </section>
+
+        <section class="legal-section" id="cache" aria-labelledby="cache-title">
+          <h2 id="cache-title">Repeated questions</h2>
+          <p>If someone asks the exact same general question on the same day, we can show the answer we already checked instead of asking the AI again. Repeated answers are free: they don't count toward your limit.</p>
+          <ul>
+            <li>We reuse an answer for one day at most (until midnight Eastern), and never after the data is refreshed.</li>
+            <li>Personal questions are never reused. Anything with "my", "I", "our" or family words, and every follow-up in a conversation, gets a fresh answer.</li>
+            <li>We don't store the wording of your question with the saved answer, and the saved answer isn't linked to you.</li>
+          </ul>
+        </section>
+
+        <section class="legal-section" id="teens" aria-labelledby="teens-title">
+          <h2 id="teens-title">Privacy for teens and families</h2>
+          <p>CollegeCopilot is for people 13 and older. Teens 13 to 17 confirm that a parent or guardian knows they use it. Only adults can buy a paid plan.</p>
+          <div class="help-two">
+            <div class="surface-card help-card">
+              <h3><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>What we keep</h3>
+              <ul>
+                <li>Your email and sign-in, held by our sign-in provider.</li>
+                <li>Your age group (not your birth date).</li>
+                <li>Schools you save, your notes and checklists.</li>
+                <li>Your student profile, only if you fill it in. Scores, GPA, income and budget are encrypted.</li>
+                <li>Questions and answers, without your name or account, for 90 days.</li>
+              </ul>
+            </div>
+            <div class="surface-card help-card">
+              <h3><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>What we don't</h3>
+              <ul>
+                <li>No ads, no tracking cookies, and we never sell data.</li>
+                <li>Answers you type into the list builder are used once and thrown away.</li>
+                <li>Names, emails, phone numbers and addresses typed into a question are removed before the AI sees it.</li>
+                <li>Your scores, GPA, income and budget are never sent to the AI.</li>
+              </ul>
+            </div>
+          </div>
+          <p>Parents and guardians can ask us to show or delete a teen's data at any time. The full details are in our <a href="/privacy">Privacy Policy</a>.</p>
+        </section>
+
+        <section class="legal-section" id="reports" aria-labelledby="reports-title">
+          <h2 id="reports-title">Family report links</h2>
+          <p>A family report is a private link that shows a school list with costs, outcomes, deadlines and the source of every number. It's handy for sharing with a parent or a student.</p>
+          <ul>
+            <li>Each link <strong>stops working after <span data-fact="report-days">30</span> days</strong>.</li>
+            <li>You can turn a link off at any time, and it stops working right away.</li>
+            <li>Reports never show a student's name, and search engines are told not to list them.</li>
+            <li>Anyone who has the link can open it, so share it only with people you trust.</li>
+          </ul>
+        </section>
+
+        <section class="legal-section" id="delete" aria-labelledby="delete-title">
+          <h2 id="delete-title">Deleting your account</h2>
+          <ol class="help-steps">
+            <li>Sign in, then open the account menu (your picture or initial at the top right).</li>
+            <li>Choose <b>Delete my account</b> and confirm.</li>
+          </ol>
+          <p>It takes effect right away. We delete your saved schools, notes, checklists, profile, family report links, any student folders, and your sign-in. A paid plan is cancelled. Copies can stay in our backups for up to 30 days until they are replaced. This can't be undone.</p>
+        </section>
+
+        <section class="legal-section" id="cant-do" aria-labelledby="cant-do-title">
+          <h2 id="cant-do-title">What CollegeCopilot doesn't do</h2>
+          <ul>
+            <li><strong>It isn't admissions advice.</strong> It gives you facts quickly; talk big decisions through with a counselor and the colleges themselves.</li>
+            <li><strong>It doesn't predict your chances.</strong> Reach, match and safety lists use published acceptance rates and test-score ranges with fixed, visible rules. There are no "% chance" numbers.</li>
+            <li><strong>Net prices are averages,</strong> not a financial aid offer. Each college's own net price calculator and aid letter are what count.</li>
+            <li><strong>It doesn't write essays</strong> or track applications.</li>
+            <li><strong>Data has gaps.</strong> Where a number is missing, we say "Not reported" instead of guessing.</li>
+          </ul>
+        </section>
+
+        <section class="legal-section" id="quick" aria-labelledby="quick-title">
+          <h2 id="quick-title">Quick answers</h2>
+          <div class="faq-list help-faq">
+            <details>
+              <summary>Do I need an account?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+              <p>No. You can ask questions, read school profiles and compare schools without one. A free account adds saved schools, notes, reach, match and safety lists, the list health check and family reports.</p>
+            </details>
+            <details>
+              <summary>How current is the data?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+              <p>Each source shows its own year in the table above, and we load new releases as agencies publish them. Deadlines are for Fall 2027 entry.</p>
+            </details>
+            <details>
+              <summary>What do the financial-risk warnings mean?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+              <p>They are oversight statuses published by Federal Student Aid: Heightened Cash Monitoring, a failing or "zone" financial responsibility score, or a closure. They aren't a quality rating and don't mean a college is closing. Each warning shows its date and links to the official list.</p>
+            </details>
+            <details>
+              <summary>I found a number that looks wrong. What should I do?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+              <p>Please tell us with the Send feedback button at the bottom of any page, or the thumbs-down under an answer. We look into every report and fix what's wrong.</p>
+            </details>
+            <details>
+              <summary>Do colleges pay you?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+              <p>No. We show no ads, sell no placements and never sell data. Our only income is from people who choose a paid plan.</p>
+            </details>
+            <details>
+              <summary>I'm an independent consultant. Is there a plan for me?<svg class="icon faq-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+              <p>Yes. The Professional plan adds a workspace with a folder for each student. <a href="/for-consultants">See what's included</a>.</p>
+            </details>
+          </div>
+        </section>
+
+        <section class="legal-section" id="contact" aria-labelledby="contact-title">
+          <h2 id="contact-title">Contact and support</h2>
+          <!--support-email--><p class="help-contact"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg><span>Email us at <a href="mailto:support@collegecopilot.com">support@collegecopilot.com</a>.</span></p><!--/support-email-->
+          <p>For a wrong number, a confusing answer or an idea, use <button type="button" class="link-btn" data-feedback>Send feedback</button>. It takes a minute and we read every message.</p>
+          <p>If you or someone you know is in crisis, call or text <a href="tel:988">988</a> (Suicide and Crisis Lifeline, U.S.) any time.</p>
+        </section>
+
+        </article>
+      </div>
+    </div>
+  </main>
+
+  <!--#include site-footer-->
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js" integrity="sha384-rwykjmWNwVxboyFmvK9OXN0wj9hnMHA2aAHtits54DuACyCq0M2PrSNxhRb+hvXT" crossorigin="anonymous"></script>
+  <script src="/static/human-check.js"></script>
+  <script src="/static/auth.js"></script>
+  <script src="/static/pages/legal-toc-spy.js"></script>
+  <script src="/static/pages/help.js"></script>
+</body>
+</html>
