@@ -159,7 +159,8 @@ def school_aliases(rows: list[dict]) -> dict[int, list[str]]:
 # Database words a family shouldn't see in a summary (the data words in the prompt are for the model only).
 _JARGON = re.compile(r"\b(?:rows?|columns?|null|nulls|dataset|datasets|SQL|quer(?:y|ies) results?|CIP(?: codes?)?|"
                      r"unitids?|fields? (?:is|are) (?:empty|missing)|in the database|[a-z]+_[a-z0-9_]+"
-                     r"|(?:shown|stored|recorded) as [\w .]{0,40}? in the data)\b",
+                     r"|(?:shown|stored|recorded) as [\w .]{0,40}? in the data"
+                     r"|still listed in (?:the )?schools(?: table| data)?)\b",
                      re.IGNORECASE)
 # Last resort if the rewrite still has one: a plain word in its place.
 _PLAIN_WORDS = [
@@ -171,6 +172,9 @@ _PLAIN_WORDS = [
     (re.compile(r"\b(?:is|are) null\b", re.IGNORECASE), "is not reported"),
     (re.compile(r"\bnull\b", re.IGNORECASE), "not reported"),
     (re.compile(r"\bdataset\b", re.IGNORECASE), "data"),
+    # closed_schools.still_listed_in_schools, paraphrased with the table name
+    (re.compile(r"\bstill listed in (?:the )?schools(?: table| data)?\b", re.IGNORECASE),
+     "still listed in federal college data"),
 ]
 
 

@@ -334,6 +334,9 @@ def test_jargon_is_caught_and_replaced():
     plain = answering.plain_english("Graduation rate is null for 2 rows.")
     assert plain == "Graduation rate is not reported for 2 results."
     assert "row" in answering.SUMMARY_SYSTEM_PROMPT and "plain English" in answering.SUMMARY_SYSTEM_PROMPT
+    # A closed-school answer once said a college "is still listed in schools" (the table's name).
+    assert answering.jargon_problems("Sterling College closed on 2026-08-31, and it is still listed in schools.")
+    assert answering.plain_english("It is still listed in schools.") == "It is still listed in federal college data."
 
 
 def test_summary_with_database_words_is_rewritten_then_made_plain(monkeypatch):
