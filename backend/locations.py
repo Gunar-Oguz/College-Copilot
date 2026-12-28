@@ -43,7 +43,9 @@ def resolve_location(place: str, state: str | None = None, limit: int = 5) -> li
     if zip_match:
         rows = execute_sql(ZIP_SQL, {"zip": zip_match.group(1)})
         for row in rows:
-            row["label"] = f"{row.pop('zip')} ({row['city']}, {row['state']})"
+            # ZIPs added from the Census Gazetteer have no city name.
+            place_name = ", ".join(part for part in (row["city"], row["state"]) if part)
+            row["label"] = f"{row.pop('zip')} ({place_name})"
     else:
         city = place
         suffix = STATE_SUFFIX.match(place)

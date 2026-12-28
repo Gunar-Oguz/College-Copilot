@@ -16,6 +16,7 @@ Usage (from backend/):
     python load_accreditation.py
 """
 
+import re
 from collections import defaultdict
 from datetime import datetime
 
@@ -73,6 +74,15 @@ def is_current(record: dict) -> bool:
     return record["ACCREDITATIONSTATUS"] in CURRENT and not record["ACCREDITATIONENDDATE"]
 
 
+def agency_name(value: str | None) -> str | None:
+    """The accreditor's current name. DAPIP appends history to some names, e.g. "Accreditation Commission for
+    Education in Nursing, Inc. ? May 6, 2013  Formerly: National League for Nursing Accrediting Commission" (the "?"
+    is a lost dash in the official file); keep the part before it."""
+    name = " ".join(str(value or "").split())
+    name = re.split(r"\s+\?\s+|\s+Formerly:", name, maxsplit=1)[0].strip()
+    return name or None
+
+
 def joined(values) -> str | None:
     values = sorted({v for v in values if v})
     return "; ".join(values) or None
@@ -107,7 +117,7 @@ def institution_rows(records, actions, campuses, by_dapip) -> list[tuple]:
         reviews = [parse_date(r["REVIEWDATE"]) for r in recs]
         rows.append((
             unitid,
-            joined(r["AGENCYNAME"] for r in recs),
+            joined(agency_name(r["AGENCYNAME"]) for r in recs),
             len({r["AGENCYID"] for r in recs}),
             "Accredited" if any(r["ACCREDITATIONSTATUS"] == "Accredited" for r in recs) else "Preaccredited",
             min((d for d in since if d), default=None),
@@ -125,7 +135,7 @@ def program_rows(records, by_dapip) -> list[tuple]:
         if record["PROGRAMNAME"] == INSTITUTIONAL or not is_current(record):
             continue
         for unitid in by_dapip.get(record["DAPIPID"], []):
-            key = (unitid, record["AGENCYNAME"], record["PROGRAMNAME"], record["DEPARTMENTDESCRIPTION"] or None)
+            key = (unitid, agency_name(record["AGENCYNAME"]), record["PROGRAMNAME"], record["DEPARTMENTDESCRIPTION"] or None)
             since = parse_date(record["ACCREDITATIONDATE"])
             review = parse_date(record["REVIEWDATE"])
             previous = programs.get(key)

@@ -88,7 +88,7 @@ def test_admin_page_shows_stats_and_thumbs_down(client):
     client.post("/feedback", json={"log_id": data["log_id"], "rating": "down", "vote_token": data["vote_token"]})
     page = client.get("/admin")
     assert page.status_code == 200
-    assert "Questions today" in page.text and "Recent 👎 answers" in page.text
+    assert "Questions today" in page.text and "Not-helpful answers to review" in page.text
     assert "Which &lt;b&gt;dorms&lt;/b&gt; are best?" in page.text  # escaped
 
 

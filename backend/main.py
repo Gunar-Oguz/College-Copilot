@@ -8,6 +8,7 @@ import re
 import secrets
 import time
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import parse_qs, urlsplit
@@ -765,6 +766,11 @@ def admin(http: Request, authorization: str | None = Header(default=None)):
         logger.error("Moderation lists unavailable: %s", e)
     stats.update(_admin_feedback(http))
     try:
+        stats["plan_interest"] = plans.interest_counts()
+        stats["founding"] = {"claimed": plans.founding_claimed(), "limit": plans.FOUNDING_LIMIT}
+    except psycopg2.Error as e:
+        logger.error("Plan interest counts unavailable: %s", type(e).__name__)
+    try:
         stats["costs"] = ai_costs.admin_summary()
         stats["costs"]["cache"] = answer_cache.stats()
         stats["costs"]["cache_enabled"] = answer_cache.enabled()
@@ -1111,6 +1117,7 @@ def subscription(http: Request, sync: bool = False, authorization: str | None = 
     month = plans.questions_this_month(key) if user_id else None
     if not user_id:  # visitors see the visitor allowance
         limits = {**limits, "daily_questions": plans.question_limits("visitor")["daily"], "monthly_questions": None}
+    plan = _aware_utc(plan)
     return {**plan, "limits": limits, "questions_today": used, "questions_this_month": month,
             "questions_reset_at": plans.next_daily_reset().isoformat(), "signed_in": bool(user_id),
             "payments_enabled": billing.configured(), "plans": plans.plan_catalog(),
@@ -1118,7 +1125,49 @@ def subscription(http: Request, sync: bool = False, authorization: str | None = 
             "prices": billing.display_prices(), "pro_price": billing.display_price(),
             # Only adults (the sign-up age answer "18 or older") can buy a plan; None for visitors.
             "can_purchase": _can_purchase_display(authorization) if user_id else None,
-            "professional_trial": billing.trial_preview(user_id), "workspace": _workspace_summary(user_id)}
+            "professional_trial": billing.trial_preview(user_id), "workspace": _workspace_summary(user_id),
+            "founding": billing.founding_offer(), "notify": _interest_display(user_id)}
+
+
+def _aware_utc(values: dict) -> dict:
+    """Plan and trial times are stored as naive UTC; send them with their offset (ISO 8601 "+00:00") so browsers
+    don't read them as local time (docs/INSPECTION.md m17)."""
+    return {k: (v.replace(tzinfo=timezone.utc) if isinstance(v, datetime) and v.tzinfo is None else v)
+            for k, v in values.items()}
+
+
+def _interest_display(user_id: str | None) -> dict | None:
+    """The account's "Notify me when paid plans open" choice ({'plan': ...}) or None."""
+    try:
+        return plans.interest_for(user_id)
+    except psycopg2.Error as e:  # never break the plan call over this
+        logger.error("Plan interest unavailable: %s", type(e).__name__)
+        return None
+
+
+class InterestRequest(BaseModel):
+    plan: Literal["pro", "professional"] = "pro"
+
+
+@app.post("/me/plan-interest")
+def note_plan_interest(http: Request, request: InterestRequest | None = None,
+                       authorization: str | None = Header(default=None)):
+    """"Notify me when paid plans open": a flag and the plan of interest on the account (no email is asked for;
+    the account's own sign-in email is used). Adults only, like buying a plan."""
+    _rate_limit(http, "billing")
+    _check_write_origin(http)
+    user_id = _user_id(authorization)
+    if not _is_adult(authorization):
+        raise HTTPException(status_code=403, detail={"message": MINOR_PURCHASE_MESSAGE, "minor": True})
+    return {"notify": plans.note_interest(user_id, (request or InterestRequest()).plan)}
+
+
+@app.delete("/me/plan-interest")
+def forget_plan_interest(http: Request, authorization: str | None = Header(default=None)):
+    _rate_limit(http, "billing")
+    _check_write_origin(http)
+    plans.forget_interest(_user_id(authorization))
+    return {"notify": None}
 
 
 MINOR_PURCHASE_MESSAGE = ("Paid plans can only be bought by an adult. Ask a parent or guardian to sign up with their "
@@ -1152,7 +1201,7 @@ def _can_purchase_display(authorization: str | None) -> bool:
 
 class CheckoutRequest(BaseModel):
     plan: Literal["pro", "professional"] = "pro"
-    interval: Literal["month", "year"] = "month"
+    interval: Literal["month", "year", "season"] = "month"  # season: the families' one-time season pass
 
 
 class PortalRequest(BaseModel):
@@ -1312,20 +1361,27 @@ def my_fit(unitid: int, authorization: str | None = Header(default=None)):
 
 
 class SchoolListRequest(BaseModel):
-    """A student profile for the reach / match / safety list. Every field is optional."""
-    gpa: float | None = Field(default=None, ge=0, le=5)  # accepted, not used to place schools (no federal GPA data)
+    """A student profile for the reach / match / likely list (docs/counseling/LIST_METHOD.md). All optional."""
+    gpa: float | None = Field(default=None, ge=0, le=5)  # unweighted 0-4; above 4 is read as weighted
     sat: int | None = Field(default=None, ge=400, le=1600)
     act: int | None = Field(default=None, ge=1, le=36)
     intended_major: str | None = Field(default=None, max_length=100)
     home_zip: str | None = Field(default=None, pattern=r"^\d{5}$")
-    home_state: str | None = Field(default=None, pattern=r"^[A-Za-z]{2}$")
+    home_state: str | None = Field(default=None, pattern=r"^([A-Za-z]{2}|INTL|intl)$")  # INTL = outside the U.S.
     states: list[Annotated[str, Field(pattern=r"^[A-Za-z]{2}$")]] = Field(default=[], max_length=15)
+    state_mode: Literal["only", "prefer"] = "only"
     max_distance_miles: int | None = Field(default=None, ge=1, le=3000)
-    budget: int | None = Field(default=None, ge=0, le=1_000_000)  # yearly net price the family can pay
+    budget: int | None = Field(default=None, ge=0, le=1_000_000)  # yearly amount the family can pay, all costs
     family_income: int | None = Field(default=None, ge=0, le=10_000_000)
+    income_bracket: Literal["0_30k", "30_48k", "48_75k", "75_110k", "110_150k", "150_200k", "200k_plus",
+                            "full_pay"] | None = None
+    full_pay: bool = False
     ownership: Literal["any", "public", "private", "private_nonprofit"] = "any"
-    size: Literal["any", "small", "medium", "large"] = "any"
-    test_optional: bool = False  # only schools that don't require SAT/ACT scores
+    size: Literal["any", "small", "medium", "large"] = "any"   # a preference (fit), not a filter
+    setting: Literal["any", "city", "suburb", "town", "rural"] = "any"
+    rigor: Literal["most", "very", "rigorous", "standard"] | None = None
+    test_optional: bool = False  # the student won't send scores: scores aren't used, test-required schools left out
+    ed_willing: bool = False
     per_category: int | None = Field(default=None, ge=1, le=plans.PRO_LIST_PER_CATEGORY_MAX)  # Pro only
 
 
@@ -1334,7 +1390,7 @@ def my_school_list(request: SchoolListRequest, http: Request, authorization: str
     """Reach / match / safety schools for a student profile, from data only (no AI, no daily question used).
 
     Free: plans.FREE_LIST_PER_CATEGORY schools per group; Pro: per_category (default
-    plans.PRO_LIST_PER_CATEGORY). The rules are in backend/school_list.py and docs/SCHOOL_LISTS.md.
+    plans.PRO_LIST_PER_CATEGORY). The rules are in backend/school_list.py and docs/counseling/LIST_METHOD.md.
     """
     _rate_limit(http, "lists")
     user_id = _user_id(authorization)
@@ -1346,14 +1402,20 @@ def my_school_list(request: SchoolListRequest, http: Request, authorization: str
     profile["intended_major"] = (profile["intended_major"] or "").strip() or None
     # The inputs (scores, ZIP, income, budget, major) are used for this response only: they are not stored,
     # not logged (also not on errors, which log the error type only) and not part of any rate-limit key.
+    # Free plans see the first schools of the same balanced list Pro sees; Pro can reveal more per group.
     try:
-        result = school_list.build_school_list(profile, per_category)
+        if pro:
+            result = school_list.build_school_list(
+                profile, per_category, more=max(0, plans.PRO_LIST_PER_CATEGORY_MAX - per_category))
+        else:
+            result = school_list.limit_list(school_list.build_school_list(profile, plans.PRO_LIST_PER_CATEGORY),
+                                            per_category)
     except school_list.ListError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         logger.error("School list failed: %s", type(e).__name__)
         raise HTTPException(status_code=500, detail="Couldn't build the list right now. Please try again.")
-    more = any(result["available"][c] > per_category for c in school_list.CATEGORIES)
+    more = any(result.get("hidden", {}).get(c) for c in school_list.CATEGORIES)
     shown = [s for c in school_list.CATEGORIES for s in result[c]]
     try:
         health = list_health.check(shown, profile)
@@ -1449,8 +1511,9 @@ def report_page(token: str, http: Request):
     found = family_report.find(token) if re.fullmatch(family_report.TOKEN_PATTERN, token) else None
     if not found:
         body = (f'<div class="report-head"><h1 class="title-1">Report not available</h1>'
-                f'<p class="lead">{html.escape(REPORT_GONE)}</p><p><a class="btn btn-primary" href="/lists">'
-                'Build your own list</a></p></div>')
+                f'<p class="lead">{html.escape(REPORT_GONE)}</p><p class="report-gone-actions">'
+                '<a class="btn btn-primary" href="/lists">Build your own list</a> '
+                '<a class="btn btn-secondary" href="/">Try CollegeCopilot free</a></p></div>')
         return HTMLResponse(_page_html("report.html").replace("<!--report-->", body), status_code=404,
                             headers=headers)
     data = family_report.build(found["payload"])
@@ -1527,7 +1590,14 @@ def _student(user_id: str, student_id: str) -> dict:
 def workspace_access(http: Request, authorization: str | None = Header(default=None)):
     """Whether the workspace is open to this user, and their trial state (works on every plan)."""
     _rate_limit(http, "workspace", scale=4)
-    return workspace.access(_user_id(authorization))
+    return _workspace_times(workspace.access(_user_id(authorization)))
+
+
+def _workspace_times(found: dict) -> dict:
+    """Trial times with their UTC offset (stored as naive UTC), like the plan times (m17)."""
+    if found.get("trial"):
+        found = {**found, "trial": _aware_utc(found["trial"])}
+    return found
 
 
 @app.post("/me/workspace/trial")
@@ -1540,7 +1610,7 @@ def workspace_trial(http: Request, authorization: str | None = Header(default=No
         raise HTTPException(status_code=403, detail={"message": "The student workspace is for adults (18 or older) "
                                                                  "who advise students.", "field": None})
     try:
-        return workspace.start_trial(user_id)
+        return _workspace_times(workspace.start_trial(user_id))
     except workspace.WorkspaceError as e:
         _workspace_error(e)
 
@@ -1932,6 +2002,13 @@ def consultants_page(http: Request):
     return HTMLResponse(help_page.fill_numbers(response.body.decode("utf-8")))
 
 
+@app.get("/for-families")
+def families_page(http: Request):
+    """Marketing page for students and parents: cost at your income, compare, lists, deadlines, warnings."""
+    response = _page("for-families.html", http, "/for-families")
+    return HTMLResponse(help_page.fill_numbers(response.body.decode("utf-8")))
+
+
 @app.get("/workspace")
 def workspace_page():
     return _page("workspace.html")
@@ -1955,7 +2032,8 @@ def privacy_page(http: Request):
 @app.api_route("/", methods=["GET", "HEAD"])
 def home(http: Request):
     """Landing page; it forwards signed-in visitors to /chat in the browser."""
-    return _page("landing.html", http, "/", school_seo.site_json_ld(_base_url(http), os.getenv("SUPPORT_EMAIL")))
+    response = _page("landing.html", http, "/", school_seo.site_json_ld(_base_url(http), os.getenv("SUPPORT_EMAIL")))
+    return HTMLResponse(help_page.fill_numbers(response.body.decode("utf-8")))
 
 
 @app.get("/chat")
@@ -1989,7 +2067,8 @@ def robots(http: Request):
     return ROBOTS_TXT.format(base=_base_url(http))
 
 
-SITEMAP_PAGES = ["/", "/chat", "/compare", "/lists", "/pricing", "/for-consultants", "/help", "/privacy", "/terms"]
+SITEMAP_PAGES = ["/", "/chat", "/compare", "/lists", "/pricing", "/for-families", "/for-consultants", "/help",
+                 "/privacy", "/terms"]
 SITEMAP_SCHOOLS_PER_FILE = 45000  # under the 50,000-URL limit
 SITEMAP_HEADERS = {"Cache-Control": "public, max-age=86400"}
 SITEMAP_NS = "http://www.sitemaps.org/schemas/sitemap/0.9"
@@ -2082,4 +2161,8 @@ def site_stats():
         "(SELECT count(*) FROM school_deadlines) AS deadlines, "
         "(SELECT count(DISTINCT unitid) FROM school_deadlines) AS deadline_schools"
     )[0]
+    try:  # colleges with a checked Common Data Set; left out where that table isn't loaded
+        counts["cds_colleges"] = execute_sql("SELECT count(DISTINCT school_id) AS n FROM cds_admissions")[0]["n"]
+    except Exception:  # noqa: BLE001
+        pass
     return counts

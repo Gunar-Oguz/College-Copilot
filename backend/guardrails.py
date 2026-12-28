@@ -9,6 +9,7 @@ adds notes when a "ranking" was asked for, or when fewer results came back than 
 import re
 
 from database import DB_ERRORS, database_token, execute_sql
+from majors import all_cips, cip_sql, majors_in_question
 from presentation import column_meta
 from school_lookup import resolve_school
 
@@ -161,6 +162,38 @@ GRADUATES_HINT = (
     "ORDER BY degrees_awarded DESC. Do not use "
     "programs (it has no counts) and do not submit cannot_answer."
 )
+# A question that names a major gets its CIP families from the shared map (majors.py). Inspection 2026-12-27:
+# "neuroscience under 30k" ignored the major and ranked by our score; UW-Madison computer science was called "not
+# reported" because the planner only tried 11.07 while the school reports it under 11.01.
+MAJOR_HINT = (
+    "This question names a major: {label}. Its 4-digit CIP families are {primary}{related}. Wherever the other "
+    "rules send you (programs for which schools offer it, how many programs, program years, earnings and debt, "
+    "keeping its own years; program_awards only for how many degrees or graduates; pseo_earnings with field_level "
+    "'4'; cip_occupations.cip4_code {cip4}), filter "
+    "{condition}: colleges report the same major under different codes, so always use every primary code. For a "
+    "named school whose primary codes give no row or only empty values, run the query again with the related codes "
+    "before saying it is not reported (select program_name so the answer shows which program it is). "
+    "Only for a list or ranking of schools to study this major (\"best colleges for {low}\", \"{low} under $30k\", "
+    "\"where should I study {low}\") with no earnings, debt or count asked: keep only "
+    "schools that award the bachelor's degree in it by joining (SELECT school_id, SUM(awards_latest) AS "
+    "degrees_awarded, MAX(award_year) AS award_year FROM program_awards WHERE {condition} AND credential_level = 3 "
+    "GROUP BY school_id HAVING SUM(awards_latest) > 0) m ON m.school_id = schools.id, select m.degrees_awarded plus "
+    "schools.admission_rate, schools.cost_avg_net_price and schools.completion_rate, and unless the question names "
+    "another measure ORDER BY m.degrees_awarded DESC (largest {low} programs first). Never ORDER BY copilot_score "
+    "and never select it for a major question."
+)
+# Special-focus religious institutions (seminaries, yeshivas) are left out of general lists unless asked for.
+FAITH_ASKED_RE = re.compile(r"relig|faith|christian|catholic|jewish|judaism|torah|yeshiv|rabbinic|seminar|theolog"
+                            r"|bible|biblical|ministry|divinity|church|baptist|lutheran|methodist|islamic|muslim",
+                            re.IGNORECASE)
+COUNT_RE = re.compile(r"\bhow many\b|\bnumber of\b|\bcount\b|\bin total\b", re.IGNORECASE)
+FAITH_NAME_RE = (r"(yeshiv|rabbinical|talmud|seminary|theological|bible college|kollel|mesivta|beth medrash"
+                 r"|beis medrash)")
+FAITH_NOTE = ("Left out {n} religious seminar{ies} or yeshiva{s} (special-focus faith institutions), since you "
+              "asked about colleges in general.")
+FOR_PROFIT_NOTE = "For-profit college{s} in these results: {names}."
+INCOME_110K_NOTE = ("Federal data groups all family incomes over $110,000 together, so this is the net price for "
+                    "that whole group.")
 CLOSED_NOTE = "Left out {n} school{s} listed as closed by Federal Student Aid."
 CLOSED_SCHOOL_NOTE = "Federal Student Aid lists {name} as closed{when}. These numbers are from before the closure."
 CLOSED_WORDS_RE = re.compile(r"\b(?:closed|closing|closure|closures|shut\s+down)\b", re.IGNORECASE)
@@ -266,6 +299,7 @@ def question_hints(question: str) -> str:
         hints.append(STATE_AID_HINT)
     if GRADUATES_RE.search(question) and not re.search(r"\b(?:earn\w*|salar\w*|paid|pay|income)\b", question, re.I):
         hints.append(GRADUATES_HINT)
+    hints += [major_hint(m) for m in majors_in_question(question)]
     if AGGREGATE_RE.search(question):
         return "\n".join(hints)
     if UNIVERSITY_RE.search(question) and SCHOOLS_MEASURE_RE.search(question):
@@ -273,6 +307,16 @@ def question_hints(question: str) -> str:
     elif COLLEGES_RE.search(question):
         hints.append(COLLEGES_HINT)
     return "\n".join(hints)
+
+
+def major_hint(major: dict) -> str:
+    """Planner instructions for one major named in a question (codes from majors.MAJOR_CIPS)."""
+    related = [c for c in all_cips(major) if c not in major["primary"]]
+    exact = [c for c in major["primary"] if not c.endswith(".*")]
+    return MAJOR_HINT.format(
+        label=major["label"], low=major["label"].lower(), primary=", ".join(major["primary"]).replace("14.*", "14.xx"),
+        related=f" (related: {', '.join(related)})" if related else "", condition=cip_sql(major["primary"]),
+        cip4=f"IN ({', '.join(repr(c) for c in exact)})" if exact else "LIKE '14.%'")
 
 
 def shape_hints(question: str) -> str:
@@ -388,6 +432,24 @@ def _non_degree_ids(ids: list[int]) -> set[int]:
     return {r["id"] for r in rows}
 
 
+def _faith_ids(ids: list[int]) -> set[int]:
+    """Special-focus faith institutions (Carnegie 24) and seminaries/yeshivas Carnegie doesn't classify."""
+    if not ids:
+        return set()
+    rows = execute_sql(
+        "SELECT id FROM schools WHERE id = ANY(%s) AND year = (SELECT max(year) FROM schools) AND (carnegie_class = 24 "
+        f"OR ((carnegie_class IS NULL OR carnegie_class < 1) AND name ~* '{FAITH_NAME_RE}'))", (ids,))
+    return {r["id"] for r in rows}
+
+
+def _for_profit(ids: list[int]) -> dict[int, str]:
+    if not ids:
+        return {}
+    rows = execute_sql("SELECT id, name FROM schools WHERE id = ANY(%s) AND ownership = 3 "
+                       "AND year = (SELECT max(year) FROM schools)", (ids,))
+    return {r["id"]: r["name"] for r in rows}
+
+
 def _closed(ids: list[int]) -> dict[int, dict]:
     try:
         import federal_oversight
@@ -407,6 +469,20 @@ def check_answer(question: str, rows: list[dict], sql: str) -> tuple[list[dict],
             rows = [r for r in rows if r.get("id") not in drop or r.get("role") == "reference"]
             notes.append(NON_DEGREE_NOTE.format(n=len(drop), s="" if len(drop) == 1 else "s"))
 
+    # Seminaries and yeshivas are left out of general lists (inspection: a yeshiva among "colleges near Chicago").
+    # ("Average net price" is a measure, not an aggregate, so only counts keep them.)
+    if len(rows) > 1 and school_ids and not FAITH_ASKED_RE.search(question) and not COUNT_RE.search(question):
+        try:
+            drop = _faith_ids(school_ids)
+        except DB_ERRORS:
+            drop = set()
+        drop -= set(schools_named_in(question)) if drop else set()
+        if drop:
+            rows = [r for r in rows if r.get("id") not in drop or r.get("role") == "reference"]
+            many = len(drop) != 1
+            notes.append(FAITH_NOTE.format(n=len(drop), ies="ies" if many else "y", s="s" if many else ""))
+            school_ids = [i for i in school_ids if i not in drop]
+
     # Schools Federal Student Aid lists as closed are left out of lists and rankings (a named school stays).
     # A closure question keeps closed schools in a list, but a single named closed school still gets the note.
     closure_question = bool(CLOSED_WORDS_RE.search(question))
@@ -425,6 +501,21 @@ def check_answer(question: str, rows: list[dict], sql: str) -> tuple[list[dict],
                 name=name, when=f" on {when:%B} {when.day}, {when.year}" if hasattr(when, "year") else "")
             # "Has X closed?" shows no numbers, so the second sentence would describe nothing.
             notes.append(note.split(" These numbers")[0] if closure_question else note)
+
+    # For-profit colleges are labeled when they appear among others (inspection: a for-profit topped nursing earnings).
+    if len(rows) > 1 and school_ids and not re.search(r"for[- ]profit|proprietary", question, re.IGNORECASE):
+        try:
+            for_profit = _for_profit(school_ids)
+        except DB_ERRORS:
+            for_profit = {}
+        shown = [for_profit[r["id"]] for r in rows if r.get("id") in for_profit]
+        if shown:
+            names = list(dict.fromkeys(shown))
+            more = f" and {len(names) - 5} more" if len(names) > 5 else ""
+            notes.append(FOR_PROFIT_NOTE.format(s="" if len(names) == 1 else "s", names=", ".join(names[:5]) + more))
+
+    if rows and any("cost_net_price_income_110k_plus" in r for r in rows[:1]):
+        notes.append(INCOME_110K_NOTE)
 
     requested = requested_count(question)
     if requested and 0 < len(rows) < requested:

@@ -187,7 +187,7 @@ def test_answer_does_not_take_numbers_from_the_sql(monkeypatch):
     response, client = ask(monkeypatch, "UCLA is in the top 10, with a 92.6% graduation rate.")
     assert client.calls == 2  # rejected, retried, then the plain fallback
     # The plain fallback gives the school's own numbers from the data (never the SQL's "top 10").
-    assert response.response.startswith("University of California-Los Angeles: acceptance rate 9.0%;")
+    assert response.response.startswith("At University of California-Los Angeles, the graduation rate is 92.6%.")
     assert "10" not in response.response
 
 
@@ -206,7 +206,8 @@ def test_data_years_name_each_source_and_year(monkeypatch):
         {"table_name": "school_deadlines", "source": "Common App", "data_year": "Fall 2027 entry"},
     ])
     texts = [d["text"] for d in school_profile.data_years(deadlines=True)]
-    assert texts[0] == "College Scorecard 2024-25 (graduation, retention, acceptance, earnings, net price)"
+    assert texts[0] == ("College Scorecard 2024-25 (acceptance, retention, net price; graduation and earnings follow "
+                        "students who started earlier)")
     assert "IPEDS 2023-24 (tuition, room and board, students, student-faculty ratio)" in texts
     assert "Clery Act 2024 (campus safety)" in texts
     assert any(t.startswith("Application deadlines Fall 2027 entry") for t in texts)

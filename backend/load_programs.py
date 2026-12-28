@@ -83,7 +83,11 @@ def _nested(data: dict | None, *keys):
 
 
 def programs_response_key(api_year: int) -> str | None:
-    """API key for nested program arrays. FOS data for 2023+ uses latest only for 2024."""
+    """API key for nested program arrays. FOS data for 2023+ uses latest only for 2024.
+
+    Checked against the October 15 2026 release (Dec 2026): the API's 2023 view has the same debt values as
+    "latest" and no earnings, so 2023-24 is left empty instead of repeating the 2024-25 numbers.
+    """
     if api_year == LAST_YEAR:
         return "latest.programs.cip_4_digit"
     if api_year >= 2023:

@@ -146,7 +146,7 @@ def test_middle_50_and_ratio_wording_are_allowed():
 def test_code_summary_writes_school_years_readably():
     row = {"tuition_fees_2020_21": 18450, "tuition_fees_2022_23": 19835}
     text = answering.fallback_summary([row])
-    assert text.startswith("In the data: tuition fees 2020-21 $18,450") and "2022-23" in text
+    assert text.startswith("The tuition and fees, 2020-21 is $18,450.") and "2022-23 $19,835" in text
 
 
 # ---------- 3. Dates compared in U.S. Eastern time ----------
@@ -206,8 +206,8 @@ def test_teens_get_guardian_text_instead_of_upgrade_buttons():
     auth = (FRONTEND / "static" / "auth.js").read_text()
     assert 'const GUARDIAN_TEXT = "Ask a parent or guardian";' in auth
     assert "plan.can_purchase === false && !isPro()" in auth  # the server's teen flag decides
-    assert "upgrade.hidden = isPro() || isMinorAccount();" in auth
-    assert "if (cta) cta.hidden = soon || minor;" in auth
+    assert "upgrade.hidden = !session || isPro() || isMinorAccount();" in auth
+    assert "if (cta) cta.hidden = minor;" in auth  # payments off: the dialog offers "Notify me" instead
     assert "new MutationObserver" in auth  # answers and limit messages drawn later are covered too
     for selector in ("#upgrade-btn", ".upgrade-cta:not([data-auth])", '.locked-feature a[href="/pricing"]',
                      'button[data-action="upgrade"]'):

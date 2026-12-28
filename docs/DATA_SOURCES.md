@@ -48,16 +48,19 @@ Production keeps every year of `schools` and the latest 4 years of `programs`
 | `area_wages` | [BLS Occupational Employment and Wage Statistics (metro areas)](https://www.bls.gov/oes/tables.htm) | May 2025 | 5,141 | 4,838 |
 | `occupations` | [BLS Occupational Employment and Wage Statistics and Employment Projections; O*NET 31.0](https://www.bls.gov/oes/tables.htm) | May 2025 wages; 2025-35 projections | 831 | 0 |
 | `campus_crime` | [Campus Safety and Security (Clery Act), U.S. Department of Education](https://ope.ed.gov/campussafety/) | Calendar year 2024 | 5,585 | 5,561 |
-| `closed_schools` | [Closed School Search File, Federal Student Aid (FSA Partner Connect)](https://fsapartners.ed.gov/additional-resources/reports/weekly-closed-school-search-file) | cumulative, report date 2026-12-20 | 23,128 | 73 |
-| `copilot_scores` | [CollegeCopilot Score (computed from College Scorecard and IPEDS)](https://github.com/Gunar-Oguz/College-Copilot/blob/main/backend/compute_scores.py) | 2024-25 | 3,081 | 3,081 |
-| `school_deadlines` | [Common App 2026-27 deadline grid and official admissions pages](https://content.commonapp.org/Files/ReqGrid.pdf) | Fall 2027 entry | 213 | 0 |
-| `accreditation` | [DAPIP, U.S. Department of Education](https://ope.ed.gov/dapip/) | as of Oct 2026 | 6,116 | 5,331 |
-| `program_accreditation` | [DAPIP, U.S. Department of Education](https://ope.ed.gov/dapip/) | as of Oct 2026 | 11,042 | 2,604 |
+| `closed_schools` | [Closed School Search File, Federal Student Aid (FSA Partner Connect)](https://fsapartners.ed.gov/additional-resources/reports/weekly-closed-school-search-file) | cumulative, report date 2026-12-27 | 23,131 | 73 |
+| `program_awards` | [College Scorecard field of study data (IPEDS Completions award counts), U.S. Department of Education](https://collegescorecard.ed.gov/data/) | award years 2022-23 and 2023-24 (October 2026 release) | 205,407 | 5,704 |
+| `copilot_scores` | [CollegeCopilot Score (computed from College Scorecard and IPEDS)](https://github.com/Gunar-Oguz/College-Copilot/blob/main/backend/compute_scores.py) | 2024-25 | 3,089 | 3,089 |
+| `school_deadlines` | [Colleges' official admissions pages (.edu), checked Dec 2026; earlier rows from the Common App 2026-27 grid and admissions pages](https://github.com/Gunar-Oguz/College-Copilot/blob/main/docs/data/DEADLINES_AND_STATE_AID.md) | Fall 2027 entry | 784 | 0 |
+| `cds_admissions` | [Common Data Set, published by each college (institutional research office)](https://commondataset.org/) | 2023-24 to 2026-27 (each school's latest) | 167 | 167 |
+| `cds_aid` | [Common Data Set, published by each college (institutional research office)](https://commondataset.org/) | 2023-24 to 2026-27 (each school's latest) | 150 | 150 |
+| `accreditation` | [DAPIP, U.S. Department of Education](https://ope.ed.gov/dapip/) | as of Dec 2026 | 6,070 | 5,298 |
+| `program_accreditation` | [DAPIP, U.S. Department of Education](https://ope.ed.gov/dapip/) | as of Dec 2026 | 11,072 | 2,608 |
 | `irs_990` | [Data from ProPublica Nonprofit Explorer (IRS Form 990)](https://projects.propublica.org/nonprofits/api) | mostly tax year 2023 (latest filing per school) | 1,562 | 1,521 |
 | `athletics` | [Equity in Athletics Data Analysis (EADA), U.S. Department of Education](https://ope.ed.gov/athletics/) | 2024-25 | 2,037 | 2,033 |
 | `athletics_sports` | [Equity in Athletics Data Analysis (EADA), U.S. Department of Education](https://ope.ed.gov/athletics/) | 2024-25 | 18,045 | 2,033 |
-| `financial_responsibility_scores` | [Financial Responsibility Composite Scores, Federal Student Aid](https://studentaid.gov/data-center/school/composite-scores) | award year 2022-23 (fiscal years ending 7/2022-6/2023), with 2021-22 and 2020-21 | 3,851 | 3,633 |
-| `heightened_cash_monitoring` | [Heightened Cash Monitoring list, Federal Student Aid](https://studentaid.gov/data-center/school/hcm) | as of 2026-09-01 (published quarterly) | 502 | 495 |
+| `financial_responsibility_scores` | [Financial Responsibility Composite Scores, Federal Student Aid](https://studentaid.gov/data-center/school/composite-scores) | award year 2022-23 (fiscal years ending 7/2022-6/2023), with 2021-22 and 2020-21 | 3,846 | 3,633 |
+| `heightened_cash_monitoring` | [Heightened Cash Monitoring list, Federal Student Aid](https://studentaid.gov/data-center/school/hcm) | as of 2026-09-01 (published quarterly) | 500 | 495 |
 | `ipeds_admissions` | [IPEDS, National Center for Education Statistics](https://nces.ed.gov/ipeds/datacenter/DataFiles.aspx) | 2023-24 | 1,972 | 1,928 |
 | `ipeds_costs` | [IPEDS, National Center for Education Statistics](https://nces.ed.gov/ipeds/datacenter/DataFiles.aspx) | 2023-24 | 3,759 | 3,651 |
 | `ipeds_enrollment` | [IPEDS, National Center for Education Statistics](https://nces.ed.gov/ipeds/datacenter/DataFiles.aspx) | 2023-24 | 5,914 | 5,678 |
@@ -66,13 +69,15 @@ Production keeps every year of `schools` and the latest 4 years of `programs`
 | `ipeds_outcomes` | [IPEDS, National Center for Education Statistics](https://nces.ed.gov/ipeds/datacenter/DataFiles.aspx) | 2023-24 | 5,434 | 5,214 |
 | `ipeds_profile` | [IPEDS, National Center for Education Statistics](https://nces.ed.gov/ipeds/datacenter/DataFiles.aspx) | 2023-24 | 6,072 | 5,730 |
 | `cip_occupations` | [NCES CIP 2020 to SOC 2018 Crosswalk](https://nces.ed.gov/ipeds/cipcode/resources.aspx?y=56) | CIP 2020 / SOC 2018 | 5,903 | 0 |
-| `research_spending` | [NSF NCSES Higher Education Research and Development (HERD) Survey](https://ncses.nsf.gov/surveys/higher-education-research-development) | FY2024 | 671 | 659 |
+| `research_spending` | [NSF NCSES Higher Education Research and Development (HERD) Survey](https://ncses.nsf.gov/surveys/higher-education-research-development) | FY2025 | 684 | 675 |
 | `cohort_default_rates` | [Official Cohort Default Rates, Federal Student Aid](https://fsapartners.ed.gov/knowledge-center/topics/default-management/official-cohort-default-rates-schools) | FY2023 (with FY2022, FY2021) | 5,091 | 5,007 |
+| `state_aid_programs` | [Official state higher education / student aid agency websites](https://github.com/Gunar-Oguz/College-Copilot/blob/main/docs/data/DEADLINES_AND_STATE_AID.md) | 2026-27 where published (see award_year) | 23 | 0 |
 | `mobility` | [Opportunity Insights](https://opportunityinsights.org/data/) | 1980-82 birth cohorts | 2,287 | 2,235 |
 | `mobility_admissions_by_income` | [Opportunity Insights](https://opportunityinsights.org/data/) | 2010-2015 entering classes | 2,002 | 142 |
-| `pseo_earnings` | [Post-Secondary Employment Outcomes (PSEO), U.S. Census Bureau](https://lehd.ces.census.gov/data/pseo_experimental.html) | R2026Q2 release: graduates of 2001-2021, earnings in 2023 dollars | 60,266 | 1,027 |
+| `pseo_earnings` | [Post-Secondary Employment Outcomes (PSEO), U.S. Census Bureau](https://lehd.ces.census.gov/data/pseo_experimental.html) | R2026Q2 release: graduates of 2001-2021, earnings in 2023 dollars | 60,266 | 1,038 |
 | `area_demographics` | [U.S. Census Bureau, American Community Survey 2020-2024 5-year estimates](https://www.census.gov/programs-surveys/acs/data/summary-file.html) | 2020-2024 | 6,100 | 6,100 |
 | `gi_bill` | [VA GI Bill Comparison Tool](https://www.va.gov/education/gi-bill-comparison-tool/) | CY 2025 counts and payments; flags as of Oct 2026 | 7,949 | 5,165 |
+| `regional_tuition` | [WICHE (WUE), MHEC (MSEP), Minnesota Office of Higher Education (reciprocity)](https://www.wiche.edu/tuition-savings/wue/wue-list-of-schools/) | 2026-27 | 283 | 268 |
 
 ## `school_designations`
 
@@ -173,9 +178,9 @@ Loaded 2026-10-20.
 
 ## `closed_schools`
 
-Federal Student Aid cumulative list of closed school locations (OPEID level) with closure dates, report of 2026-12-20. A main-campus closure has is_main_campus = true; branch closures do not mean the institution closed. school_id is set only for an exact OPEID match to an IPEDS campus.
+Federal Student Aid cumulative list of closed school locations (OPEID level) with closure dates, report of 2026-12-27. A main-campus closure has is_main_campus = true; branch closures do not mean the institution closed. school_id is set only for an exact OPEID match to an IPEDS campus. still_listed_in_schools = true marks closed locations still listed in the schools table.
 
-Loaded 2026-12-26.
+Loaded 2026-12-27.
 
 | Column | Type | Description |
 |---|---|---|
@@ -190,12 +195,31 @@ Loaded 2026-12-26.
 | `state` | text | Two-letter state (blank for foreign schools) |
 | `zip` | text | ZIP code |
 | `country` | text | Country for foreign schools; NULL for U.S. schools |
+| `still_listed_in_schools` | boolean | True when school_id is in the latest year of the schools table: FSA lists the location as closed but the school directory (College Scorecard) still lists it, so search, lists and scores should flag or hide it. NULL when the schools table was not loaded |
+
+## `program_awards`
+
+Degrees and certificates awarded per college, field of study (4-digit CIP) and credential level, for ALL students, from IPEDS Completions via College Scorecard. One row per (school_id, cip_code, credential_level). Use for 'most graduates / degrees awarded in <major>' questions.
+
+Loaded 2026-12-27.
+
+| Column | Type | Description |
+|---|---|---|
+| `school_id` | integer | IPEDS UNITID, joins to schools.id |
+| `cip_code` | text | 4-digit CIP family 'NN.NN', same codes as programs.cip_code (e.g. '11.07' computer science) |
+| `program_name` | text | Field of study name (CIP title) |
+| `credential_level` | integer | 1 undergraduate certificate, 2 associate, 3 bachelor's, 4 post-bacc certificate, 5 master's, 6 doctoral, 7 first professional, 8 graduate certificate |
+| `credential_name` | text | Credential level in words, e.g. Bachelor's |
+| `awards_latest` | integer | Degrees or certificates awarded to all students in award year 2023-24 (IPEDS Completions); use this for 'most graduates' questions |
+| `awards_prior` | integer | Degrees or certificates awarded to all students in award year 2022-23 |
+| `award_year` | text | Award year of awards_latest ('2023-24') |
+| `prior_award_year` | text | Award year of awards_prior ('2022-23') |
 
 ## `copilot_scores`
 
 CollegeCopilot Score: our composite ranking of degree-granting colleges. Use it for 'top ranked' / 'best' questions. Also stored as schools.copilot_score (latest year).
 
-Loaded 2026-10-20.
+Loaded 2026-12-27.
 
 | Column | Type | Description |
 |---|---|---|
@@ -213,24 +237,134 @@ Loaded 2026-10-20.
 
 ## `school_deadlines`
 
-Application deadlines for about 115 colleges (Ivy League, flagships, largest schools), Fall 2027 cycle. Several rows per school, one per deadline type.
+Application deadlines for 410 colleges, Fall 2027 cycle, from the colleges' own admissions pages (checked Dec 2026) plus earlier researched rows. Several rows per school, one per deadline type.
 
-Loaded 2026-10-20.
+Loaded 2026-12-26.
 
 | Column | Type | Description |
 |---|---|---|
 | `unitid` | integer | IPEDS UNITID, joins to schools.id |
 | `deadline_type` | text | early_decision, early_decision_2, early_action, restrictive_early_action, regular, rolling or priority |
 | `deadline_date` | date | Application deadline for the cycle; NULL for rolling admission with no date |
-| `notes` | text | Details, e.g. 'Early Action II' or 'UC application' |
-| `source_url` | text | Official page or Common App grid where the date was confirmed |
+| `notes` | text | Details, e.g. 'Early Action II', the sentence quoted from the page, or 'UC application' |
+| `source_url` | text | Official admissions page (or, for older rows, the Common App grid) where the date was confirmed |
 | `cycle` | text | Entry term the deadline is for, e.g. 'Fall 2027' |
+| `application_fee` | integer | First-year application fee in US dollars when the same page states it; NULL = not reported |
+| `fee_waiver_note` | text | Fee waiver sentence quoted from the page when it states one; NULL = not reported |
+| `checked_on` | date | Date the official page was read; NULL for older rows |
+| `verification` | text | How the row was confirmed: 'official page; HTML parser and Claude agree' or earlier research |
+
+## `cds_admissions`
+
+Common Data Set admissions detail (sections C and D) for 167 of the 500 four-year colleges with the most applicants, from each college's own most recent CDS: applicants/admits by gender, waitlist, early decision/action, class rank, high school GPA, admission factors (C7) and transfers. One row per school; NULL = not reported or not confirmed by two methods. For other schools use ipeds_admissions.
+
+Loaded 2026-12-26.
+
+| Column | Type | Description |
+|---|---|---|
+| `school_id` | integer | IPEDS UNITID, joins to schools.id |
+| `cds_year` | text | Common Data Set year, e.g. '2025-26' (admissions numbers are for the fall that starts it, e.g. Fall 2025) |
+| `applicants_total` | integer | C1: first-time, first-year degree-seeking applicants (all genders) |
+| `applicants_men` | integer | C1: applicants who are men |
+| `applicants_women` | integer | C1: applicants who are women |
+| `admits_total` | integer | C1: first-time, first-year applicants admitted |
+| `admits_men` | integer | C1: admitted men |
+| `admits_women` | integer | C1: admitted women |
+| `enrolled_total` | integer | C1: admitted first-time, first-year students who enrolled (full- and part-time) |
+| `admit_rate` | numeric | admits_total / applicants_total as a decimal (0-1), like ipeds_admissions.admit_rate |
+| `waitlist_offered` | integer | C2: qualified applicants offered a place on the waiting list |
+| `waitlist_accepted` | integer | C2: applicants who accepted a place on the waiting list |
+| `waitlist_admitted` | integer | C2: wait-listed students admitted |
+| `ed_applicants` | integer | C21: early decision applications received (NULL if no ED plan or not reported) |
+| `ed_admits` | integer | C21: applicants admitted under early decision |
+| `ea_applicants` | integer | C22: early action applications received (optional item in the CDS) |
+| `ea_admits` | integer | C22: applicants admitted under early action |
+| `rank_top_tenth_pct` | numeric | C10: percent of first-years (who reported class rank) in the top tenth of their high school class, 0-100 |
+| `rank_top_quarter_pct` | numeric | C10: percent in the top quarter, 0-100 |
+| `rank_top_half_pct` | numeric | C10: percent in the top half, 0-100 |
+| `rank_bottom_half_pct` | numeric | C10: percent in the bottom half, 0-100 |
+| `rank_bottom_quarter_pct` | numeric | C10: percent in the bottom quarter, 0-100 |
+| `rank_submitted_pct` | numeric | C10: percent of first-years who submitted a class rank, 0-100 |
+| `gpa_average` | numeric | C12: average high school GPA of enrolled first-years who submitted a GPA (4.0 scale, may be weighted) |
+| `gpa_submitted_pct` | numeric | C12: percent of first-years who submitted a high school GPA, 0-100 |
+| `gpa_pct_4_0` | numeric | C11: percent of first-years with a GPA of exactly 4.0 (forms from 2025-26 on; earlier forms fold it into 3.75 and higher) |
+| `gpa_pct_375_399` | numeric | C11: percent with GPA 3.75-3.99 (forms from 2025-26 on) |
+| `gpa_pct_375_plus` | numeric | C11: percent with GPA 3.75 and higher. Older forms report it directly; for newer forms it is gpa_pct_4_0 + gpa_pct_375_399 |
+| `gpa_pct_350_374` | numeric | C11: percent with GPA 3.50-3.74 |
+| `gpa_pct_325_349` | numeric | C11: percent with GPA 3.25-3.49 |
+| `gpa_pct_300_324` | numeric | C11: percent with GPA 3.00-3.24 |
+| `gpa_pct_250_299` | numeric | C11: percent with GPA 2.50-2.99 |
+| `gpa_pct_200_249` | numeric | C11: percent with GPA 2.00-2.49 |
+| `gpa_pct_100_199` | numeric | C11: percent with GPA 1.00-1.99 |
+| `gpa_pct_below_100` | numeric | C11: percent with GPA below 1.0 |
+| `factor_rigor` | text | C7 rigor of secondary school record: 'very_important', 'important', 'considered' or 'not_considered'; NULL = not reported or not confirmed |
+| `factor_class_rank` | text | C7 class rank: 'very_important', 'important', 'considered' or 'not_considered'; NULL = not reported or not confirmed |
+| `factor_gpa` | text | C7 academic GPA: 'very_important', 'important', 'considered' or 'not_considered'; NULL = not reported or not confirmed |
+| `factor_test_scores` | text | C7 standardized test scores: 'very_important', 'important', 'considered' or 'not_considered'; NULL = not reported or not confirmed |
+| `factor_essay` | text | C7 application essay: 'very_important', 'important', 'considered' or 'not_considered'; NULL = not reported or not confirmed |
+| `factor_recommendations` | text | C7 recommendation(s): 'very_important', 'important', 'considered' or 'not_considered'; NULL = not reported or not confirmed |
+| `factor_interview` | text | C7 interview: 'very_important', 'important', 'considered' or 'not_considered'; NULL = not reported or not confirmed |
+| `factor_extracurricular` | text | C7 extracurricular activities: 'very_important', 'important', 'considered' or 'not_considered'; NULL = not reported or not confirmed |
+| `factor_talent` | text | C7 talent/ability: 'very_important', 'important', 'considered' or 'not_considered'; NULL = not reported or not confirmed |
+| `factor_character` | text | C7 character/personal qualities: 'very_important', 'important', 'considered' or 'not_considered'; NULL = not reported or not confirmed |
+| `factor_first_generation` | text | C7 first-generation status: 'very_important', 'important', 'considered' or 'not_considered'; NULL = not reported or not confirmed |
+| `factor_alumni_relation` | text | C7 alumni/ae relation (legacy): 'very_important', 'important', 'considered' or 'not_considered'; NULL = not reported or not confirmed |
+| `factor_geographical_residence` | text | C7 geographical residence: 'very_important', 'important', 'considered' or 'not_considered'; NULL = not reported or not confirmed |
+| `factor_state_residency` | text | C7 state residency: 'very_important', 'important', 'considered' or 'not_considered'; NULL = not reported or not confirmed |
+| `factor_religious_affiliation` | text | C7 religious affiliation/commitment: 'very_important', 'important', 'considered' or 'not_considered'; NULL = not reported or not confirmed |
+| `factor_volunteer_work` | text | C7 volunteer work: 'very_important', 'important', 'considered' or 'not_considered'; NULL = not reported or not confirmed |
+| `factor_work_experience` | text | C7 work experience: 'very_important', 'important', 'considered' or 'not_considered'; NULL = not reported or not confirmed |
+| `factor_applicant_interest` | text | C7 level of applicant's interest (demonstrated interest): 'very_important', 'important', 'considered' or 'not_considered'; NULL = not reported or not confirmed |
+| `transfer_applicants` | integer | D2: transfer applicants (degree-seeking) |
+| `transfer_admits` | integer | D2: transfer applicants admitted |
+| `transfer_enrolled` | integer | D2: admitted transfer students who enrolled |
+| `federal_check` | text | How the school's CDS admissions counts were checked against IPEDS: a matching year, or 'wider tolerance' (newest file only: admit rate within 8 points of fall 2024, applicants within 35% of fall 2023, plus a hand check of C1) |
+| `transfer_source_url` | text | The CDS file holding section D2 (transfers); differs from source_url when the college posts sections separately |
+| `source_url` | text | The college's own CDS file (.edu) holding the values: section C1 for cds_admissions, section H for cds_aid |
+| `source_page` | text | The college's web page that links to the CDS file |
+| `retrieved_on` | date | Date the CDS file was downloaded and read |
+
+## `cds_aid`
+
+Common Data Set financial aid detail (section H2/H2A) for the same colleges: percent of need met, average aid package, average need-based grant, merit (non-need) aid recipients and average award, for first-time full-time first-years (_ftfy) and all full-time undergraduates (_ft). One row per school. cds_year is the CDS edition; the H2 figures describe the aid cohort the school chose to report, usually the fall before it (e.g. Fall 2024 in a 2025-26 CDS), sometimes the same fall.
+
+Loaded 2026-12-26.
+
+| Column | Type | Description |
+|---|---|---|
+| `school_id` | integer | IPEDS UNITID, joins to schools.id |
+| `cds_year` | text | Common Data Set year, e.g. '2025-26' (admissions numbers are for the fall that starts it, e.g. Fall 2025) |
+| `degree_seeking_ftfy` | integer | H2 row A: degree-seeking first-time, full-time first-year students (the cohort the aid figures describe) |
+| `degree_seeking_ft` | integer | H2 row A: degree-seeking full-time undergraduates (including first-years) |
+| `with_need_ftfy` | integer | H2 row C: first-time, full-time first-years determined to have financial need |
+| `with_need_ft` | integer | H2 row C: full-time undergraduates determined to have financial need |
+| `need_aid_awarded_ftfy` | integer | H2 row D: first-years with need who were awarded any financial aid |
+| `need_aid_awarded_ft` | integer | H2 row D: full-time undergraduates with need awarded any financial aid |
+| `need_grant_awarded_ftfy` | integer | H2 row E: first-years awarded any need-based scholarship or grant |
+| `need_grant_awarded_ft` | integer | H2 row E: full-time undergraduates awarded any need-based scholarship or grant |
+| `need_fully_met_ftfy` | integer | H2 row H: first-years whose need was fully met |
+| `need_fully_met_ft` | integer | H2 row H: full-time undergraduates whose need was fully met |
+| `pct_need_met_ftfy` | numeric | H2 row I: average percent of financial need met for first-years awarded need-based aid, 0-100 |
+| `pct_need_met_ft` | numeric | H2 row I: average percent of need met, full-time undergraduates, 0-100 |
+| `avg_aid_package_ftfy` | integer | H2 row J: average financial aid package (USD) of first-years with need who were awarded aid |
+| `avg_aid_package_ft` | integer | H2 row J: average financial aid package (USD), full-time undergraduates |
+| `avg_need_grant_ftfy` | integer | H2 row K: average need-based scholarship/grant (USD) of first-years who received one |
+| `avg_need_grant_ft` | integer | H2 row K: average need-based scholarship/grant (USD), full-time undergraduates |
+| `merit_recipients_ftfy` | integer | H2A row N: first-years WITHOUT financial need who received institutional non-need (merit) scholarships or grants (excludes athletic awards) |
+| `merit_recipients_ft` | integer | H2A row N: full-time undergraduates without need who received merit aid |
+| `avg_merit_award_ftfy` | integer | H2A row O: average merit (non-need) award (USD) of those first-years |
+| `avg_merit_award_ft` | integer | H2A row O: average merit award (USD), full-time undergraduates |
+| `pct_ftfy_need_aid` | numeric | need_aid_awarded_ftfy / degree_seeking_ftfy * 100: percent of first-time full-time first-years who had financial need and were awarded any aid (H2 row D / row A). The CDS has no 'any aid' total (it also excludes merit aid to students without need); use IPEDS for that |
+| `pct_ftfy_merit_aid_no_need` | numeric | merit_recipients_ftfy / degree_seeking_ftfy * 100: percent of first-years without need who got merit aid |
+| `source_url` | text | The college's own CDS file (.edu) holding the values: section C1 for cds_admissions, section H for cds_aid |
+| `source_page` | text | The college's web page that links to the CDS file |
+| `retrieved_on` | date | Date the CDS file was downloaded and read |
 
 ## `accreditation`
 
 Institutional accreditation from the Department of Education's DAPIP database: current accreditor, status, next review and latest accreditor actions. Only schools with a current institutional accreditation are included.
 
-Loaded 2026-10-20.
+Loaded 2026-12-27.
 
 | Column | Type | Description |
 |---|---|---|
@@ -250,7 +384,7 @@ Loaded 2026-10-20.
 
 Currently accredited programs at each school from specialized accreditors in the Department of Education's DAPIP database (law, medicine, nursing, dentistry, psychology, teacher education, health professions, ...; ABET engineering and AACSB business are not in DAPIP). Several rows per school; programs at a school's branch locations are listed under the parent school.
 
-Loaded 2026-10-20.
+Loaded 2026-12-27.
 
 | Column | Type | Description |
 |---|---|---|
@@ -636,15 +770,15 @@ Loaded 2026-10-20.
 
 ## `research_spending`
 
-University research & development spending, FY2024 (NSF HERD Survey), one row per school; covers about 680 research-active institutions with at least $1M of R&D. Amounts are in dollars (converted from the survey's thousands). Some rows combine a university with its medical center or sister campus; see herd_name.
+University research & development spending, FY2025 (NSF HERD Survey), one row per school; covers about 680 research-active institutions with at least $1M of R&D. Amounts are in dollars (converted from the survey's thousands). Some rows combine a university with its medical center or sister campus; see herd_name.
 
-Loaded 2026-10-20.
+Loaded 2026-12-27.
 
 | Column | Type | Description |
 |---|---|---|
 | `school_id` | integer | IPEDS UNITID, joins to schools.id |
 | `herd_name` | text | Institution name in HERD (may be a combined unit, e.g. a university plus its medical center) |
-| `rd_total_amount` | bigint | Total research & development expenditures in FY2024, all sources, dollars |
+| `rd_total_amount` | bigint | Total research & development expenditures in FY2025, all sources, dollars |
 | `rd_national_rank` | integer | National rank by total R&D expenditures among all HERD institutions (1 = largest) |
 | `rd_federal_amount` | bigint | R&D expenditures funded by the federal government, dollars |
 | `rd_state_local_amount` | bigint | R&D expenditures funded by state and local government, dollars |
@@ -689,6 +823,30 @@ Loaded 2026-10-20.
 | `uses_average_formula` | boolean | True when fewer than 30 borrowers entered repayment, so FSA averaged three cohorts |
 | `program_length` | text | Longest program the school offers, e.g. "Bachelor's degree", 'Doctoral degree', "Associate's degree" |
 | `school_type` | text | Control per FSA: 'Public', 'Private nonprofit', 'Proprietary (for-profit)', or foreign |
+
+## `state_aid_programs`
+
+23 state grant and scholarship programs (largest states and major merit/need programs), from official state agency websites, checked Dec 2026. One row per program.
+
+Loaded 2026-12-26.
+
+| Column | Type | Description |
+|---|---|---|
+| `state` | text | Two-letter state code |
+| `program_name` | text | Official program name |
+| `administering_agency` | text | State agency that runs the program |
+| `aid_basis` | text | need, merit, need and merit, or neither (residency-based) |
+| `eligibility` | text | Who can get it, in plain words |
+| `award_amount` | text | Award amount or range as published (every number is in award_quote); 'Not reported' when the official page could not be read |
+| `award_year` | text | Academic year the amount is for, as the source states it |
+| `award_quote` | text | Words copied exactly from the official page that contain the amounts (several quotes separated by ' \|\| ') |
+| `application_deadline` | text | How and when to apply, in plain words (every date is in deadline_quote) |
+| `deadline_quote` | text | Words copied exactly from the official page with the deadline |
+| `schools` | text | Which colleges the award can be used at (in-state public, private, ...) |
+| `source_url` | text | Official state agency page with the award quote |
+| `deadline_source_url` | text | Official page with the deadline quote when it is a different page |
+| `checked_on` | date | Date the official pages were read |
+| `verification` | text | Result of scripts/verify_state_aid.py, or why amounts are not reported |
 
 ## `mobility`
 
@@ -832,3 +990,22 @@ Loaded 2026-10-20.
 | `post911_tuition_fees_amount` | numeric | Post-9/11 GI Bill tuition and fees VA paid to the school in the last calendar year, in dollars (all facilities) |
 | `yellow_ribbon_recipients_count` | integer | Students who received Yellow Ribbon funds in the last calendar year (all facilities) |
 | `yellow_ribbon_payment_amount` | numeric | Yellow Ribbon payments VA paid to the school in the last calendar year, in dollars (VA's share; the school matches it) (all facilities) |
+
+## `regional_tuition`
+
+283 colleges in regional tuition exchange programs (WUE, MSEP, Minnesota reciprocity), from the official program pages, read Dec 2026. One row per program and college.
+
+Loaded 2026-12-27.
+
+| Column | Type | Description |
+|---|---|---|
+| `school_id` | integer | IPEDS unit id of the host college |
+| `program` | text | WUE, MSEP or MN_RECIPROCITY |
+| `host_state` | text | State of the college |
+| `institution_name` | text | College name as the program lists it |
+| `two_year` | boolean | Two-year college |
+| `home_states` | text | Space-separated states whose residents can get the rate (not the host state) |
+| `max_tuition_share_of_in_state` | numeric | Tuition cap as a share of the college's in-state tuition (1.5 = 150%) |
+| `rule` | text | The program rule in plain words |
+| `source_url` | text | Official program page |
+| `checked_on` | date | Date the official page was read |

@@ -6,6 +6,7 @@ Most tests run without PostgreSQL (DuckDB or mocks); the ones marked needs_db us
 (CI has none, so they skip there).
 """
 
+import re
 from datetime import date, timedelta
 
 import pytest
@@ -448,7 +449,12 @@ def test_balance_flags():
     no_match = list_health.balance_flags([S(1, "A", "reach"), S(2, "B", "safety")])
     assert [f["code"] for f in no_match] == ["no_match"]
     assert list_health.balance_flags([S(1, "A", "reach"), S(2, "B", "match"), S(3, "C", "safety")]) == []
-    assert list_health.balance_flags([S(1, "A", "reach")]) == []  # one school: nothing to balance
+    # One reach is not "no problems" (docs/INSPECTION.md M6): a one-school list is flagged too.
+    assert [f["code"] for f in list_health.balance_flags([S(1, "A", "reach")])] == ["all_reach"]
+    assert list_health.balance_flags([{"id": 1, "name": "A"}]) == []  # nothing placed: nothing to balance
+    short = list_health.short_list_flags([S(1, "A", "reach")])
+    assert short[0]["code"] == "short_list" and short[0]["level"] == "caution"
+    assert list_health.short_list_flags([S(i, "A", "match") for i in range(6)]) == []
 
 
 def test_bunched_deadlines_and_full_check(federal_db):
@@ -461,6 +467,9 @@ def test_bunched_deadlines_and_full_check(federal_db):
                                                           key=list_health.LEVEL_ORDER.get)
     bunched = next(f for f in health["flags"] if f["code"] == "deadlines_bunched")
     assert "3 deadlines" in bunched["title"] and bunched["year"] == "Fall 2027"
+    # "between Jan 1 and Jan 4" (never "between ... to ..."), or "on Jan 1" for a single day
+    assert re.search(r"deadlines (between \w{3} \d+ and \w{3} \d+|on \w{3} \d+)\.", bunched["detail"])
+    assert " to " not in bunched["detail"].split(". ")[0]
     assert "federal cash monitoring" in health["checked"] and health["skipped"] == []
     assert all(f["source"] for f in health["flags"])
 
@@ -503,10 +512,13 @@ def test_saved_schools_health_uses_the_saved_profile(list_client, monkeypatch):
 
 
 def test_schools_for_ids_keeps_order_and_places_each_school(no_federal_db):
-    items = school_list.schools_for_ids([UW_SEATTLE, UCLA, 999999], {"family_income": 60000})
+    items = school_list.schools_for_ids([UW_SEATTLE, UCLA, 999999], {"family_income": 60000, "home_state": "CA"})
     assert [s["id"] for s in items] == [UW_SEATTLE, UCLA]
     assert items[1]["category"] == "reach" and items[1]["net_price"] == 9000
     assert items[1]["net_price_basis"] == "income"
+    # Without a home state a public is priced as out of state (LIST_METHOD.md 2.1): never the cheaper in-state figure.
+    unknown_state = school_list.schools_for_ids([UCLA], {"family_income": 60000})[0]
+    assert unknown_state["net_price"] > 9000 and unknown_state["net_price_is_estimate"]
 
 
 # ---------- Family reports ----------

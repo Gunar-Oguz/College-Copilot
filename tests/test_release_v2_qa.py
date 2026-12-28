@@ -96,17 +96,20 @@ def test_over_budget_flag_says_average_when_the_income_range_is_not_reported(mon
 
 
 def test_school_list_carries_cds_gpa_and_honest_gpa_wording(monkeypatch):
-    monkeypatch.setattr(school_list, "table_exists", lambda name: True)
-    sql, _ = school_list.build_query({})
-    assert "LEFT JOIN cds_admissions cds" in sql and "cds.gpa_average AS cds_gpa" in sql
-    row = {"id": 1, "name": "X", "city": "C", "state": "AL", "admission_rate": 0.5, "cds_gpa": 3.45,
+    monkeypatch.setattr(school_list, "_columns", lambda: {"schools": {"id"}, "cds_admissions": {"gpa_average",
+                                                                                              "cds_year"}})
+    sql = school_list._base_sql(["1 = 1"])
+    assert "LEFT JOIN cds_admissions cds" in sql and "cds.gpa_average AS gpa_average" in sql
+    row = {"id": 1, "name": "X", "city": "C", "state": "AL", "admission_rate": 0.5, "gpa_average": 3.45,
            "cds_year": "2025-26"}
-    item = school_list.school_item({}, row, "match", "acceptance rate only", None, None, False, None, "average")
+    profile = school_list.normalize({"gpa": 3.0})
+    placed = school_list.place(profile, row)
+    c = {"row": row, "placed": placed, "price": school_list.price_for(profile, row), "fit": None, "distance": None}
+    item = school_list._item(profile, c)
     assert item["cds_gpa"] == 3.45 and item["cds_year"] == "2025-26"
-    item = school_list.school_item({}, {**row, "cds_gpa": None}, "match", "x", None, None, False, None, "average")
+    # The GPA is used against the college's own Common Data Set figure, and the card says so.
+    assert "cds_gpa" in placed["adjustments"] and any("Common Data Set" in r for r in item["reasons"])
+    item = school_list._item(profile, {**c, "row": {**row, "gpa_average": None}})
     assert item["cds_gpa"] is None and item["cds_year"] is None
-    notes = school_list.list_notes({"gpa": 3.8, "sat": 1400}, {"reach": 9, "match": 9, "safety": 9},
-                                   {"no_admission_rate": 0, "no_price": 0, "over_budget": 0, "no_program": 0}, 2)
-    assert any("Common Data Set" in n and "federal data" in n for n in notes)
     page = page_source("lists.html")
     assert "no national public data reports" not in page and "cds_gpa" in page

@@ -274,3 +274,27 @@ For consultants and counselors on the Professional plan (or its 14-day trial). N
 - Every page is on the design system (phase 2 and 3). Owner-facing before/after screenshots:
   `docs/design/review/`.
 - Terms still say "$9" and "10 AI questions" in the legal text (lawyer review).
+
+
+## Home v2 (/) and For families (/for-families), 2026-12-27
+
+Files: `frontend/landing.html`, `frontend/for-families.html`, shared styles `frontend/static/landing.css` (tokens only),
+shared script `frontend/static/pages/landing-2.js` (sign-up buttons, live counts, Pro note, scroll reveal); `landing-1.js`
+still forwards signed-in visitors from / to /chat. Both pages are server-rendered with `help_page.fill_numbers`.
+
+Home section order: hero (ask box, example chips, two audience doors: #families and #consultants, real UCLA answer) →
+live proof strip (`/api/stats`: schools, deadlines, deadline_schools, cds_colleges) → capability map (Ask · Research ·
+Decide · Advise, each item with a plan tag: Free, Free account, Pro, Professional, Beta) → families section (profile,
+compare, list builder with Beta, My Schools + health check panels) → consultants band (ink; real workspace screenshot,
+deadlines, federal warnings, family report panels) → how we check + "What we don't do" → teen privacy → pricing summary →
+FAQ (support-email markers kept) → split final call to action.
+
+Rules for the product panels (`figure.panel`, `role="img"` with a full text `aria-label`; inner markup `aria-hidden`):
+- Values come from the database with source and year in the panel footer. The My Schools panel is the real output of
+  `list_health.check()` for a sample student (family income $48k-75k, budget $9,000, checked 2026-12-27).
+- The list builder panel stays labelled Beta until the rebuild passes the expert bar (docs/counseling).
+- No testimonials, user counts, logos, "% chance" or the CollegeCopilot Score on either page.
+
+Hooks: `data-plan-value`, `data-fact`, `data-stat`, `data-pro-price`, `data-price="professional.month"` (live from
+/api/subscription). `data-price="pro.season"` ($79) and `data-price="professional.founding"` ($39) are ready for the plans
+engineer: auth.js fills them once /api/subscription returns those prices; until then the written values show.

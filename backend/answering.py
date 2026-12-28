@@ -68,10 +68,19 @@ RULES:
   waitlist_admitted = admitted from the waitlist (came off it).
 - Write a student-faculty ratio of 6 as "6 to 1".
 - Write numbers as digits, counts too ("5 schools", never "five schools"). Never say "ranked", "#1" or
-  "number one" (say "top by" the measure), and never
-  say "after graduation" or "starting salary": earnings are measured from when students started college.
-  The one exception: y1_, y5_ and y10_earnings columns are Census PSEO earnings 1, 5 and 10 years after
-  graduation in 2023 dollars; for those say "after graduation" and "2023 dollars".
+  "number one" (say "top by" the measure), and never say "starting salary".
+  Earnings timing: earnings_median_10yr is measured 10 years after starting college. earnings_median_1yr and
+  earnings_median_4yr (earnings for one field of study) are 1 and 4 years after graduating (completing the
+  program): say "after graduating", never "after starting college". y1_, y5_ and y10_earnings columns are Census
+  PSEO earnings 1, 5 and 10 years after graduation in 2023 dollars; say "after graduation" and "2023 dollars".
+- Only state a percentage that is a value in the data, or A divided by B when you write "(A of B)" next to it;
+  check the division. Keep each number's meaning from its column: pct_need_met_* is the AVERAGE share of need met
+  for students with need, not the share of students whose need was fully met (that is need_fully_met_* of
+  with_need_*). Never write "N times" unless it is the ratio of two values in the data.
+- When the question compares 2 or 3 schools on a measure (cheaper, higher, which is better on X), say which one
+  is lower or higher and by how much (the exact difference, e.g. "UMass Amherst is $7,712 a year cheaper").
+- A net price for incomes over $110,000 is for that whole federal group: say "for families earning over
+  $110,000".
 - Rows with cds_year come from that college's own Common Data Set: give the year with the number (e.g. "in its
   2025-26 Common Data Set"). Their *_pct, gpa_pct_* and pct_* values are already percentages (45.2 means 45.2%).
   gpa_average is the average high school GPA of enrolled first-year students, not of everyone admitted.
@@ -157,8 +166,44 @@ def _stat(row: dict, key: str) -> str | None:
         return None
     label, fmt, _ = column_meta(key, value)
     label = re.sub(r"\b(\d{4}) (\d{2})\b", r"\1-\2", label)  # "tuition fees 2020 21" -> "2020-21"
-    return f"{label[:1].lower()}{label[1:]} {format_value(value, fmt)}" if not label.isupper() else \
-        f"{label} {format_value(value, fmt)}"
+    return f"{lower_first(label)} {format_value(value, fmt)}"
+
+
+def lower_first(text: str) -> str:
+    """Lowercase the first letter for use mid-sentence, but never an acronym or name: "GPA 3.75 and higher" stays
+    (inspection M2: the fallback said "gPA 3.75 and higher"), "SAT math" stays, "Average net price" -> "average"."""
+    first = text.split(" ", 1)[0]
+    if len(first) > 1 and (sum(c.isupper() for c in first) > 1 or any(c.isdigit() for c in first)):
+        return text
+    return text[:1].lower() + text[1:]
+
+
+# Labels that read as "the <label> is <value>" in a sentence ("the average high school GPA is 3.90").
+_SENTENCE_LABEL_RE = re.compile(r"^(?:average|median|acceptance|graduation|retention|net price|total|in-state|"
+                                r"out-of-state|tuition|room and board|early|federal|student loan|research|"
+                                r"endowment|monthly|transfer rate|economic mobility)", re.IGNORECASE)
+
+
+def _one_row_summary(row: dict, school: str | None, measures: list[str]) -> str:
+    """One result as sentences: "At X, the average high school GPA is 3.90. Also: GPA 3.75 and higher 93.9%."
+    (inspection M2: the old one-line dump read "gPA 3.75 and higher")."""
+    label = _row_label(row)
+    who = f"{school}{f' ({label})' if label else ''}" if school else label
+    stats = [k for k in measures[:FALLBACK_MEASURES] if row.get(k) is not None]
+    if not stats:
+        return f"Here is what the data shows for {who or 'this result'}."
+    first, rest = stats[0], stats[1:]
+    first_label, fmt, _ = column_meta(first, row.get(first))
+    first_label = re.sub(r"\b(\d{4}) (\d{2})\b", r"\1-\2", first_label)
+    value = format_value(row[first], fmt)
+    if _SENTENCE_LABEL_RE.match(first_label):
+        lead = f"At {who}, the {lower_first(first_label)} is {value}." if who else \
+            f"The {lower_first(first_label)} is {value}."
+    else:
+        lead = f"{who or 'In the data'}: {lower_first(first_label)} {value}."
+    if not rest:
+        return lead
+    return f"{lead} Also: {'; '.join(s for k in rest if (s := _stat(row, k)))}."
 
 
 def _row_label(row: dict) -> str | None:
@@ -169,7 +214,18 @@ def _join(parts: list[str]) -> str:
     return parts[0] if len(parts) == 1 else f"{', '.join(parts[:-1])} and {parts[-1]}"
 
 
-def fallback_summary(rows: list[dict], capped: int | None = None, order: str | None = None) -> str:
+def _asked_first(measures: list[str], rows: list[dict], question: str) -> list[str]:
+    """Measures the question names ("graduation rate") before the others, so the fallback answers it first."""
+    words = set(re.findall(r"[a-z]{5,}", question.lower()))
+    if not words:
+        return measures
+    named = [k for k in measures
+             if words & set(re.findall(r"[a-z]{5,}", column_meta(k, rows[0].get(k))[0].lower()))]
+    return named + [k for k in measures if k not in named]
+
+
+def fallback_summary(rows: list[dict], capped: int | None = None, order: str | None = None,
+                     question: str = "") -> str:
     """A plain summary written in code when the AI summary can't be shown: every number is copied from the rows
     and formatted the way the table shows it, so it is always grounded (QA v3: bare "Found 6 results.")."""
     if not rows:
@@ -182,15 +238,14 @@ def fallback_summary(rows: list[dict], capped: int | None = None, order: str | N
         return f"{len(others)} schools similar to {reference.get('name')}, starting with {_join(others[:3])}."
     order_key = next((k for k in rows[0] if order and column_meta(k)[0].lower() == order), None)
     measures = _measures(rows, order_key)
+    if not order_key:
+        measures = _asked_first(measures, rows, question)
     names = [r.get("name") for r in rows]
     schools = list(dict.fromkeys(str(n) for n in names if n))
     if len(schools) <= 1 and (schools or len(rows) == 1):
         school = schools[0] if schools else None
         if len(rows) == 1:
-            stats = [s for k in measures[:FALLBACK_MEASURES] if (s := _stat(rows[0], k))]
-            label = _row_label(rows[0])
-            lead = f"{school}{f' ({label})' if label else ''}" if school else (label or "In the data")
-            return f"{lead}: {'; '.join(stats)}." if stats else f"Here is what the data shows for {lead}."
+            return _one_row_summary(rows[0], school, measures)
         # One school, several rows (majors, degree levels, deadlines, years): the first measure per row.
         key = measures[0] if measures else None
         parts = [f"{_row_label(r) or r.get('year') or 'one result'}: {_stat(r, key)}" for r in rows[:3]
@@ -316,7 +371,9 @@ def describe_sources(query: str) -> str:
     sources = [f"U.S. Department of Education College Scorecard, {get_latest_year()} data"]
     for table in get_data_sources():
         if re.search(rf"\b{table['table_name']}\b", query):
-            source = f"{table['source']} ({table['data_year']})" if table["data_year"] else table["source"]
+            # "(2023-24 to 2026-27 (each school's latest))" read badly (inspection m11): no nested parentheses.
+            year = re.sub(r"\s*\(([^()]*)\)", r", \1", str(table["data_year"] or "")).strip()
+            source = f"{table['source']} ({year})" if year else table["source"]
             if source not in sources:
                 sources.append(source)
     return "; ".join(sources)
@@ -337,6 +394,14 @@ SUMMARY_MAX_TOKENS = 1500
 SUMMARY_EFFORT = "low"
 
 
+# Column names that read as something else to the summary writer (College Scorecard data dictionary).
+WRITER_COLUMN_NAMES = {"avg_loan_amount": "median_debt_of_graduates"}
+
+
+def _writer_row(row: dict) -> dict:
+    return {WRITER_COLUMN_NAMES.get(key, key): value for key, value in row.items()}
+
+
 def write_summary(question: str, rows: list[dict], context: str, order: str | None = None,
                   capped: int | None = None, stats: dict | None = None) -> str:
     """Claude's summary if every number in it is in the data and credited to the right school.
@@ -355,7 +420,7 @@ def write_summary(question: str, rows: list[dict], context: str, order: str | No
     messages = [{
         "role": "user",
         "content": f'TODAY: {today().isoformat()}\nQUESTION: "{question}"{order_line}\n\nDATA ({len(rows)} rows):\n'
-                   f"{json.dumps(rows, default=str)}",
+                   f"{json.dumps([_writer_row(r) for r in rows], default=str)}",
     }]
     aliases = school_aliases(rows)
     for attempt in range(2):
@@ -391,7 +456,7 @@ def write_summary(question: str, rows: list[dict], context: str, order: str | No
                       + ". Rewrite it from the data, naming the school next to each number."}]
     if stats is not None:
         stats["outcome"] = "fallback"
-    return fallback_summary(rows, capped, order)
+    return fallback_summary(rows, capped, order, question)
 
 
 

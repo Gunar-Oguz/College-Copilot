@@ -161,7 +161,7 @@ def get_user(token: str | None) -> dict:
     key = hashlib.sha256(token.encode()).hexdigest()
     cached = _token_cache.get(key)
     if cached and cached[0] > time.time():
-        return cached[1]
+        return _not_deleted(cached[1])
     config = supabase_config()
     if not config["url"] or not config["anon_key"]:
         raise AuthError("Sign-in is not configured on this server")
@@ -178,6 +178,7 @@ def get_user(token: str | None) -> dict:
     user = response.json()
     if not user.get("id"):
         raise AuthError("Session expired, please sign in again")
+    _not_deleted(user)
     if len(_token_cache) > 1000:
         _token_cache.clear()
     expires = min(time.time() + TOKEN_CACHE_SEC, token_expiry(token) or float("inf"))
@@ -199,8 +200,27 @@ def token_expiry(token: str) -> float | None:
         return None
 
 
+# Accounts deleted by this process: their still-unexpired tokens are refused at once, even if the Supabase sign-in
+# could not be deleted yet (no service key; it then waits on the admin page). Supabase access tokens live at most an
+# hour, so two hours covers every token issued before the deletion. (Per process; docs/INSPECTION.md m15.)
+DELETED_TOKEN_SEC = 2 * 3600
+_deleted_users: dict[str, float] = {}
+
+
+def _not_deleted(user: dict) -> dict:
+    until = _deleted_users.get(user.get("id"))
+    if until and until > time.time():
+        raise AuthError("This account was deleted. Create a new account to keep using CollegeCopilot.")
+    return user
+
+
 def forget_user(user_id: str) -> None:
-    """Drop a user's cached tokens (after their account is deleted)."""
+    """Drop a user's cached tokens and refuse their remaining tokens (after their account is deleted)."""
+    now = time.time()
+    for uid, until in list(_deleted_users.items()):
+        if until <= now:
+            _deleted_users.pop(uid, None)
+    _deleted_users[user_id] = now + DELETED_TOKEN_SEC
     for token, (_, user) in list(_token_cache.items()):
         if user.get("id") == user_id:
             _token_cache.pop(token, None)

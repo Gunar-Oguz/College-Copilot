@@ -1,5 +1,5 @@
 """
-Load NSF NCSES Higher Education Research and Development (HERD) Survey FY2024 data into
+Load NSF NCSES Higher Education Research and Development (HERD) Survey data (fiscal year HERD_YEAR, FY2025 since Dec 2026) into
 research_spending, one row per school.
 
 The HERD file is long format (one row per institution x question x row x column) with
@@ -26,10 +26,12 @@ from source_data import DATA_DIR, ROOT_DIR, download, num, read_csv, replace_tab
 
 load_dotenv(ROOT_DIR / ".env")
 
-URL = "https://ncses.nsf.gov/821/assets/0/files/higher_education_r_and_d_2024.zip"
-ZIP_PATH = DATA_DIR / "research" / "higher_education_r_and_d_2024.zip"
+# Survey fiscal year loaded. FY2025 published by NSF NCSES in late 2026 (same long-format file as FY2024).
+HERD_YEAR = 2025
+URL = f"https://ncses.nsf.gov/821/assets/0/files/higher_education_r_and_d_{HERD_YEAR}.zip"
+ZIP_PATH = DATA_DIR / "research" / f"higher_education_r_and_d_{HERD_YEAR}.zip"
 SOURCE = {"name": "NSF NCSES Higher Education Research and Development (HERD) Survey",
-          "url": "https://ncses.nsf.gov/surveys/higher-education-research-development", "year": "FY2024"}
+          "url": "https://ncses.nsf.gov/surveys/higher-education-research-development", "year": f"FY{HERD_YEAR}"}
 
 UNITID_OVERRIDES = {
     "Johns Hopkins University": 162928,
@@ -86,7 +88,7 @@ FIELD_NOTES = {
 
 COLUMNS = (
     [("herd_name", "TEXT", "Institution name in HERD (may be a combined unit, e.g. a university plus its medical center)"),
-     ("rd_total_amount", "BIGINT", "Total research & development expenditures in FY2024, all sources, dollars"),
+     ("rd_total_amount", "BIGINT", f"Total research & development expenditures in FY{HERD_YEAR}, all sources, dollars"),
      ("rd_national_rank", "INTEGER", "National rank by total R&D expenditures among all HERD institutions (1 = largest)")]
     + [(col, "BIGINT", desc) for _, col, desc in SOURCES]
     + [("rd_federal_share", "NUMERIC", "Share of R&D funded by the federal government (decimal)")]
@@ -159,7 +161,7 @@ def main():
             conn, "research_spending",
             [("school_id", "INTEGER PRIMARY KEY", "IPEDS UNITID, joins to schools.id")] + COLUMNS,
             rows,
-            "University research & development spending, FY2024 (NSF HERD Survey), one row per school; "
+            f"University research & development spending, FY{HERD_YEAR} (NSF HERD Survey), one row per school; "
             "covers about 680 research-active institutions with at least $1M of R&D. Amounts are in "
             "dollars (converted from the survey's thousands). Some rows combine a university with its "
             "medical center or sister campus; see herd_name.",

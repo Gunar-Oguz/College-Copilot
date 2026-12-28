@@ -287,3 +287,58 @@ Security notes for the security engineer: none blocking found in behaviour testi
 lone first name like "I'm Emma." is kept); the search endpoint is the cheapest to overload (rate limit 3x scale).
 
 Screenshots: docs/design/screenshots/qa-v3-*.png (36 files).
+
+# Release v5 QA (2026-12-27, branch `release-v5` from origin/main 1fe9cac)
+
+Merged in order: data-audit-3, list-v3 (with list-v2), answers-fix, plans-fix, home-v2, inspection, strategy-v2.
+`origin/data-refresh` does not exist (only a local worktree at the data-audit-3 commit), so no data refresh is merged.
+Local database `postgresql:///collegecopilot` only; production was not touched. **Claude API spend: $0.2005**
+(the eval below; browser QA ran with no Anthropic key).
+
+**Verdict: READY to deploy** after the production steps below. The list builder stays Beta.
+
+## Integration changes on this branch
+- home-v2 vs plans-fix conflicts: home-v2 design and copy kept; Notify me (`#pro-cta`, `data-notify`), Ask a parent
+  for minors, trial start, `pro.season` and new prices kept. `auth.js` now fills `data-price="professional.founding"`
+  from the founding offer in /api/subscription (it was never filled before).
+- One major map: `school_list` imports `MAJOR_CIPS`/`resolve_major` from `backend/majors.py` (copy removed).
+- List copy: "Beta - a researched starting list, not a final list" plus the LIST_METHOD 12 line on /lists, the results
+  header, home and /for-families.
+- List health: "deadlines between Jan 1 and Jan 4" (was "between Jan 1 to Jan 4"); test added.
+- Home on phones (390px): 16,854 px (20 screens) -> 11,700 px (14 screens). Example panels after the first hidden
+  (headings and text stay), duplicate trust lines, hero bar chart, source chips and the Not-reported demo hidden,
+  plan cards swipe sideways with a hint. Every capability is still listed in "What it does".
+- Flaky test fix: test runs on the same local database clean up each other's fixed ids (test-bill-free,
+  evt_test_*): the test_qa_stripe.py flake. A session advisory lock in tests/conftest.py now serializes runs
+  (two parallel runs checked: both pass, the second waits).
+- Found and fixed: `plan_interest` and `founding_subscribers` (plans-fix) were not app tables, so
+  copy_to_production.sh would have dropped and replaced the live Notify-me list and founding counter with the local
+  copy, and planner_ro could read them. Added to both lists, with a test over every runtime-created table.
+
+## Checks
+| Check | Result |
+|---|---|
+| ruff | pass |
+| pytest with database, 5 full runs | 1161 passed, 2 skipped each time |
+| pytest without database (`postgresql://nobody@localhost:1/none`), 3 runs | 921 passed, 242 skipped each time |
+| `evals/run_eval.py --summaries --budget 1` | **109/109**, $0.2005 (planner $0.167, summaries $0.034), p95 6.5 s |
+| `scripts/eval_school_list.py` before and after the majors change | identical: category agreement 78.5% (bar 85), overlap 55.7% (bar 70), unrealistic 0, affordability 0 |
+| Headless Chrome: 14 pages (home, chat, school, compare, lists, workspace, pricing, help, for-consultants, for-families, terms, privacy, report, 404) x 1440/390 x light/dark x visitor, teen, adult, Professional trial (179 loads) | no console errors, no CSP violations, no horizontal overflow; only the expected 404 status on the 404 page. A few 429s on /api/compare came from QA's own parallel loads (rate limit working); sequential reruns clean |
+
+Screenshots: `docs/design/screenshots/v5-*.png` (visitor at 1440 light and 390 dark for every page, plus
+trial workspace, teen pricing and lists, adult pricing and My Schools, and `v5-home-390-light-full.png`).
+
+## Production steps for the lead (in this order; the agent ran none of them)
+1. Data audit round 3, right away: `UPDATE schools SET loan_repayment_rate = NULL;` and the seven
+   `COMMENT ON COLUMN schools...` statements from `data/schema.sql` (docs/data/AUDIT_ROUND3.md step 1).
+2. ZIP codes (fixes MA/CT/RI/NH/VT/ME/NJ/PR): `cd backend && DATABASE_URL='<production URL>' python load_zipcodes.py`,
+   then `SELECT zip, city, state FROM zip_codes WHERE zip = '02138';` = Cambridge, MA (docs/data/ZIP_CODES.md).
+3. Regional tuition (WUE, MSEP, MN reciprocity; list v3): locally `cd backend && python load_regional_tuition.py`
+   (already loaded locally: `regional_tuition`), then step 5 copies it. MN reciprocity rows still need a manual check.
+4. Data refresh: not merged (no `origin/data-refresh` branch). The Scorecard/HERD FY2025/closed-schools refresh in
+   AUDIT_ROUND3 steps 2-4 is still open.
+5. `scripts/copy_to_production.sh '<production URL>'` from this branch (it now also protects plan_interest and
+   founding_subscribers). Then: all tables RLS, anon grants 0, planner_ro cannot read plan_interest/founding_subscribers.
+6. Deploy release-v5; app startup creates plan_interest and founding_subscribers. Check /pricing shows $14.99 / $79
+   season / $49 / $39 founding, a signed-in adult sees "Notify me when paid plans open", a teen sees "Ask a parent".
+7. Clear `answer_cache` (or wait for midnight Eastern) so old repayment and major answers go.

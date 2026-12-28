@@ -249,9 +249,9 @@ details.checklist .progress { margin-left: auto; font-size: var(--fs-xs); color:
   .hero-eyebrow { display: none; }
   .hero::after { background: linear-gradient(180deg, rgba(19, 33, 44, 0.4) 0%, rgba(19, 33, 44, 0.7) 45%, rgba(19, 33, 44, 0.92)); }
   .hero-meta { font-size: var(--fs-sm); }
-  .hero-actions { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: calc(var(--gutter) * -1); padding: 2px var(--gutter) 4px; }
-  .hero-actions::-webkit-scrollbar { display: none; }
-  .hero-actions .btn { flex: 0 0 auto; }
+  /* Phones: wrap the actions onto rows (no hidden sideways scroll that clips "Compare", INSPECTION m13). */
+  .hero-actions { flex-wrap: wrap; }
+  .hero-actions .btn { flex: 1 1 calc(50% - var(--sp-2)); justify-content: center; }
   .glance { grid-template-columns: 1fr 1fr; margin-top: var(--sp-6); }
   .glance-item { padding: var(--sp-4); }
   .glance-item:nth-child(4) { border-left: 1px solid var(--border); }

@@ -70,7 +70,8 @@ function renderPicked() {
     slots.push(`<li class="slot empty" aria-hidden="true"><span class="slot-num">${i + 1}</span>${i < 2 ? "Add a school" : "Optional"}</li>`);
   }
   pickedEl.innerHTML = slots.join("");
-  document.getElementById("pick-count").textContent = `${picked.length} of ${MAX}`;
+  document.getElementById("pick-count").textContent = picked.length > MAX
+    ? `${picked.length} picked · ${MAX} at a time` : `${picked.length} of ${MAX}`;
   searchInput.disabled = picked.length >= MAX;
   searchInput.placeholder = picked.length >= MAX ? "Remove a school to add another" : "Search for a school, e.g. UCLA or Ohio State";
   document.getElementById("pro-limit").hidden = isPro() || picked.length < MAX;
@@ -151,7 +152,9 @@ function oversightNotes(data) {
 
 function renderComparison(data) {
   const schools = data.schools;
-  const groups = groupRows(data.rows);
+  // A measure with no value for any of these schools is a row of "Not reported": leave it out (m10).
+  const rows = data.rows.filter(r => r.cells.some(c => c.value != null));
+  const groups = groupRows(rows);
   const fits = schools.length <= 4;
   const head = `<tr><th scope="col">Measure</th>${schools.map((s, i) => `<th scope="col">
       <div class="school-head"><div class="school-head-top"><span class="slot-num" aria-hidden="true">${i + 1}</span>
@@ -171,9 +174,10 @@ function renderComparison(data) {
         <span class="slot-num" aria-hidden="true">${i + 1}</span><span class="row-name">${escapeHtml(schools[i].name)}</span>
         <span class="row-value"><span class="cell-value">${escapeHtml(cellText(c, row.format))}</span>${cellTag(c)}</span>${cellBar(row, c)}</li>`).join("")}</ul>
     </li>`).join("")).join("");
-  const sources = (data.data_years || []).map(d => d.text).concat("user reviews").join("; ");
+  const sources = (data.data_years || []).map(d => d.text)
+    .concat(rows.some(r => r.key === "rating") ? ["user reviews"] : []).join("; ");
   comparison.innerHTML = `<div class="comparison-head"><div><h2 class="title-2" id="comparison-title" tabindex="-1">Side by side</h2>
-        <p>${schools.length} schools, ${data.rows.length} measures</p></div>
+        <p>${schools.length} schools, ${rows.length} measures</p></div>${overLimitNote()}
       <ul class="legend" aria-label="How to read the table"><li><span class="badge positive">${ICON.check}Best</span> strongest on that measure</li>
         <li><span class="worst-word">${ICON.down}Weakest</span> weakest on that measure</li>
         <li>Bars start at zero</li></ul></div>
@@ -187,6 +191,14 @@ function renderComparison(data) {
     </div>`;
 }
 
+// Shown above the table when more schools are picked than the plan compares at once.
+function overLimitNote() {
+  if (picked.length <= MAX) return "";
+  const extra = picked.slice(MAX).map(s => escapeHtml(s.name)).join(", ");
+  const button = proComingSoon() ? notifyButtonHtml("pro", "link-btn") : `<a href="/pricing" data-upgrade>Compare up to 10 with Pro</a>`;
+  return `<p class="callout info over-limit" role="status">Free compares ${MAX} schools at a time, so this shows the first ${MAX}. Remove one to see ${extra}. ${button}</p>`;
+}
+
 let compareDeferred = false;
 async function loadComparison() {
   if (picked.length < 2) {
@@ -198,7 +210,8 @@ async function loadComparison() {
   comparison.setAttribute("aria-busy", "true");
   comparison.innerHTML = `<div class="table-scroll compare-skeleton" aria-hidden="true">${'<span class="skeleton-block"></span>'.repeat(7)}</div>`;
   try {
-    const res = await fetch(`/api/compare?ids=${picked.map(s => s.id).join(",")}`, {
+    // More picked than the plan compares (a shared link with 4 on Free): compare the first MAX, keep every chip.
+    const res = await fetch(`/api/compare?ids=${picked.slice(0, MAX).map(s => s.id).join(",")}`, {
       headers: session ? { Authorization: `Bearer ${session.access_token}` } : {},
     });
     const data = await res.json();

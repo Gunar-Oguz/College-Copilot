@@ -198,7 +198,8 @@ def summary(p: dict) -> str:
     if _has(s.get("acceptance_rate")):
         facts.append(f"admits {pct(s['acceptance_rate'])} of applicants")
     if _has(s.get("graduation_rate")):
-        facts.append(f"graduates {pct(s['graduation_rate'])} of students within 6 years")
+        window = s.get("graduation_window") or "within 150% of normal time"
+        facts.append(f"graduates {pct(s['graduation_rate'])} of first-time, full-time students {window}")
     if facts:
         parts.append("It " + " and ".join(facts) + ".")
     return " ".join(parts)
@@ -288,9 +289,7 @@ def _hero(p: dict) -> str:
                  'aria-hidden="true"><path d="M60 200v-50M120 200v-90M180 200v-130M240 200v-70M300 200v-110M360 '
                  '200v-40" stroke-width="22" stroke-linecap="round" fill="none"/></svg>')
         credit = ""
-    score = p.get("score")
-    score_html = (f'<span class="hero-score"><b>{float(score["score"]):.1f}</b> CollegeCopilot Score · '
-                  f'#{int(score["rank"]):,} of {int(score["out_of"]):,}</span>') if score else ""
+    score_html = ""  # facts first: our own score has its own card, not the hero (docs/INSPECTION.md M12)
     website = (f'<a class="btn btn-secondary btn-sm" href="{e(p["website"])}" target="_blank" rel="noopener">'
                f"{ICON_EXTERNAL}Official website<span class='sr-only'> (opens in a new tab)</span></a>"
                if p.get("website") else "")
@@ -320,7 +319,8 @@ def _glance(p: dict) -> str:
     ratio_ctx = f"{ratio(s['student_faculty_ratio'])} students per faculty" if s.get("student_faculty_ratio") else ""
     return ('<div class="container"><dl class="glance" aria-label="At a glance">'
             + item("Acceptance rate", pct(s.get("acceptance_rate")), applied)
-            + item("Graduation rate", pct(s.get("graduation_rate")), "within 6 years")
+            + item("Graduation rate", pct(s.get("graduation_rate")),
+                   s.get("graduation_window") or "within 150% of normal time")
             + item("Average net price", net_price(s.get("net_price")), "per year, after grants")
             + item("Median earnings", money(s.get("median_earnings")), "10 years after starting")
             + item("Students", integer(s.get("students")), ratio_ctx)
@@ -348,7 +348,7 @@ def _overview(p: dict) -> str:
             + _tile("Undergraduates", integer(s.get("undergraduates")))
             + _tile("Student-faculty ratio", ratio(s.get("student_faculty_ratio")))
             + _tile("First-year retention", pct(s.get("retention_rate")), "return for year two")
-            + _tile("First-generation", pct(st.get("first_gen_rate")), "of students")
+            + _tile("First-generation", pct(st.get("first_gen_rate")), "of federal aid applicants, 2015-17")
             + _tile("Part-time", pct(st.get("part_time_rate")), "of undergraduates")
             + "</div>" + facts_html
             + _source(_year_of(p, "College Scorecard") + "; " + _year_of(p, "IPEDS")))
@@ -428,7 +428,8 @@ def _outcomes(p: dict) -> str:
     bars = (_bars(points, "Median earnings by years after starting college chart", money)
             if any(_has(v) for _, v in points) else f'<p class="not-reported">Earnings: {NR}.</p>')
     body = ('<div class="stat-grid">'
-            + _tile("Graduation rate", pct(s.get("graduation_rate")), "within 6 years")
+            + _tile("Graduation rate", pct(s.get("graduation_rate")),
+                    s.get("graduation_window") or "within 150% of normal time")
             + _tile("First-year retention", pct(s.get("retention_rate")))
             + _tile("Transfer out", pct(o.get("transfer_rate")), "first-time, full-time students")
             + "</div>"

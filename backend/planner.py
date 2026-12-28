@@ -16,6 +16,7 @@ from claude_models import allows_forced_tools, default_model, effort_options, re
 from database import DB_ERRORS, UnsafeQueryError, get_latest_year, get_schema, run_readonly_query
 from guardrails import missing_programs_year_error, programs_years, question_hints, requested_count, shape_hints
 from locations import resolve_location
+from majors import prompt_table
 from school_lookup import resolve_school
 from similar_schools import find_similar_schools
 
@@ -60,6 +61,9 @@ COLUMN_NOTES = """
 - cost_avg_net_price is average annual net price. cost_net_price_income_* are net price by family
   income bracket; always get the right column from net_price_column.
 - earnings_median_10yr is median earnings 10 years after entry, in dollars.
+- avg_loan_amount is the MEDIAN federal loan debt of students who completed (not an average loan); call it median
+  debt. first_gen_rate, female_share and avg_age describe federal aid students of 2015-17 (old, discontinued), not
+  today's student body. loan_repayment_rate is discontinued and always NULL: never use it (cannot_answer).
 - completion_rate is loaded only for year '2024-25', and earnings_median_10yr only for '2020-21' and
   '2024-25' (NULL in other years means not loaded). For these columns over several years, filter
   schools.year to those years.
@@ -121,16 +125,32 @@ COLUMN_NOTES = """
   awarded", "largest/biggest program", "how many students graduate in <major>"): programs has no graduate counts.
   Everything else about programs (which schools offer a program, how many programs, program years, earnings, debt)
   still uses programs, with its own years; program_awards years are award years, not programs years.
+- MAJORS: a major is a family of 4-digit CIP codes, and colleges report the same major under different codes, so
+  filter every code of the family (and try the related codes for a named school before saying not reported):
+  {majors}.
+- programs.earnings_median_1yr and earnings_median_4yr are measured 1 and 4 years after students COMPLETE the
+  program (after graduating); schools.earnings_median_10yr is 10 years after starting college.
 - state_aid_programs lists state grant programs (state, program_name, aid_basis, eligibility, award_amount as
   published, award_year, application_deadline, source_url); it has no school_id.
 - school_deadlines dates come from each college's own admissions page (source_url) for the cycle in cycle.
 
 VOCABULARY (how to sort when the question uses these words and names no other measure):
-- "top ranked", "best", "top universities/colleges", "highest ranked": use our CollegeCopilot Score:
-  ORDER BY schools.copilot_score DESC (exclude NULLs) and select copilot_score plus
+- "top ranked", "best", "top universities/colleges", "highest ranked" with nothing else to go by: use our
+  CollegeCopilot Score: ORDER BY schools.copilot_score DESC (exclude NULLs) and select copilot_score plus
   schools.completion_rate and schools.earnings_median_10yr. "Ranked" or "rank" of a named school:
   copilot_scores.copilot_rank. For "the top/best/highest ranked X" (singular), still return the top 10
-  so the user sees how close the others are.
+  so the user sees how close the others are. Never use copilot_score (to sort or to show) when the
+  question names a major (see MAJORS), a cost or budget ("under 30k", "affordable", "cheap", a family income), or
+  value ("worth it"): for "best" with a budget and no major, keep the budget filter, add schools.student_size >= 1000
+  and ORDER BY schools.completion_rate DESC (graduation rate), selecting the net price and admission_rate too.
+- "worth it", "worth the money/cost", "value" of named schools: compare what the family pays and gets: net price
+  (the net_price_column for a family income, else cost_avg_net_price), earnings_median_10yr, debt_median and
+  completion_rate. Never copilot_score.
+- Comparing named schools ("compare A and B", "A vs B"): select the measures asked about; with no measure named,
+  use admission_rate, cost_avg_net_price, completion_rate, earnings_median_10yr and debt_median. Leave out
+  copilot_score unless the question asks for our score or rank.
+- Graduation rate: use schools.completion_rate only (one figure). Add ipeds_outcomes columns only when the question
+  asks for 4-, 5- or 6-year rates, a breakdown (by gender, race, Pell) or more than one graduation measure.
 - "most selective", "hardest to get into": ORDER BY schools.admission_rate ASC.
 - "cheapest", "most affordable", "low cost": WHERE schools.cost_avg_net_price > 0 ORDER BY
   schools.cost_avg_net_price ASC (what families pay after aid) and also select
@@ -160,7 +180,7 @@ VOCABULARY (how to sort when the question uses these words and names no other me
 - "best value": schools.earnings_median_10yr / schools.cost_avg_net_price AS value_ratio with
   WHERE schools.cost_avg_net_price >= 2000 (tiny net prices make the ratio meaningless),
   ORDER BY value_ratio DESC, selecting earnings and net price too.
-""".strip()
+""".strip().replace("{majors}", prompt_table())
 
 TOOLS = [
     {

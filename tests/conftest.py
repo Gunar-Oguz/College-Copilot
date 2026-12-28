@@ -28,6 +28,36 @@ sys.path.insert(0, str(BACKEND_DIR))
 
 import database  # noqa: E402
 
+TEST_RUN_LOCK = 72_640_501  # pg advisory lock id: one pytest run at a time per local database
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _one_test_run_per_database():
+    """Test runs share fixed test ids (test-bill-free, evt_test_*) in the one local database, so two runs at once
+    (another checkout, or a QA server writing the same rows) clean up each other's rows: the test_qa_stripe.py
+    flake seen during release v4/v5. Hold a database-wide advisory lock for the whole run; without PostgreSQL
+    there is nothing to share and the lock is skipped."""
+    import time
+
+    try:
+        conn = database._connect()
+    except Exception:
+        yield
+        return
+    conn.autocommit = True
+    try:
+        with conn.cursor() as cursor:
+            deadline = time.monotonic() + 300
+            while True:
+                cursor.execute("SELECT pg_try_advisory_lock(%s)", (TEST_RUN_LOCK,))
+                if cursor.fetchone()[0] or time.monotonic() > deadline:
+                    break
+                time.sleep(0.5)
+        yield
+    finally:
+        conn.close()  # closing the session releases the lock
+
+
 @pytest.fixture(autouse=True, scope="session")
 def _forget_test_usage_rows():
     """Tests that go through /ask add test accounts to the AI cost ledger and monthly counts: remove them after."""

@@ -180,7 +180,8 @@ def test_ttl_cache_expires_and_drops_least_recently_used():
 def test_summary_is_written_by_code_from_the_data(facts):
     text = school_seo.summary(facts)
     assert text.startswith("Saint Mary's College & Seminary is a private nonprofit college in Notre Dame, IN.")
-    assert "$19,876" in text and "admits 81.0% of applicants" in text and "77.1% of students" in text
+    assert "$19,876" in text and "admits 81.0% of applicants" in text
+    assert "77.1% of first-time, full-time students" in text
     facts["net_price_by_income"], facts["stats"] = [], {}
     assert school_seo.summary(facts) == ("Saint Mary's College & Seminary is a private nonprofit college in "
                                          "Notre Dame, IN.")

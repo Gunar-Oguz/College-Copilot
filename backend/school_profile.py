@@ -41,6 +41,13 @@ def school_path(unitid: int, name: str | None) -> str:
     return f"/school/{int(unitid)}/{slugify(name)}"
 
 
+def graduation_window(highest_degree) -> str:
+    """How long the Scorecard graduation rate waits: 150% of normal time, which is 6 years at four-year schools
+    (Scorecard uses the four-year rate for any school that awards bachelor's degrees) and 3 years for a two-year
+    degree, less for short certificates."""
+    return "within 6 years" if (highest_degree or 0) >= 3 else "within 150% of normal time"
+
+
 def _reported(value):
     """Measures where a zero can only mean "not reported" (a real school never has 0 students, admits 0% or
     has 0% of students transfer out; College Scorecard writes 0 for suppressed values). None shows "Not reported"."""
@@ -50,7 +57,7 @@ def _reported(value):
 BASICS_SQL = """
 SELECT s.id, s.name, s.city, s.state, s.ownership, s.student_size, s.undergraduate_size,
        s.admission_rate, s.completion_rate, s.retention_rate, s.earnings_median_10yr,
-       s.cost_avg_net_price, s.sat_average, s.school_url,
+       s.cost_avg_net_price, s.sat_average, s.school_url, s.highest_degree,
        p.website, p.locale, p.carnegie_basic, p.religious_affiliation, p.hbcu,
        c.tuition_fees_in_state, c.tuition_fees_out_of_state, c.room_board_on_campus_cost,
        e.student_faculty_ratio, e.total_enrollment,
@@ -120,7 +127,9 @@ def _shape(row: dict) -> dict:
         "locale": row["locale"], "carnegie": row["carnegie_basic"], "religious_affiliation": row["religious_affiliation"],  # noqa: E501
         "hbcu": row["hbcu"], "score": score,
         "stats": {
-            "graduation_rate": row["completion_rate"], "acceptance_rate": _reported(row["admission_rate"]),
+            "graduation_rate": row["completion_rate"],
+            "graduation_window": graduation_window(row.get("highest_degree")),
+            "acceptance_rate": _reported(row["admission_rate"]),
             "retention_rate": row["retention_rate"], "median_earnings": row["earnings_median_10yr"],
             "net_price": row["cost_avg_net_price"], "tuition_in_state": row["tuition_fees_in_state"],
             "tuition_out_of_state": row["tuition_fees_out_of_state"], "room_board": row["room_board_on_campus_cost"],
@@ -394,7 +403,7 @@ def data_years(deadlines: bool = False) -> list[dict]:
     """The data year of each source on school and compare pages, e.g. College Scorecard 2024-25."""
     years = {s["table_name"]: s["data_year"] for s in get_data_sources()}
     out = [{"source": "College Scorecard", "year": get_latest_year(),
-            "covers": "graduation, retention, acceptance, earnings, net price"}]
+            "covers": "acceptance, retention, net price; graduation and earnings follow students who started earlier"}]
     sources = DATA_YEAR_SOURCES + ([("school_deadlines", "Application deadlines", "colleges' own admissions pages")]
                                    if deadlines else [])
     for table, name, covers in sources:
@@ -436,7 +445,7 @@ COMPARE_METRICS = [
     ("retention_rate", "Retention rate", "percent", "higher"),
     ("student_faculty_ratio", "Student-faculty ratio", "ratio", "lower"),
     ("students", "Students", "int", None),
-    ("crimes_per_1000", "Crimes per 1,000 students", "number", "lower"),
+    ("crimes_per_1000", "On-campus crimes per 1,000 students", "number", "lower"),
     ("rating", "Average review", "rating", "higher"),
 ]
 
